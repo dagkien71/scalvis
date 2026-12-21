@@ -35,7 +35,12 @@ export function normalizeDiscordMessage(m) {
     author,
     isBot: Boolean(m.author?.bot),
     time: m.timestamp || '',
-    text: ref ? `↪ ${ref.author?.global_name || ref.author?.username || ''}: ${String(ref.content || '').slice(0, 80)}\n${text}` : text
+    text: ref ? `↪ ${ref.author?.global_name || ref.author?.username || ''}: ${String(ref.content || '').slice(0, 80)}\n${text}` : text,
+    images: (m.attachments || [])
+      .filter((a) => /^image\//.test(a.content_type || '') || /\.(png|jpe?g|gif|webp)$/i.test(a.filename || ''))
+      .map((a) => a.url)
+      .filter(Boolean)
+      .slice(0, 6)
   }
 }
 

@@ -43,6 +43,31 @@ test('translator maps cursor stream-json onto agy-shaped events', () => {
   assert.equal(result.result.usage.total_tokens, 200)
 })
 
+test('translator drops a segment that cursor re-sends after a tool call', () => {
+  const translate = createCursorTranslator()
+  const intro = 'Mình sẽ đọc DM với Chị Vân qua SCALVIS headless API.'
+  const evs = [
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'Mình sẽ đọc DM ' }] }, timestamp_ms: 1 },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'với Chị Vân qua SCALVIS headless API.' }] }, timestamp_ms: 2 },
+    { type: 'tool_call', subtype: 'started', call_id: 't', tool_call: { shellToolCall: { args: { command: 'irm' } } } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: intro }] }, timestamp_ms: 3 },
+    { type: 'tool_call', subtype: 'completed', call_id: 't', tool_call: { shellToolCall: { args: { command: 'irm' }, result: { success: {} } } } },
+    { type: 'assistant', message: { content: [{ type: 'text', text: 'Hôm nay có 2 task.' }] }, timestamp_ms: 4 },
+    { type: 'result', subtype: 'success', is_error: false, result: `${intro}${intro}Hôm nay có 2 task.` }
+  ]
+  const out = evs.flatMap((ev) => translate(ev))
+  const text = out.map((ev) => ev.step_update?.text_delta || '').join('')
+  assert.equal(text, `${intro}Hôm nay có 2 task.`)
+  assert.equal(out.at(-1).result.response, text)
+})
+
+test('translator turns cumulative snapshots into deltas', () => {
+  const translate = createCursorTranslator()
+  const a = translate({ type: 'assistant', message: { content: [{ type: 'text', text: 'Xin chào bạn' }] }, timestamp_ms: 1 })
+  const b = translate({ type: 'assistant', message: { content: [{ type: 'text', text: 'Xin chào bạn, hôm nay' }] }, timestamp_ms: 2 })
+  assert.equal(a[0].step_update.text_delta + b[0].step_update.text_delta, 'Xin chào bạn, hôm nay')
+})
+
 test('translator flags errors and maps shell tools', () => {
   const translate = createCursorTranslator()
   const started = translate({ type: 'tool_call', subtype: 'started', call_id: 's', tool_call: { shellToolCall: { args: { command: 'npm test' } } } })

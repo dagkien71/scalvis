@@ -275,6 +275,26 @@ async function openDiscordTarget(win, { target, handle }) {
   return { ok: true }
 }
 
+// Image attachments of one message <li>: prefer the original CDN link, fall back to the rendered thumbnail.
+const DISCORD_IMAGES_FN = `(li) => {
+  const out = [];
+  const seen = new Set();
+  const add = (raw) => {
+    try {
+      const u = new URL(raw, location.href);
+      if (!/^(cdn\\.discordapp\\.com|media\\.discordapp\\.net)$/.test(u.hostname)) return;
+      if (!/^\\/(ephemeral-)?attachments\\//.test(u.pathname)) return;
+      if (!/\\.(png|jpe?g|gif|webp)$/i.test(u.pathname)) return;
+      if (seen.has(u.pathname)) return;
+      seen.add(u.pathname);
+      out.push(u.href);
+    } catch {}
+  };
+  li.querySelectorAll('a[href*="/attachments/"]').forEach((a) => add(a.getAttribute('href')));
+  li.querySelectorAll('img[src*="/attachments/"]').forEach((img) => add(img.getAttribute('src')));
+  return out.slice(0, 6);
+}`
+
 function readDiscord(input, limitArg = 25) {
   const isObj = typeof input === 'object' && input
   const url = isObj ? String(input.url || 'https://discord.com/channels/@me') : String(input || 'https://discord.com/channels/@me')
@@ -306,6 +326,7 @@ function readDiscord(input, limitArg = 25) {
     const result = await waitForEval(
       win,
       `(() => {
+        const discordImages = ${DISCORD_IMAGES_FN};
         const href = location.href;
         const hasLoginForm = !!document.querySelector('input[name="email"], input[name="password"]');
         if (href.includes('/login') || (hasLoginForm && !document.querySelector('li[id^="chat-messages-"]'))) {
@@ -317,8 +338,8 @@ function readDiscord(input, limitArg = 25) {
           const author = li.querySelector('h3 span[class*="username"], span[class*="username"]')?.textContent?.trim() || '';
           const time = li.querySelector('time')?.getAttribute('aria-label') || li.querySelector('time')?.textContent?.trim() || '';
           const content = li.querySelector('[id^="message-content-"], div[class*="messageContent"]')?.innerText?.trim() || '';
-          return { author, time, text: content };
-        }).filter((m) => m.text || m.author);
+          return { author, time, text: content, images: discordImages(li) };
+        }).filter((m) => m.text || m.author || m.images.length);
         if (!msgs.length) return { ready: false, url: href, hasLogin: hasLoginForm };
         return {
           ready: true,
@@ -713,6 +734,7 @@ const WATCH_BUFFER_MAX = 120
 const watchers = new Map()
 
 const WATCH_SCRIPT = `(() => {
+  const discordImages = ${DISCORD_IMAGES_FN};
   const href = location.href;
   if (href.includes('/login') || document.querySelector('input[name="email"], input[name="password"]')) return { needsLogin: true, url: href };
   const nodes = [...document.querySelectorAll('li[id^="chat-messages-"]')];
@@ -724,7 +746,8 @@ const WATCH_SCRIPT = `(() => {
       author: li.querySelector('h3 span[class*="username"]')?.textContent?.trim() || '',
       time: timeEl?.getAttribute('datetime') || '',
       timeLabel: timeEl?.getAttribute('aria-label') || '',
-      text: li.querySelector('[id^="message-content-"]')?.innerText?.trim() || ''
+      text: li.querySelector('[id^="message-content-"]')?.innerText?.trim() || '',
+      images: discordImages(li)
     };
   });
   return { ready: true, url: href, title: document.title, messages: msgs };
@@ -834,8 +857,14 @@ async function pollWatcher(w) {
     }
     const firstLoad = w.state !== 'live'
     const fresh = []
+    const byId = new Map(w.messages.map((m) => [m.id, m]))
     for (const m of res.messages) {
-      if (w.seen.has(m.id)) continue
+      if (w.seen.has(m.id)) {
+        // Attachments render after the text, so a message seen earlier may only now have its images.
+        const known = byId.get(m.id)
+        if (known && m.images?.length > (known.images?.length || 0)) known.images = m.images
+        continue
+      }
       w.seen.add(m.id)
       w.messages.push(m)
       if (!firstLoad) fresh.push(m)

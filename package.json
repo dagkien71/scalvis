@@ -29,6 +29,7 @@
       "server.mjs",
       "agy-quota.mjs",
       "agent-cli.mjs",
+      "discord-media.mjs",
       "discord-bot.mjs",
       "public/**/*",
       "assets/scalably-hub.ico",

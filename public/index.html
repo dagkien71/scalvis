@@ -1736,6 +1736,26 @@
       font-size: 12px;
     }
 
+    .msg-body .chat-img {
+      display: block;
+      max-width: min(100%, 420px);
+      max-height: 280px;
+      margin: 8px 0 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+      object-fit: contain;
+      background: #F8FAFF;
+      cursor: zoom-in;
+      transition: max-width 0.2s ease, max-height 0.2s ease;
+    }
+
+    .msg-body .chat-img.zoomed {
+      max-width: 100%;
+      max-height: none;
+      cursor: zoom-out;
+    }
+
     .msg-body code {
       font-family: 'JetBrains Mono', monospace;
       background: #EEF2FF;
@@ -4645,6 +4665,8 @@
       s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code>${code}</code></pre>`)
       s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>')
       s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      s = s.replace(/!\[([^\]\n]*)\]\((?:https?:\/\/(?:127\.0\.0\.1|localhost):\d+)?(\/api\/(?:media\/discord|tasks\/shots)\/[\w.%-]+(?:\?[\w=&;.-]*)?)\)/g,
+        '<img class="chat-img" src="$2" alt="$1" title="$1" loading="lazy" />')
       s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
       s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>')
       s = s.replace(/^### (.+)$/gm, '<strong style="color:#36499B;font-size:13.5px;">$1</strong>')
@@ -7673,7 +7695,7 @@
       const time = m.time ? new Date(m.time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''
       t.innerHTML = `
         <div class="sx-toast-head"><span>DISCORD · ${escapeHtml(m.contactName || '')}</span><span>${escapeHtml(time)}</span></div>
-        <div class="sx-toast-body"><strong>${escapeHtml(m.author)}</strong>: ${escapeHtml(m.text || '(tệp đính kèm)')}</div>`
+        <div class="sx-toast-body"><strong>${escapeHtml(m.author)}</strong>: ${escapeHtml(m.text || (m.images?.length ? `[${m.images.length} ảnh]` : '(tệp đính kèm)'))}${m.text && m.images?.length ? ` <span style="color:var(--muted);">+${m.images.length} ảnh</span>` : ''}</div>`
       t.title = 'Bấm để AI đọc và tóm tắt tin nhắn mới'
       t.onclick = () => {
         t.remove()
@@ -7684,6 +7706,11 @@
       while (stack.children.length > 4) stack.lastElementChild.remove()
       setTimeout(() => t.remove(), 6500)
     }
+
+    $('streamBox').addEventListener('click', (e) => {
+      const img = e.target.closest('.chat-img')
+      if (img) img.classList.toggle('zoomed')
+    })
 
     $('leftSidebar').addEventListener('click', (e) => {
       if (window.innerWidth <= 960 && e.target.closest('.nav-item') && !e.target.closest('button')) {

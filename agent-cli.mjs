@@ -115,6 +115,8 @@ export function createCursorTranslator() {
   let nextStep = 1
   let replyStep = null
   let thinkStep = null
+  let segmentText = ''
+  let allText = ''
   const toolSteps = new Map()
 
   const step = (patch) => ({ event: 'step_update', conversation_id: sessionId, step_update: patch })
@@ -177,8 +179,16 @@ export function createCursorTranslator() {
         out.push(step({ step_index: thinkStep, step_type: 'thinking', state: 'DONE' }))
         thinkStep = null
       }
-      if (replyStep === null) replyStep = nextStep++
-      if (text) out.push(step({ step_index: replyStep, step_type: 'agent_response', state: 'ACTIVE', text_delta: text }))
+      if (replyStep === null) {
+        replyStep = nextStep++
+        segmentText = ''
+      }
+      let delta = text
+      if (segmentText.length >= 8 && text.startsWith(segmentText)) delta = text.slice(segmentText.length)
+      else if (text.length >= 8 && allText.endsWith(text)) delta = ''
+      segmentText += delta
+      allText += delta
+      if (delta) out.push(step({ step_index: replyStep, step_type: 'agent_response', state: 'ACTIVE', text_delta: delta }))
     } else if (ev.type === 'result') {
       closeOpen(out)
       const u = ev.usage || {}
@@ -187,7 +197,7 @@ export function createCursorTranslator() {
         conversation_id: sessionId,
         result: {
           status: ev.is_error || (ev.subtype && ev.subtype !== 'success') ? 'ERROR' : 'SUCCESS',
-          response: ev.result || '',
+          response: allText.trim() ? allText : ev.result || '',
           error: ev.is_error ? String(ev.result || ev.error || 'Cursor Agent error') : undefined,
           duration_seconds: ev.duration_ms ? ev.duration_ms / 1000 : undefined,
           usage: {

@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mjs'
+import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
 import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator } from './agent-cli.mjs'
 import {
   DiscordGateway,
@@ -192,6 +193,10 @@ function getTasksFilePath() {
 
 function getTaskShotsDir() {
   return path.join(activeDataDir, 'task-shots')
+}
+
+function getDiscordMediaDir() {
+  return path.join(activeDataDir, 'discord-media')
 }
 
 function readTasksStore() {
@@ -940,7 +945,7 @@ async function readDiscordViaBot(config, reqInfo, limit = 25) {
     url: reqInfo.url,
     resolvedUrl: '',
     anchor: messageAnchor(messages[messages.length - 1]),
-    messages: messages.map((m) => ({ author: m.author, time: m.time, text: m.text }))
+    messages: messages.map((m) => ({ author: m.author, time: m.time, text: m.text, images: m.images || [] }))
   }
 }
 
@@ -1001,7 +1006,7 @@ function readDiscordViaWatcher(reqInfo, limit) {
   const key = reqInfo.contact ? reqInfo.contact.id || reqInfo.contact.name : ''
   const w = key ? headlessHooks?.getDiscordWatch?.(key) : null
   if (!w || w.state !== 'live' || !w.messages.length) return null
-  const messages = w.messages.slice(-limit).map((m) => ({ author: m.author, time: m.timeLabel || m.time, text: m.text }))
+  const messages = w.messages.slice(-limit).map((m) => ({ author: m.author, time: m.timeLabel || m.time, text: m.text, images: m.images || [] }))
   return {
     ok: true,
     needsLogin: false,
@@ -1037,6 +1042,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
       `SCALVIS Desktop runs a persistent headless Chromium session on ${actualBaseUrl}. Whenever you need Discord messages, MD Tool specs, Figma screenshots, or Localhost QA, call these local HTTP APIs directly via PowerShell (Invoke-RestMethod) — ZERO browser windows or permission prompts. The X-Scalvis-Token header is REQUIRED on every call:`,
       `- Read Discord DM/channel: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ contactId='<contact_id>'; limit=25 } | ConvertTo-Json)`,
       '  ALWAYS pass contactId (listed in the Discord section as [id: ...]); SCALVIS resolves the channel URL itself. Never send only url=https://discord.com/channels/@me — that is the Discord home page, not a channel. For a Discord link not in the list, send url plus target=<channel or person name>.',
+      '  Messages may carry `images` (screenshots already downloaded locally): open each relevant image `path` with your file-read tool to see what it shows, and never claim an image is unreadable when a `path` is present. When an image matters to your answer, embed it in the reply as markdown `![short description](previewUrl)` (use the previewUrl value exactly) so the user sees it in chat.',
       `- Read MD Tools spec: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/md' ${authHeader} -ContentType 'application/json' -Body (@{ url='<md_url>' } | ConvertTo-Json)`,
       `- Capture Figma PNG: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_url>' } | ConvertTo-Json)`,
       `- QA Localhost (${config.localhostUrl || 'http://localhost:3000'}): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/preview/qa' ${authHeader} -ContentType 'application/json' -Body (@{ url='${config.localhostUrl || 'http://localhost:3000'}' } | ConvertTo-Json)`,
@@ -2121,7 +2127,7 @@ const server = http.createServer(async (req, res) => {
     const pathname = reqUrl.pathname
 
     if (pathname.startsWith('/api/')) {
-      const isPublicImage = req.method === 'GET' && pathname.startsWith('/api/tasks/shots/')
+      const isPublicImage = req.method === 'GET' && (pathname.startsWith('/api/tasks/shots/') || pathname.startsWith(DISCORD_MEDIA_ROUTE))
       if (!isPublicImage && !tokenMatches(req.headers[TOKEN_HEADER])) {
         return sendJson(res, 401, { error: 'Missing or invalid SCALVIS token — reload the app window.' })
       }
@@ -2581,6 +2587,7 @@ const server = http.createServer(async (req, res) => {
       if (!reqInfo.url) return sendJson(res, 400, { error: 'Discord URL is required' })
       const out = await readDiscordSmart(config, reqInfo, Number(body.limit || 25))
       if (out?.ok && reqInfo.contact?.id) persistResolvedDiscordUrl(reqInfo.contact.id, out.resolvedUrl)
+      if (out?.ok) await cacheDiscordImages(out.messages, getDiscordMediaDir()).catch(() => { })
       return sendJson(res, 200, { supported: true, contactId: reqInfo.contact?.id || '', ...out })
     }
 
@@ -2698,6 +2705,15 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/tasks/decompose') {
       return await handleTasksDecompose(req, res)
+    }
+
+    if (req.method === 'GET' && pathname.startsWith(DISCORD_MEDIA_ROUTE)) {
+      const name = pathname.slice(DISCORD_MEDIA_ROUTE.length)
+      const file = path.join(getDiscordMediaDir(), name)
+      if (!isDiscordMediaFile(name) || !fs.existsSync(file)) return sendJson(res, 404, { error: 'Image not found' })
+      res.writeHead(200, { 'Content-Type': mediaMime(name), 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
+      fs.createReadStream(file).pipe(res)
+      return
     }
 
     if (req.method === 'GET' && pathname.startsWith('/api/tasks/shots/')) {
