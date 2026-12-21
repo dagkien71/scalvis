@@ -2137,6 +2137,33 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, publicConfig(readConfig()))
     }
 
+    if (pathname === '/api/chat/history') {
+      const file = path.join(activeDataDir, 'chat-history.json')
+      if (req.method === 'GET') {
+        try {
+          return sendJson(res, 200, JSON.parse(fs.readFileSync(file, 'utf8')))
+        } catch {
+          return sendJson(res, 200, { html: '', chips: [] })
+        }
+      }
+      if (req.method === 'PUT') {
+        const body = await readBody(req)
+        const html = String(body.html || '')
+        if (html.length > 8 * 1024 * 1024) return sendJson(res, 413, { error: 'Chat history too large' })
+        const chips = (Array.isArray(body.chips) ? body.chips : []).slice(0, 8).map((c) => ({
+          label: String(c?.label || '').slice(0, 80),
+          title: String(c?.title || '').slice(0, 300),
+          prompt: String(c?.prompt || '').slice(0, 2000)
+        })).filter((c) => c.label && c.prompt)
+        writeJsonAtomic(file, { html, chips, savedAt: new Date().toISOString() })
+        return sendJson(res, 200, { ok: true })
+      }
+      if (req.method === 'DELETE') {
+        fs.rmSync(file, { force: true })
+        return sendJson(res, 200, { ok: true })
+      }
+    }
+
     if (req.method === 'GET' && pathname === '/api/agent/engines') {
       const config = readConfig()
       const agyExe = resolveAgyExe(config.agyExePath)

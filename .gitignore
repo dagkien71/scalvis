@@ -4,4 +4,5 @@ data/tasks.json
 data/knowledge.json
 data/task-shots/
 data/discord-media/
+data/chat-history.json
 *.log

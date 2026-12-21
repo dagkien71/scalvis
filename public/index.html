@@ -1825,6 +1825,34 @@
       transition: all 0.14s ease;
     }
 
+    .quick-chip.dyn {
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding-left: 22px;
+      position: relative;
+      background: linear-gradient(135deg, #EEF6FF 0%, #ECFEFF 100%);
+      border-color: rgba(14, 165, 233, 0.45);
+    }
+
+    .quick-chip.dyn::before {
+      content: '';
+      position: absolute;
+      left: 9px;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      margin-top: -3px;
+      border-radius: 50%;
+      background: #0EA5E9;
+      box-shadow: 0 0 6px #38BDF8;
+    }
+
+    .empty-state[hidden] {
+      display: none !important;
+    }
+
     .quick-chip:hover:not(:disabled) {
       background: linear-gradient(135deg, #E8F0FE 0%, #E0F2FE 100%);
       border-color: rgba(14, 165, 233, 0.5);
@@ -4277,6 +4305,15 @@
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
               </svg>
             </button>
+            <button class="icon-btn" id="btnClearChat" title="Xóa toàn bộ hội thoại đã lưu"
+              style="width:28px;height:28px;border:1px solid rgba(203,216,246,0.9);background:#FFFFFF;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -4300,13 +4337,7 @@
 
         <div class="composer-dock" id="composerDock">
           <div class="composer-shell">
-            <div class="quick-row">
-              <button class="quick-chip" data-quick="today">Today Tasks</button>
-              <button class="quick-chip" data-quick="qa">QA :3000</button>
-              <button class="quick-chip" data-quick="progress">Progress %</button>
-              <button class="quick-chip" data-quick="askApi">Ask API</button>
-              <button class="quick-chip" data-quick="diffReview">Diff</button>
-            </div>
+            <div class="quick-row" id="quickRow"></div>
             <div class="prompt-row">
               <span class="prompt-ai-lead" aria-hidden="true">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
@@ -4760,7 +4791,7 @@
 
     function appendMessage(role, title, htmlOrText, isRawText = true) {
       const hero = $('standbyHero')
-      if (hero) hero.remove()
+      if (hero) hero.hidden = true
       const inner = $('chatInner')
       const box = $('streamBox')
       const card = document.createElement('div')
@@ -4777,6 +4808,161 @@
       inner.appendChild(card)
       box.scrollTop = box.scrollHeight
       return { card, statusEl: meta.querySelector('.msg-status'), traceEl: trace, bodyEl: body }
+    }
+
+    /* ---- Dynamic action chips (pulled from the latest AI reply) ---- */
+    const ACTION_VERB_RE = /^(kiểm tra|hiển thị|sửa|fix|thêm|tạo|làm|code|implement|cập nhật|update|review|xác nhận|hỏi|nhắn|gửi|chụp|đối chiếu|tích hợp|bổ sung|xoá|xóa|di chuyển|dời|viết|test|chạy|build|so sánh|thiết kế|refactor|tối ưu|đọc|soạn|check|add|create|move|remove|integrate|verify)/i
+    const TASK_HEAD_RE = /task|việc|todo|cần làm|next|bước tiếp|action|giao/i
+
+    function cleanChipText(s) {
+      return String(s || '')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/\*\*|__|`/g, '')
+        .replace(/^\s*\d{1,2}[:h]\d{2}\s*[—–-]\s*/, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[.:;,]+$/, '')
+    }
+
+    function extractActionChips(text) {
+      const chips = []
+      const seen = new Set()
+      const push = (title, prompt) => {
+        title = cleanChipText(title)
+        if (title.length < 6 || seen.has(title.toLowerCase())) return
+        seen.add(title.toLowerCase())
+        chips.push({ label: title.length > 52 ? `${title.slice(0, 50).trim()}…` : title, title, prompt })
+      }
+      let underTaskHead = false
+      for (const raw of String(text || '').split('\n')) {
+        const line = raw.trim()
+        if (!line) continue
+        const item = line.match(/^(?:\d+[.)]|[-*•])\s+(.+)$/)
+        if (!item) {
+          if (/^#{1,4}\s|^\*\*[^*]+\*\*:?$/.test(line)) underTaskHead = TASK_HEAD_RE.test(line)
+          continue
+        }
+        const bold = item[1].match(/\*\*(.+?)\*\*/)
+        const head = cleanChipText(bold ? bold[1] : item[1].split(/[.:](?:\s|$)/)[0])
+        if (ACTION_VERB_RE.test(head) || underTaskHead) {
+          push(head, `Thực hiện việc này: "${cleanChipText(item[1])}" — dựa trên ngữ cảnh cuộc trò chuyện ở trên.`)
+        }
+      }
+      for (const m of String(text || '').matchAll(/(?:mình|tôi|em|SCALVIS)\s+(?:cũng\s+)?có thể\s+([^.!?\n]{6,90})/gi)) {
+        const offer = cleanChipText(m[1])
+        push(offer.charAt(0).toUpperCase() + offer.slice(1), `Có, hãy ${offer}.`)
+      }
+      return chips.slice(0, 4)
+    }
+
+    function qaChip() {
+      const url = state.config?.localhostUrl || 'http://localhost:3000'
+      const port = (url.match(/:(\d+)/) || [])[1] || ''
+      return {
+        label: `QA${port ? ` :${port}` : ''}`,
+        quick: 'qa',
+        prompt: `Kiểm tra các màn hình chính đang chạy tại ${url} và báo cáo các lỗi console hoặc API (nếu có).`
+      }
+    }
+
+    // Shown when the conversation has no actionable follow-ups yet: built from live app state.
+    function contextChips() {
+      const chips = []
+      for (const [id, n] of Object.entries(state.discordUnread || {})) {
+        const row = [...document.querySelectorAll('#contactsGrid .nav-item')].find((el) => el.dataset.contactId === id)
+        const c = (state.config?.contacts || []).find((x) => (x.id || x.name) === id)
+        if (n > 0 && row && c) chips.push({ label: `Đọc tin ${c.name} (${n})`, title: `${n} tin nhắn Discord mới`, run: () => row.click() })
+      }
+      const tasks = state.tasksStore?.tasks || []
+      const next = tasks.find((t) => t.status === 'in_progress') || tasks.find((t) => t.status === 'todo')
+      if (next) chips.push({ label: `Làm ${next.code}`, title: next.title, run: () => pickAndStartTask(next) })
+      const changed = (state.git?.files || []).length
+      if (changed) {
+        chips.push({ label: `Review ${changed} file thay đổi`, prompt: 'Chạy git diff --stat và rà soát các thay đổi chưa commit trong workspace xem có bug hay lỗi lint nào không.' })
+      }
+      if (!chips.length) {
+        chips.push({ label: 'Hôm nay có gì mới?', prompt: 'Kiểm tra MD Workspace và Discord để nắm task, API hoặc yêu cầu mới hôm nay, kèm git status và tóm tắt ngắn gọn.' })
+      }
+      return chips.slice(0, 4)
+    }
+
+    function renderActionChips() {
+      const row = $('quickRow')
+      if (!row) return
+      const conv = state.actionChips || []
+      row.innerHTML = ''
+      for (const c of [...(conv.length ? conv : contextChips()), qaChip()]) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.className = `quick-chip${conv.includes(c) ? ' dyn' : ''}`
+        b.textContent = c.label
+        b.title = c.title || c.prompt || ''
+        if (c.quick) b.dataset.quick = c.quick
+        b.onclick = () => {
+          if (state.runningRunId) return
+          if (c.run) return c.run()
+          if (conv.includes(c)) state.actionChips = conv.filter((x) => x !== c)
+          runAgyPrompt(c.prompt, c.quick ? `Quick · ${c.label}` : `Action · ${c.title || c.label}`.slice(0, 70))
+        }
+        row.appendChild(b)
+      }
+    }
+
+    function updateActionChipsFrom(text) {
+      const found = extractActionChips(text)
+      if (found.length) state.actionChips = found
+      renderActionChips()
+      saveChatSoon()
+    }
+
+    /* ---- Persistent chat history (server file, survives refresh/restart until cleared) ---- */
+    const chatSave = { timer: null, pendingSince: 0, loaded: false }
+
+    function saveChatNow() {
+      chatSave.pendingSince = 0
+      if (!chatSave.loaded) return
+      const cards = [...$('chatInner').querySelectorAll(':scope > .msg-card')].slice(-150)
+      apiJson('/api/chat/history', {
+        method: 'PUT',
+        body: JSON.stringify({ html: cards.map((c) => c.outerHTML).join(''), chips: (state.actionChips || []).filter((c) => c.prompt) })
+      }).catch(() => { })
+    }
+
+    function saveChatSoon() {
+      if (!chatSave.loaded) return
+      clearTimeout(chatSave.timer)
+      if (!chatSave.pendingSince) chatSave.pendingSince = Date.now()
+      // Keep saving during long streams instead of waiting for a quiet moment.
+      chatSave.timer = setTimeout(saveChatNow, Date.now() - chatSave.pendingSince > 5000 ? 0 : 900)
+    }
+
+    async function restoreChatHistory() {
+      try {
+        const h = await apiJson('/api/chat/history')
+        if (h.html) {
+          const inner = $('chatInner')
+          if ($('standbyHero')) $('standbyHero').hidden = true
+          inner.insertAdjacentHTML('afterbegin', h.html)
+          inner.querySelectorAll('.think-panel.active').forEach((p) => {
+            p.classList.remove('active')
+            p.classList.add('err')
+            const kicker = p.querySelector('.think-kicker')
+            const now = p.querySelector('.think-now')
+            if (kicker) kicker.textContent = 'INTERRUPTED'
+            if (now) now.textContent = 'Bị ngắt khi tải lại app.'
+          })
+          inner.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
+          inner.querySelectorAll('.think-note-actions').forEach((el) => el.remove())
+          $('streamBox').scrollTop = $('streamBox').scrollHeight
+        }
+        state.actionChips = (Array.isArray(h.chips) ? h.chips : [])
+          .filter((c) => c && typeof c.label === 'string' && typeof c.prompt === 'string')
+          .map((c) => ({ label: c.label, title: String(c.title || ''), prompt: c.prompt }))
+      } catch { }
+      chatSave.loaded = true
+      renderActionChips()
+      new MutationObserver(saveChatSoon).observe($('chatInner'), { childList: true, subtree: true, characterData: true })
     }
 
     /* ---- Agent engine (Antigravity agy / Cursor Agent) ---- */
@@ -5018,7 +5204,6 @@
       aiMsg.card.insertBefore(panel, aiMsg.bodyEl)
       const q = (s) => panel.querySelector(s)
       const els = { kicker: q('.think-kicker'), now: q('.think-now'), tokens: q('.tokens'), timer: q('.timer'), steps: q('.think-steps') }
-      q('.think-head').onclick = () => panel.classList.toggle('open')
       const t0 = performance.now()
       const tick = () => { els.timer.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s` }
       const timer = setInterval(tick, 100)
@@ -5265,6 +5450,7 @@
       } finally {
         state.runningRunId = null
         setRunningUi(false)
+        if (fullText && state.lastRunOk) updateActionChipsFrom(fullText)
         refreshGitStatus()
         loadKnowledge()
         refreshQuota(true)
@@ -5957,6 +6143,7 @@
       try {
         const g = await apiJson('/api/git/status')
         state.git = g
+        if (!state.actionChips?.length) renderActionChips()
         $('branchBadgeText').textContent = g.branch || 'No Repo'
         $('gitBranch').textContent = g.branch || 'No Repo'
         $('gitDevHead').textContent = g.originDevelopHead ? `dev: ${g.originDevelopHead.split(' ')[0]}` : 'origin/develop'
@@ -6751,6 +6938,7 @@
       enhanceAiSelect($('taskMdSelect'), { kicker: 'MD', maxWidth: 170 })
       enhanceAiSelect($('taskFigmaSelect'), { iconHtml: ICONS.figma, maxWidth: 165 })
       populateTaskSelectors()
+      await restoreChatHistory()
       await loadKnowledge()
       await loadTasksStore()
       await refreshGitStatus()
@@ -6995,19 +7183,17 @@
 
     $('btnStopAgy').onclick = () => stopActiveAgent(state.runningRunId)
 
-    document.querySelectorAll('[data-quick]').forEach((btn) => {
-      btn.onclick = () => {
-        const k = btn.dataset.quick
-        const map = {
-          today: 'Kiểm tra MD Workspace (https://md.is.community/#/workspace), Discord (DM & #scalably-dev3) để nắm task, API hoặc yêu cầu mới hôm nay, kèm git status và tóm tắt ngắn gọn.',
-          qa: `Kiểm tra các màn hình chính đang chạy tại ${state.config.localhostUrl} và báo cáo các lỗi console hoặc API (nếu có).`,
-          progress: 'Kiểm tra git status cùng các API đang tích hợp, sau đó tóm tắt % tiến độ hoàn thành task và những phần còn lại.',
-          askApi: 'Đối chiếu các API hoặc field response còn thiếu so với Swagger và soạn giúp mình một tin nhắn ngắn gọn để gửi xin Backend.',
-          diffReview: 'Chạy git diff --stat và rà soát các thay đổi chưa commit trong workspace xem có bug hay lỗi lint nào không.'
-        }
-        runAgyPrompt(map[k], `Quick · ${btn.textContent.trim()}`)
-      }
-    })
+    $('btnClearChat').onclick = async () => {
+      if (state.runningRunId) return
+      if (!confirm('Xóa toàn bộ hội thoại đã lưu trên máy?')) return
+      await apiJson('/api/chat/history', { method: 'DELETE' }).catch(() => { })
+      clearTimeout(chatSave.timer)
+      chatSave.pendingSince = 0
+      $('chatInner').querySelectorAll(':scope > .msg-card, :scope > .orbit-live-card').forEach((el) => el.remove())
+      if ($('standbyHero')) $('standbyHero').hidden = false
+      state.actionChips = []
+      renderActionChips()
+    }
 
     $('btnRefreshGit').onclick = refreshGitStatus
     $('btnSelectAllFiles').onclick = () => {
@@ -7684,6 +7870,7 @@
       if (name !== 'message' || !payload?.contactId || payload.edited || payload.isBot) return
       state.discordUnread[payload.contactId] = (state.discordUnread[payload.contactId] || 0) + 1
       renderContacts()
+      if (!state.actionChips?.length) renderActionChips()
       showDiscordToast(payload)
     }
 
@@ -7707,9 +7894,12 @@
       setTimeout(() => t.remove(), 6500)
     }
 
+    // Delegated so restored (persisted) chat cards stay interactive.
     $('streamBox').addEventListener('click', (e) => {
       const img = e.target.closest('.chat-img')
       if (img) img.classList.toggle('zoomed')
+      const head = e.target.closest('.think-head')
+      if (head) head.closest('.think-panel')?.classList.toggle('open')
     })
 
     $('leftSidebar').addEventListener('click', (e) => {
@@ -7731,7 +7921,7 @@
     }
 
     function createLiveOrbitChatCard(ap) {
-      $('standbyHero')?.remove()
+      if ($('standbyHero')) $('standbyHero').hidden = true
       const card = document.createElement('div')
       card.className = 'orbit-live-card'
       $('chatInner').appendChild(card)
