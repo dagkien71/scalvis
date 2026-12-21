@@ -1,0 +1,15 @@
+{
+  "name": "SCALVIS",
+  "short_name": "SCALVIS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7FC",
+  "theme_color": "#36499B",
+  "icons": [
+    {
+      "src": "/scalably-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

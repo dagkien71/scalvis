@@ -1,0 +1,646 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const { app, BrowserWindow, session } = require('electron')
+
+const PARTITION = 'persist:scalvis-agent'
+
+let workerWin = null
+let latestPaintImg = null
+let jobQueue = Promise.resolve()
+let verifyInFlight = null
+const openLoginWins = new Set()
+
+function getAuthFilePath() {
+  return path.join(app.getPath('userData'), 'auth-state.json')
+}
+
+function readAuthState() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(getAuthFilePath(), 'utf8'))
+    return { discord: Boolean(raw.discord), md: Boolean(raw.md), figma: Boolean(raw.figma) }
+  } catch {
+    return { discord: false, md: false, figma: false }
+  }
+}
+
+function setAuthFlag(site, val) {
+  const cur = readAuthState()
+  if (cur[site] === Boolean(val)) return cur
+  cur[site] = Boolean(val)
+  try {
+    fs.mkdirSync(path.dirname(getAuthFilePath()), { recursive: true })
+    fs.writeFileSync(getAuthFilePath(), JSON.stringify(cur, null, 2), 'utf8')
+  } catch { }
+  return cur
+}
+
+function getAgentSession() {
+  const ses = session.fromPartition(PARTITION)
+  const cleanUa = String(app.userAgentFallback || '')
+    .replace(/\sElectron\/\S+/gi, '')
+    .replace(/\sscalvis\/\S+/gi, '')
+  if (cleanUa) ses.setUserAgent(cleanUa)
+  return ses
+}
+
+function enqueueJob(taskFn) {
+  const run = jobQueue.then(taskFn, taskFn)
+  jobQueue = run.catch(() => {})
+  return run
+}
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms))
+}
+
+function getWorkerWindow() {
+  if (workerWin && !workerWin.isDestroyed()) return workerWin
+  getAgentSession()
+  workerWin = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    show: false,
+    paintWhenInitiallyHidden: true,
+    webPreferences: {
+      partition: PARTITION,
+      offscreen: true,
+      backgroundThrottling: false,
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  })
+  workerWin.webContents.setAudioMuted(true)
+  workerWin.webContents.on('paint', (_ev, _dirty, image) => {
+    if (image && !image.isEmpty()) latestPaintImg = image
+  })
+  workerWin.on('closed', () => {
+    workerWin = null
+    latestPaintImg = null
+  })
+  return workerWin
+}
+
+async function navigateWorker(win, url, timeoutMs = 15000) {
+  latestPaintImg = null
+  const current = win.webContents.getURL()
+  if (current === url) {
+    await sleep(600)
+    return
+  }
+  const [curBase] = String(current || '').split('#')
+  const [tgtBase, tgtHash] = String(url || '').split('#')
+  if (tgtHash && curBase && curBase === tgtBase) {
+    await win.webContents
+      .executeJavaScript(`window.location.hash = ${JSON.stringify('#' + tgtHash)}`, true)
+      .catch(() => {})
+    await sleep(800)
+    return
+  }
+  await Promise.race([
+    win.webContents.loadURL(url),
+    sleep(timeoutMs)
+  ])
+  await sleep(600)
+}
+
+async function waitForEval(win, script, timeoutMs = 12000, intervalMs = 350, evalCapMs = 2500) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      const val = await Promise.race([
+        win.webContents.executeJavaScript(script, true),
+        sleep(evalCapMs).then(() => null)
+      ])
+      if (val && val.ready) return val
+      if (val && val.needsLogin) return val
+    } catch {
+      // page still navigating
+    }
+    await sleep(intervalMs)
+  }
+  try {
+    return await Promise.race([
+      win.webContents.executeJavaScript(script, true),
+      sleep(evalCapMs).then(() => null)
+    ])
+  } catch {
+    return null
+  }
+}
+
+async function capturePngBuffer(win) {
+  win.webContents.invalidate()
+  await sleep(250)
+  try {
+    const cap = await Promise.race([
+      win.webContents.capturePage(),
+      sleep(4500).then(() => null)
+    ])
+    if (cap && !cap.isEmpty()) {
+      const buf = cap.toPNG()
+      if (buf && buf.length > 1000) return buf
+    }
+  } catch {
+    // fallback to paint buffer
+  }
+  if (latestPaintImg && !latestPaintImg.isEmpty()) {
+    return latestPaintImg.toPNG()
+  }
+  return null
+}
+
+function readDiscord(input, limitArg = 25) {
+  const isObj = typeof input === 'object' && input
+  const url = isObj ? String(input.url || 'https://discord.com/channels/@me') : String(input || 'https://discord.com/channels/@me')
+  const target = isObj ? String(input.target || input.name || '').trim() : ''
+  const handle = isObj ? String(input.handle || '').trim() : ''
+  const limit = Math.min(80, Math.max(5, Number((isObj ? input.limit : limitArg) || 25)))
+  const isGenericHome = /^https?:\/\/(?:www\.)?discord\.com\/channels\/@me\/?$/i.test(url)
+  const searchTerms = [...new Set([
+    handle && handle.toLowerCase() !== 'channel' ? handle : '',
+    target.replace(/^#/, ''),
+    target.replace(/^(anh|chị|chi|em)\s+/i, '').trim()
+  ].map((s) => String(s || '').trim()).filter((s) => s.length >= 2))]
+
+  return enqueueJob(async () => {
+    const win = getWorkerWindow()
+    await navigateWorker(win, url)
+
+    // If URL is generic /channels/@me with a target name/handle, auto-open matching DM or channel
+    if (isGenericHome && searchTerms.length > 0) {
+      const appReady = await waitForEval(
+        win,
+        `(() => {
+          const href = location.href;
+          if (href.includes('/login') || document.querySelector('input[name="email"], input[name="password"]')) {
+            return { needsLogin: true, url: href };
+          }
+          const hasNav = !!document.querySelector('nav[aria-label], [aria-label*="Direct Messages"], a[href*="/channels/@me/"]');
+          return hasNav ? { ready: true } : { ready: false };
+        })()`,
+        10000,
+        400,
+        2000
+      )
+      if (appReady?.needsLogin) {
+        setAuthFlag('discord', false)
+        return { ok: false, needsLogin: true, site: 'discord', error: 'Discord sign-in required in Accounts' }
+      }
+
+      const trySidebar = await win.webContents.executeJavaScript(
+        `(() => {
+          const terms = ${JSON.stringify(searchTerms.map((t) => t.toLowerCase()))};
+          const links = [...document.querySelectorAll('a[href*="/channels/"]')];
+          for (const a of links) {
+            const txt = ((a.innerText || '') + ' ' + (a.getAttribute('aria-label') || '')).toLowerCase();
+            if (terms.some((t) => txt.includes(t))) {
+              a.click();
+              return { clicked: true, href: a.href };
+            }
+          }
+          return { clicked: false };
+        })()`,
+        true
+      ).catch(() => ({ clicked: false }))
+
+      if (!trySidebar?.clicked) {
+        win.webContents.focus()
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'k', modifiers: ['control'] })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'k', modifiers: ['control'] })
+        await sleep(450)
+        await win.webContents.insertText(searchTerms[0]).catch(() => {})
+        await sleep(750)
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+      }
+      await sleep(1200)
+    }
+
+    const result = await waitForEval(
+      win,
+      `(() => {
+        const href = location.href;
+        const hasLoginForm = !!document.querySelector('input[name="email"], input[name="password"]');
+        if (href.includes('/login') || (hasLoginForm && !document.querySelector('li[id^="chat-messages-"]'))) {
+          return { needsLogin: true, url: href };
+        }
+        const nodes = [...document.querySelectorAll('li[id^="chat-messages-"], [data-list-item-id^="chat-messages"]')];
+        if (!nodes.length) return { ready: false, url: href, hasLogin: hasLoginForm };
+        const msgs = nodes.slice(-${limit}).map((li) => {
+          const author = li.querySelector('h3 span[class*="username"], span[class*="username"]')?.textContent?.trim() || '';
+          const time = li.querySelector('time')?.getAttribute('aria-label') || li.querySelector('time')?.textContent?.trim() || '';
+          const content = li.querySelector('[id^="message-content-"], div[class*="messageContent"]')?.innerText?.trim() || '';
+          return { author, time, text: content };
+        }).filter((m) => m.text || m.author);
+        if (!msgs.length) return { ready: false, url: href, hasLogin: hasLoginForm };
+        return {
+          ready: true,
+          title: document.title,
+          url: href,
+          messages: msgs
+        };
+      })()`,
+      12000
+    )
+
+    if (!result || result.needsLogin || !result.ready) {
+      const needsAuth = Boolean(result?.needsLogin || result?.hasLogin || String(result?.url || '').includes('/login'))
+      if (needsAuth) setAuthFlag('discord', false)
+      return {
+        ok: false,
+        needsLogin: needsAuth,
+        site: 'discord',
+        error: needsAuth
+          ? 'Discord sign-in required in Accounts'
+          : (isGenericHome && searchTerms.length ? `Could not find Discord DM/channel for "${target || handle}". Paste the direct channel URL in Edit Contact.` : 'Timed out loading Discord messages')
+      }
+    }
+    setAuthFlag('discord', true)
+    const msgs = result.messages || []
+    let lastAuthor = ''
+    for (const m of msgs) {
+      if (m.author) lastAuthor = m.author
+      else m.author = lastAuthor
+    }
+    const last = msgs[msgs.length - 1]
+    const anchor = last ? `${last.time || ''} | ${last.author || 'User'}: ${String(last.text || '').slice(0, 90)}` : ''
+    return {
+      ok: true,
+      needsLogin: false,
+      title: result.title || 'Discord',
+      url: result.url || url,
+      resolvedUrl: result.url && /\/channels\/[^/]+\/\d+/.test(result.url) ? result.url : '',
+      anchor,
+      messages: msgs
+    }
+  })
+}
+
+function readMd(input) {
+  const url = typeof input === 'object' && input ? String(input.url || '') : String(input || '')
+  const wantsSpecificFile = /\/file\//i.test(url)
+  return enqueueJob(async () => {
+    const win = getWorkerWindow()
+    await navigateWorker(win, url)
+    const result = await waitForEval(
+      win,
+      `(() => {
+        const href = location.href;
+        const txt = (document.body?.innerText || '').trim();
+        const hasLogin = !!document.querySelector('input[type="password"]') || (/sign in|log in/i.test(txt) && txt.length < 600);
+        if (href.includes('/login') || hasLogin) return { needsLogin: true, url: href };
+        if (txt.length < 120 || /^loading/i.test(txt)) return { ready: false };
+        const isEmptyShell =
+          txt.includes('Chào mừng đến với MD Tools') ||
+          txt.includes('Chọn một Workspace từ thanh bên trái') ||
+          txt.includes('Chưa có tệp tin hoặc thư mục nào');
+        if (${wantsSpecificFile ? 'true' : 'false'} && isEmptyShell) return { ready: false };
+        const heading = document.querySelector('main h1, .workspace-main h1, h1, h2')?.innerText?.trim() || document.title || '';
+        const mainEl = document.querySelector('main, article, .markdown-body, [class*="editor"], [class*="content"]') || document.body;
+        const mainText = (mainEl?.innerText || txt).trim();
+        if (${wantsSpecificFile ? 'true' : 'false'} && mainText.length < 250) return { ready: false };
+        const figmaUrls = [...new Set([
+          ...[...document.querySelectorAll('a[href*="figma.com"]')].map((a) => a.href),
+          ...(mainText.match(/https:\\/\\/(?:www\\.)?figma\\.com\\/[^\\s)\\]]+/gi) || [])
+        ])];
+        return {
+          ready: true,
+          title: heading,
+          url: href,
+          text: mainText.slice(0, 32000),
+          figmaUrls
+        };
+      })()`,
+      18000,
+      450,
+      2500
+    )
+
+    if (!result || result.needsLogin || !result.ready) {
+      if (result?.needsLogin) setAuthFlag('md', false)
+      return { ok: false, needsLogin: Boolean(result?.needsLogin), site: 'md', error: result?.needsLogin ? 'MD Tools sign-in required in Accounts' : 'Timed out loading MD doc' }
+    }
+    setAuthFlag('md', true)
+    return {
+      ok: true,
+      needsLogin: false,
+      title: result.title || 'MD Spec',
+      url: result.url || url,
+      anchor: `${result.title} (${(result.text || '').length} chars)`,
+      text: result.text || '',
+      figmaUrls: result.figmaUrls || []
+    }
+  })
+}
+
+function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) {
+  return enqueueJob(async () => {
+    const win = getWorkerWindow()
+    const current = win.webContents.getURL()
+    const cleanTarget = String(url || '').replace(/[&?]t=[^&]+/g, '')
+    const cleanCurrent = String(current || '').replace(/[&?]t=[^&]+/g, '')
+    if (!cleanCurrent.startsWith(cleanTarget.split('&')[0])) {
+      latestPaintImg = null
+      win.loadURL(url).catch(() => {})
+    }
+
+    const state = await waitForEval(
+      win,
+      `(() => {
+        const href = location.href;
+        const txt = (document.body?.innerText || '').trim();
+        const needsLogin = href.includes('/login') || (!!document.querySelector('input[name="email"], input[name="password"]') && txt.length < 1200);
+        if (needsLogin) return { needsLogin: true, url: href };
+        const canvas = document.querySelector('canvas');
+        const hasCanvas = !!(canvas && canvas.width > 200 && canvas.height > 200);
+        const cleaned = txt.replace(/Screenreader support for the board.*?\\n?/g, '').trim();
+        const hasShare = !!document.querySelector('[data-testid*="share"], button[aria-label*="Share"], [class*="share_button"]');
+        const hasLeft = cleaned.includes('Layers') || cleaned.includes('Pages') || cleaned.includes('Assets') || cleaned.includes('Design');
+        if (!hasCanvas || !hasLeft || (!hasShare && cleaned.length < 250)) return { ready: false };
+        return { ready: true, title: document.title, url: href };
+      })()`,
+      95000,
+      1100,
+      2500
+    )
+
+    if (!state || state.needsLogin || !state.ready) {
+      if (state?.needsLogin) setAuthFlag('figma', false)
+      return { ok: false, needsLogin: Boolean(state?.needsLogin), site: 'figma', error: state?.needsLogin ? 'Figma sign-in required in Accounts' : 'Timed out loading Figma canvas' }
+    }
+    setAuthFlag('figma', true)
+
+    await sleep(1400)
+    win.webContents.focus()
+    // Collapse Figma side panels via Minimize UI button + hide comment bubbles (Shift+C)
+    const minRect = await Promise.race([
+      win.webContents.executeJavaScript(`document.querySelector('button[aria-label="Minimize UI"]')?.getBoundingClientRect().toJSON() || null`, true),
+      sleep(1800).then(() => null)
+    ]).catch(() => null)
+    if (minRect && minRect.width > 0) {
+      const cx = Math.round(minRect.x + minRect.width / 2)
+      const cy = Math.round(minRect.y + minRect.height / 2)
+      win.webContents.sendInputEvent({ type: 'mouseDown', x: cx, y: cy, button: 'left', clickCount: 1 })
+      win.webContents.sendInputEvent({ type: 'mouseUp', x: cx, y: cy, button: 'left', clickCount: 1 })
+      await sleep(350)
+    }
+    const hadComments = await Promise.race([
+      win.webContents.executeJavaScript(`document.body?.innerText?.includes('Comments') || false`, true),
+      sleep(1200).then(() => false)
+    ]).catch(() => false)
+    if (hadComments) {
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'c', modifiers: ['shift'] })
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'c', modifiers: ['shift'] })
+      await sleep(300)
+    }
+    if (zoom && String(url).includes('node-id=')) {
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '2', modifiers: ['shift'] })
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '2', modifiers: ['shift'] })
+      await sleep(1600)
+    } else {
+      await sleep(800)
+    }
+
+    const readZoomPct = () => Promise.race([
+      win.webContents.executeJavaScript(`(() => {
+        const hit = [...document.querySelectorAll('button, [role="button"], span')]
+          .map(e => (e.innerText || '').trim())
+          .find(t => /^\\d{1,4}%$/.test(t));
+        return hit ? Number(hit.replace('%', '')) : 0;
+      })()`, true),
+      sleep(1200).then(() => 0)
+    ]).catch(() => 0)
+
+    let zoomPct = await readZoomPct()
+
+    if (zoomPct > 160) {
+      for (let z = 0; z < 4; z++) {
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '-' })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '-' })
+        await sleep(220)
+      }
+      await sleep(500)
+      zoomPct = await readZoomPct()
+    }
+
+    if (skipOverview && zoomPct > 0 && zoomPct <= 5) {
+      return {
+        ok: false,
+        isOverview: true,
+        zoomPct,
+        needsLogin: false,
+        error: `Figma URL points to board overview (${zoomPct}% zoom); skipped blurry overview screenshot.`
+      }
+    }
+
+    let pngBuf = null
+    if (outPath) {
+      pngBuf = await capturePngBuffer(win)
+      if (!pngBuf || pngBuf.length < 1000) {
+        return { ok: false, needsLogin: false, error: 'Captured Figma image buffer was empty' }
+      }
+      fs.mkdirSync(path.dirname(outPath), { recursive: true })
+      fs.writeFileSync(outPath, pngBuf)
+    }
+
+    const title = await Promise.race([
+      win.webContents.executeJavaScript('document.title', true),
+      sleep(1500).then(() => state.title || 'Figma')
+    ]).catch(() => state.title || 'Figma')
+    return {
+      ok: true,
+      needsLogin: false,
+      title,
+      url: state.url || url,
+      anchor: `${title} (${url.match(/node-id=[^&]+/)?.[0] || 'page'})`,
+      outPath,
+      byteLength: pngBuf ? pngBuf.length : 0
+    }
+  })
+}
+
+function checkLocalhost(url) {
+  return enqueueJob(async () => {
+    const win = getWorkerWindow()
+    const consoleErrors = []
+    const onConsole = (_ev, level, message, line, sourceId) => {
+      const msgStr = String(message || '')
+      if (level >= 2 && !msgStr.includes('Electron Security Warning')) {
+        consoleErrors.push({ level, message: msgStr.slice(0, 300), source: sourceId || '', line })
+      }
+    }
+    win.webContents.on('console-message', onConsole)
+    try {
+      await navigateWorker(win, url, 10000)
+      await sleep(1800)
+      const metrics = await win.webContents.executeJavaScript(
+        `(() => ({
+          title: document.title,
+          url: location.href,
+          overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+          textLength: (document.body?.innerText || '').trim().length
+        }))()`,
+        true
+      )
+      return { ok: true, ...metrics, consoleErrors }
+    } finally {
+      win.webContents.removeListener('console-message', onConsole)
+    }
+  })
+}
+
+async function probeWindowAuth(win) {
+  if (!win || win.isDestroyed()) return
+  try {
+    const info = await win.webContents.executeJavaScript(
+      `(() => {
+        const href = location.href;
+        const txt = (document.body?.innerText || '').trim();
+        const hasEmailOrPwd = !!document.querySelector('input[name="email"], input[name="password"], input[type="password"]');
+        return {
+          href,
+          hasEmailOrPwd,
+          textLen: txt.length,
+          hasDiscordNav: !!document.querySelector('nav[aria-label], a[href*="/channels/@me/"]'),
+          hasFigmaCanvas: !!document.querySelector('canvas')
+        };
+      })()`,
+      true
+    )
+    const u = String(info?.href || '').toLowerCase()
+    if (u.includes('discord.com') && u.includes('/channels/') && !u.includes('/login') && !info.hasEmailOrPwd && info.hasDiscordNav) {
+      setAuthFlag('discord', true)
+    }
+    if (u.includes('md.is.community') && u.includes('/workspace') && !u.includes('/login') && !info.hasEmailOrPwd && info.textLen > 80) {
+      setAuthFlag('md', true)
+    }
+    if (u.includes('figma.com') && (u.includes('/design/') || u.includes('/files/') || info.hasFigmaCanvas) && !u.includes('/login') && !info.hasEmailOrPwd) {
+      setAuthFlag('figma', true)
+    }
+  } catch { }
+}
+
+async function checkAccounts() {
+  const ses = getAgentSession()
+  const cookies = await ses.cookies.get({})
+  for (const w of openLoginWins) {
+    await probeWindowAuth(w)
+  }
+  const saved = readAuthState()
+  const figmaCookie = cookies.some((c) => String(c.domain || '').includes('figma.com') && /authn|session/i.test(c.name))
+  if (figmaCookie && !saved.figma) setAuthFlag('figma', true)
+  return {
+    discord: saved.discord,
+    md: saved.md,
+    figma: saved.figma || figmaCookie
+  }
+}
+
+async function verifyAccountsHeadless(urls = {}) {
+  if (verifyInFlight) return verifyInFlight
+  verifyInFlight = (async () => {
+    const saved = await checkAccounts()
+    if (!saved.discord && urls.discord) {
+      await enqueueJob(async () => {
+        const win = getWorkerWindow()
+        await navigateWorker(win, urls.discord, 10000)
+        await sleep(1600)
+        await probeWindowAuth(win)
+      })
+    }
+    if (!saved.md && urls.md) {
+      await enqueueJob(async () => {
+        const win = getWorkerWindow()
+        await navigateWorker(win, urls.md, 10000)
+        await sleep(1600)
+        await probeWindowAuth(win)
+      })
+    }
+    if (!saved.figma && urls.figma) {
+      await enqueueJob(async () => {
+        const win = getWorkerWindow()
+        await navigateWorker(win, urls.figma, 10000)
+        await sleep(1600)
+        await probeWindowAuth(win)
+      })
+    }
+    return await checkAccounts()
+  })().finally(() => {
+    verifyInFlight = null
+  })
+  return verifyInFlight
+}
+
+function openLoginWindow(targetUrl, parentWindow) {
+  let targetHost = ''
+  try {
+    const parsed = new URL(String(targetUrl || ''))
+    if (!/^https?:$/.test(parsed.protocol)) return { ok: false, error: 'Unsupported URL scheme' }
+    targetHost = parsed.hostname.replace(/^www\./, '')
+  } catch {
+    return { ok: false, error: 'Invalid login URL' }
+  }
+
+  for (const w of openLoginWins) {
+    if (!w || w.isDestroyed()) continue
+    try {
+      const curHost = new URL(w.webContents.getURL()).hostname.replace(/^www\./, '')
+      if (curHost && targetHost && (curHost.includes(targetHost) || targetHost.includes(curHost))) {
+        if (w.isMinimized()) w.restore()
+        w.show()
+        w.focus()
+        return { ok: true, reused: true }
+      }
+    } catch { }
+  }
+
+  getAgentSession()
+  const authWin = new BrowserWindow({
+    width: 1220,
+    height: 820,
+    parent: parentWindow && !parentWindow.isDestroyed() ? parentWindow : undefined,
+    title: 'SCALVIS — Sign In Once (Saved for Headless Mode)',
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition: PARTITION,
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  })
+  openLoginWins.add(authWin)
+  authWin.setMenuBarVisibility(false)
+  authWin.webContents.setWindowOpenHandler(() => ({ action: 'allow' }))
+  authWin.webContents.on('did-finish-load', () => probeWindowAuth(authWin))
+  authWin.webContents.on('did-navigate-in-page', () => probeWindowAuth(authWin))
+  authWin.on('close', () => { probeWindowAuth(authWin).catch(() => {}) })
+  authWin.on('closed', () => openLoginWins.delete(authWin))
+  authWin.loadURL(targetUrl)
+  return { ok: true }
+}
+
+function destroyHeadlessWorker() {
+  try {
+    if (workerWin && !workerWin.isDestroyed()) workerWin.destroy()
+  } catch { }
+}
+
+module.exports = {
+  readDiscord,
+  readMd,
+  captureFigma,
+  checkLocalhost,
+  checkAccounts,
+  verifyAccountsHeadless,
+  openLoginWindow,
+  destroyHeadlessWorker,
+  _captureUrlPng: (url, outPath) => enqueueJob(async () => {
+    const win = getWorkerWindow()
+    await navigateWorker(win, url, 10000)
+    await sleep(1200)
+    const buf = await capturePngBuffer(win)
+    if (buf && outPath) fs.writeFileSync(outPath, buf)
+    return buf ? buf.length : 0
+  })
+}

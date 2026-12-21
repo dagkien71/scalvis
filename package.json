@@ -1,0 +1,62 @@
+{
+  "name": "scalvis",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "electron-main.cjs",
+  "description": "SCALVIS — Scalably Virtual Intelligence System Desktop App",
+  "author": "Scalably",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev:app": "electron .",
+    "dist:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.scalably.scalvis",
+    "productName": "SCALVIS",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron-main.cjs",
+      "electron-headless.cjs",
+      "server.mjs",
+      "public/**/*",
+      "assets/scalably-hub.ico",
+      "data/config.json"
+    ],
+    "win": {
+      "icon": "assets/scalably-hub.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "SCALVIS-Portable-${version}.exe"
+    },
+    "nsis": {
+      "artifactName": "SCALVIS-Setup-${version}.exe",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SCALVIS"
+    }
+  }
+}
