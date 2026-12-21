@@ -84,8 +84,15 @@ if (!gotLock) {
       icon: iconPng,
       webPreferences: {
         contextIsolation: true,
-        nodeIntegration: false
+        nodeIntegration: false,
+        sandbox: true
       }
+    })
+
+    mainWindow.webContents.on('will-navigate', (event, url) => {
+      if (url.startsWith(localBaseUrl)) return
+      event.preventDefault()
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url)
     })
 
     mainWindow.setMenuBarVisibility(false)

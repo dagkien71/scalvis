@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SCALVIS — Scalably AI</title>
+  <meta name="scalvis-token" content="__SCALVIS_TOKEN__" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16.png" />
@@ -1902,6 +1903,142 @@
       gap: 6px;
     }
 
+    .quality-card {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 10px;
+      background: #FFFFFF;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+
+    .quality-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .quality-label {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .quality-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 20px;
+      padding: 0 8px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .quality-badge.pass {
+      background: var(--emerald-bg);
+      border-color: #A7F3D0;
+      color: var(--emerald);
+    }
+
+    .quality-badge.fail {
+      background: var(--rose-bg);
+      border-color: #FECDD3;
+      color: var(--rose);
+    }
+
+    .quality-badge.running {
+      background: var(--amber-bg);
+      border-color: #FDE68A;
+      color: var(--amber);
+    }
+
+    .quality-badge.running::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: qPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes qPulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+
+    .git-code.sensitive {
+      background: var(--rose-bg);
+      color: var(--rose);
+    }
+
+    .git-file-row.is-sensitive {
+      opacity: 0.75;
+    }
+
+    .settings-safety {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 9px 10px;
+      border: 1px solid #CBD8F6;
+      background: #F4F7FD;
+      border-radius: 10px;
+    }
+
+    .settings-safety-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--brand);
+    }
+
+    .settings-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      line-height: 1.45;
+    }
+
+    .settings-check input {
+      margin-top: 2px;
+      accent-color: #36499B;
+    }
+
+    .push-review-list {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 8px;
+      background: #FFFFFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .push-review-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      line-height: 1.5;
+    }
+
     .commit-wrap {
       position: relative;
       display: flex;
@@ -3252,6 +3389,10 @@
             <span class="pill pill-mono" id="gitDevHead" title="">dev: -</span>
             <span class="pill pill-mono" id="gitMainHead" title="">main: -</span>
           </div>
+          <div class="sync-row">
+            <span class="pill pill-mono" id="gitAheadMain" title="Số commit của branch chưa có trên origin/main">+0 vs main</span>
+            <span class="pill pill-mono" id="gitPendingDev" title="Số commit chưa được cherry-pick lên origin/develop">develop: -</span>
+          </div>
         </div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -3264,6 +3405,30 @@
         </div>
 
         <div class="git-files" id="gitFilesList"></div>
+
+        <div class="step-group">
+          <span class="step-caption">Quality Gate</span>
+          <div class="quality-card" id="qualityCard">
+            <div class="quality-row">
+              <span class="quality-label">TypeScript</span>
+              <span class="quality-badge" id="qTsc">—</span>
+            </div>
+            <div class="quality-row">
+              <span class="quality-label">ESLint</span>
+              <span class="quality-badge" id="qLint">—</span>
+            </div>
+            <div class="quality-row">
+              <span class="quality-label">Merge → main</span>
+              <span class="quality-badge" id="qMerge">—</span>
+            </div>
+          </div>
+          <div class="two-col">
+            <button class="btn-soft-brand btn-xs" id="btnRunChecks" style="height:30px;"
+              title="tsc --noEmit + ESLint trên các file đã đổi">Run Checks</button>
+            <button class="btn-soft-brand btn-xs" id="btnTestMergeMain" style="height:30px;"
+              title="Thử merge branch vào origin/main trên worktree tạm — không đụng working tree">Test Merge main</button>
+          </div>
+        </div>
 
         <div class="step-group">
           <span class="step-caption">Push &amp; Sync (AI auto-commit)</span>
@@ -3290,7 +3455,7 @@
           </div>
 
           <button class="btn-soft-brand btn-xs" id="btnCherryPickOnly" style="height:31px;width:100%;"
-            title="Cherry-pick HEAD commit into origin/develop">
+            title="Cherry-pick mọi commit chưa có trên origin/develop (qua worktree tạm)">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
               <circle cx="18" cy="18" r="3" />
@@ -3298,7 +3463,7 @@
               <path d="M13 6h3a2 2 0 0 1 2 2v7" />
               <line x1="6" y1="9" x2="6" y2="21" />
             </svg>
-            Cherry-pick HEAD → develop
+            Sync commits → develop
           </button>
         </div>
 
@@ -3436,10 +3601,13 @@
       return s
     }
 
+    const SCALVIS_TOKEN = document.querySelector('meta[name="scalvis-token"]')?.content || ''
+    const apiHeaders = () => ({ 'Content-Type': 'application/json', 'X-Scalvis-Token': SCALVIS_TOKEN })
+
     async function apiJson(url, opts = {}) {
       const r = await fetch(url, {
-        headers: { 'Content-Type': 'application/json' },
-        ...opts
+        ...opts,
+        headers: { ...apiHeaders(), ...(opts.headers || {}) }
       })
       const data = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`)
@@ -3452,7 +3620,7 @@
       try {
         const r = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: apiHeaders(),
           body: JSON.stringify(body),
           signal: controller.signal
         })
@@ -3620,6 +3788,11 @@
             }
             if (!fullText && !finalResult?.denied_actions?.length && stderrLogs.length) {
               aiMsg.bodyEl.innerHTML = `<span style="color:var(--amber)">${escapeHtml(stderrLogs.join('\n'))}</span>`
+            }
+            if (!d?.ok && d?.error) {
+              if (d.timedOut) aiMsg.statusEl.textContent = 'TIMEOUT'
+              aiMsg.traceEl.textContent = d.error
+              if (!fullText) aiMsg.bodyEl.innerHTML = `<span style="color:var(--amber)">${escapeHtml(d.error)}</span>`
             }
           }
         })
@@ -3941,6 +4114,12 @@
           <div class="field"><label>agy.exe Path</label><input id="sAgy" type="text" value="${escapeHtml(state.config.agyExePath || '')}" placeholder="Auto-detect ~/.gemini/bin/agy.exe" /></div>
           <div class="field"><label>Localhost URL</label><input id="sLocal" type="url" value="${escapeHtml(state.config.localhostUrl || 'http://localhost:3000')}" /></div>
           <div class="field"><label>Fast Scan Cache Cooldown (minutes, 0 = always scan live)</label><input id="sCooldown" type="number" min="0" max="240" value="${escapeHtml(String(state.config.fastScanCooldownMinutes ?? 10))}" /></div>
+          <div class="field"><label>Agent timeout mỗi lượt chạy (phút, 1–240)</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(state.config.agentTimeoutMinutes ?? 30))}" /></div>
+          <div class="settings-safety">
+            <span class="settings-safety-title">Lớp an toàn Auto-Pilot</span>
+            <label class="settings-check"><input id="sVerifyTask" type="checkbox" ${getAutopilotConfig().verifyAfterTask ? 'checked' : ''} /> Chạy tsc + ESLint sau mỗi task — chỉ đánh dấu <b>done</b> khi pass</label>
+            <label class="settings-check"><input id="sConfirmPush" type="checkbox" ${getAutopilotConfig().confirmBeforePush ? 'checked' : ''} /> Hỏi xác nhận (xem danh sách file) trước khi commit &amp; push</label>
+          </div>
           <div class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:6px;">
             <input id="sAutoPush" type="checkbox" ${state.config.autoPilotGitPush !== false ? 'checked' : ''} style="accent-color:#36499B;" />
             <label for="sAutoPush" style="margin:0;color:var(--text);cursor:pointer;">Auto-Pilot: Auto commit &amp; push to branch + develop</label>
@@ -3962,8 +4141,15 @@
               agyExePath: $('sAgy').value.trim(),
               localhostUrl: $('sLocal').value.trim(),
               fastScanCooldownMinutes: Math.max(0, Number($('sCooldown').value || 0)),
+              agentTimeoutMinutes: Math.max(1, Math.min(240, Number($('sAgentTimeout').value || 30))),
               autoPilotGitPush: $('sAutoPush').checked,
-              autoPilotOnLaunch: $('sAutoLaunch').checked
+              autoPilotOnLaunch: $('sAutoLaunch').checked,
+              autoPilot: {
+                ...(state.config.autoPilot || {}),
+                runGitPush: $('sAutoPush').checked,
+                verifyAfterTask: $('sVerifyTask').checked,
+                confirmBeforePush: $('sConfirmPush').checked
+              }
             })
           })
           $('workspaceLabel').textContent = (state.config.workspacePath || 'No Repo').split(/[/\\]/).pop()
@@ -4007,6 +4193,8 @@
         startDevServerIfOffline: true,
         runGitPush: cfg?.autoPilotGitPush !== false,
         cherryPickDevelop: true,
+        verifyAfterTask: true,
+        confirmBeforePush: true,
         customInstructions: ''
       }
     }
@@ -4254,7 +4442,19 @@
         $('gitDevHead').title = g.originDevelopHead || ''
         $('gitMainHead').textContent = g.originMainHead ? `main: ${g.originMainHead.split(' ')[0]}` : 'origin/main'
         $('gitMainHead').title = g.originMainHead || ''
-        $('gitFileCount').textContent = String(g.files.length)
+        $('gitAheadMain').textContent = g.aheadOfMain == null ? 'main: ?' : `+${g.aheadOfMain} vs main`
+        const pendingDev = $('gitPendingDev')
+        if (g.pendingDevelop == null) {
+          pendingDev.textContent = 'develop: ?'
+          pendingDev.className = 'pill pill-mono'
+        } else if (g.pendingDevelop === 0) {
+          pendingDev.textContent = 'develop: synced'
+          pendingDev.className = 'pill pill-mono pill-green'
+        } else {
+          pendingDev.textContent = `develop: ${g.pendingDevelop} chờ sync`
+          pendingDev.className = 'pill pill-mono pill-amber'
+        }
+        $('gitFileCount').textContent = String((g.files || []).length)
 
         const list = $('gitFilesList')
         if (g.needsRepoSelection) {
@@ -4279,6 +4479,7 @@
 
         const nextSel = new Set()
         for (const f of g.files) {
+          if (f.sensitive) continue
           if (state.selectedFiles.has(f.path)) nextSel.add(f.path)
           else if (!(f.untracked && f.path.endsWith('.txt'))) nextSel.add(f.path)
         }
@@ -4291,13 +4492,13 @@
         list.innerHTML = ''
         for (const f of g.files) {
           const row = document.createElement('label')
-          row.className = 'git-file-row'
+          row.className = `git-file-row${f.sensitive ? ' is-sensitive' : ''}`
           const checked = state.selectedFiles.has(f.path) ? 'checked' : ''
-          const codeClass = f.untracked ? 'untracked' : ''
+          const codeClass = f.sensitive ? 'sensitive' : f.untracked ? 'untracked' : ''
           row.innerHTML = `
-            <input type="checkbox" ${checked} data-path="${escapeHtml(f.path)}" style="accent-color:#36499B;" />
-            <span class="git-code ${codeClass}">${escapeHtml(f.code)}</span>
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</span>
+            <input type="checkbox" ${checked} ${f.sensitive ? 'disabled' : ''} data-path="${escapeHtml(f.path)}" style="accent-color:#36499B;" />
+            <span class="git-code ${codeClass}">${f.sensitive ? 'SEC' : escapeHtml(f.code)}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(f.sensitive ? `${f.path} — file nhạy cảm, SCALVIS không bao giờ commit` : f.path)}">${escapeHtml(f.path)}</span>
           `
           row.querySelector('input').addEventListener('change', (e) => {
             if (e.target.checked) state.selectedFiles.add(f.path)
@@ -4316,23 +4517,114 @@
       box.scrollTop = box.scrollHeight
     }
 
-    async function runGitAction(url, body = {}) {
+    async function runGitAction(url, body = {}, { onDone = null } = {}) {
+      if (state.gitRunning) {
+        appendGitLog('\nĐang có thao tác git khác chạy — vui lòng đợi.')
+        return { ok: false, error: 'busy' }
+      }
       state.gitRunning = true
       $('gitLog').textContent = 'Running...'
+      let result = { ok: false, error: 'No response' }
       try {
         await streamSse(url, body, {
           step: (s) => appendGitLog(`\n> ${s.label}`),
           log: (l) => appendGitLog(l.text),
           done: (d) => {
-            appendGitLog(d.ok ? `\nOK ${d.cherrySha ? '· dev ' + d.cherrySha.slice(0, 7) : ''}` : `\nERR: ${d.error || 'Failed'}`)
+            result = d || result
+            const extra = [
+              d?.pickedCount ? `${d.pickedCount} commit → develop` : '',
+              d?.cherrySha ? `dev ${d.cherrySha.slice(0, 7)}` : ''
+            ].filter(Boolean).join(' · ')
+            appendGitLog(d?.ok ? `\nOK ${extra}` : `\nERR: ${d?.error || 'Failed'}`)
+            onDone?.(d)
           }
         })
       } catch (err) {
+        result = { ok: false, error: err.message }
         appendGitLog(`\nERR: ${err.message}`)
       } finally {
         state.gitRunning = false
         refreshGitStatus()
       }
+      return result
+    }
+
+    function setQualityBadge(id, status, text) {
+      const el = $(id)
+      if (!el) return
+      el.className = `quality-badge${status ? ' ' + status : ''}`
+      el.textContent = text
+    }
+
+    async function runQualityChecks() {
+      setQualityBadge('qTsc', 'running', 'running')
+      setQualityBadge('qLint', 'running', 'running')
+      const d = await runGitAction('/api/git/check', {})
+      if (d?.error && d.tscCode === undefined) {
+        setQualityBadge('qTsc', 'fail', 'error')
+        setQualityBadge('qLint', 'fail', 'error')
+        return d
+      }
+      setQualityBadge('qTsc', d.tscCode === 0 ? 'pass' : 'fail', d.tscCode === 0 ? 'pass' : d.tscCode === 124 ? 'timeout' : `${d.tscErrors || '?'} lỗi`)
+      setQualityBadge('qLint', d.lintCode === 0 ? 'pass' : 'fail', d.lintCode === 0 ? (d.lintFiles ? `pass · ${d.lintFiles} file` : 'no changes') : d.lintCode === 124 ? 'timeout' : `${d.lintProblems || '?'} lỗi`)
+      return d
+    }
+
+    async function runTestMergeMain() {
+      setQualityBadge('qMerge', 'running', 'running')
+      const d = await runGitAction('/api/git/test-merge-main', {})
+      if (d?.ok) setQualityBadge('qMerge', 'pass', 'clean')
+      else if (d?.conflicts?.length) setQualityBadge('qMerge', 'fail', `${d.conflicts.length} conflict`)
+      else setQualityBadge('qMerge', 'fail', 'error')
+      return d
+    }
+
+    function confirmModal(title, html, confirmLabel = 'Confirm', collect = null) {
+      return new Promise((resolve) => {
+        let settled = false
+        const finish = (val) => {
+          if (settled) return
+          settled = true
+          observer.disconnect()
+          resolve(val)
+        }
+        openModal(title, html, async () => finish({ ok: true, data: collect ? collect() : null }), null, confirmLabel)
+        const backdrop = $('modalBackdrop')
+        const observer = new MutationObserver(() => {
+          if (!backdrop.classList.contains('open')) finish({ ok: false, data: null })
+        })
+        observer.observe(backdrop, { attributes: true, attributeFilter: ['class'] })
+      })
+    }
+
+    async function reviewAndPush({ cherryPickDevelop, requireConfirm = true }) {
+      const files = Array.from(state.selectedFiles)
+      const branch = state.git?.branch || ''
+      let commitMessage = ''
+      if (requireConfirm) {
+        const rows = files.length
+          ? files.map((f) => `<span>${escapeHtml(f)}</span>`).join('')
+          : '<span style="color:var(--muted)">Không có file mới — chỉ push các commit sẵn có.</span>'
+        const review = await confirmModal(
+          cherryPickDevelop ? 'Review · Commit, Push + develop' : 'Review · Commit & Push',
+          `<div class="push-review-meta">Branch <b>${escapeHtml(branch || '?')}</b> · <b>${files.length}</b> file sẽ được commit${cherryPickDevelop ? ', sau đó các commit chờ sync được cherry-pick lên <b>develop</b> qua worktree tạm' : ''}. File nhạy cảm (.env, key…) luôn bị loại.</div>
+           <div class="push-review-list">${rows}</div>
+           <div class="field" style="margin-top:10px;"><label>Commit message (để trống = AI tự viết)</label><input id="fCommitMsg" type="text" placeholder="feat(scope): short summary" /></div>`,
+          cherryPickDevelop ? 'Push + develop' : 'Commit & Push',
+          () => ($('fCommitMsg')?.value || '').trim()
+        )
+        if (!review.ok) {
+          appendGitLog('\nĐã huỷ push.')
+          return { ok: false, cancelled: true, error: 'Cancelled by user' }
+        }
+        commitMessage = review.data || ''
+      }
+      return runGitAction('/api/git/push', {
+        cherryPickDevelop,
+        model: $('modelSelect').value,
+        files,
+        commitMessage
+      })
     }
 
     function populateTaskSelectors() {
@@ -5197,8 +5489,8 @@
 
     $('btnRefreshGit').onclick = refreshGitStatus
     $('btnSelectAllFiles').onclick = () => {
-      state.selectedFiles = new Set((state.git?.files || []).map((f) => f.path))
-      document.querySelectorAll('#gitFilesList input[type="checkbox"]').forEach((c) => (c.checked = true))
+      state.selectedFiles = new Set((state.git?.files || []).filter((f) => !f.sensitive).map((f) => f.path))
+      document.querySelectorAll('#gitFilesList input[type="checkbox"]:not(:disabled)').forEach((c) => (c.checked = true))
     }
     $('btnUnselectTxt').onclick = () => {
       document.querySelectorAll('#gitFilesList input[type="checkbox"]').forEach((c) => {
@@ -5223,24 +5515,17 @@
       setTimeout(() => $('fBranchName')?.focus(), 50)
     }
 
-    $('btnPushBranch').onclick = () => {
-      runGitAction('/api/git/push', {
-        cherryPickDevelop: false,
-        model: $('modelSelect').value,
-        files: Array.from(state.selectedFiles)
-      })
-    }
-    $('btnPushAndCherryPick').onclick = () => {
-      runGitAction('/api/git/push', {
-        cherryPickDevelop: true,
-        model: $('modelSelect').value,
-        files: Array.from(state.selectedFiles)
-      })
-    }
+    $('btnPushBranch').onclick = () => reviewAndPush({ cherryPickDevelop: false })
+    $('btnPushAndCherryPick').onclick = () => reviewAndPush({ cherryPickDevelop: true })
+    $('btnRunChecks').onclick = () => runQualityChecks()
+    $('btnTestMergeMain').onclick = () => runTestMergeMain()
+
     $('btnCherryPickOnly').onclick = () => {
+      const pending = state.git?.pendingDevelop
       openModal(
-        'Cherry-pick → origin/develop',
-        `<div class="field"><label>Commit SHA (leave blank to cherry-pick HEAD)</label><input id="fCherrySha" type="text" placeholder="HEAD" /></div>`,
+        'Sync commits → origin/develop',
+        `<div class="push-review-meta">Để trống để cherry-pick <b>tất cả commit của branch chưa có trên develop</b>${pending != null ? ` (hiện có <b>${pending}</b>)` : ''}. Chạy trên worktree tạm nên branch hiện tại và file chưa commit giữ nguyên.</div>
+         <div class="field"><label>Commit SHA cụ thể (tuỳ chọn)</label><input id="fCherrySha" type="text" placeholder="để trống = mọi commit chờ sync" /></div>`,
         async () => {
           const commitSha = $('fCherrySha').value.trim()
           runGitAction('/api/git/cherry-pick-develop', { commitSha })
@@ -5798,6 +6083,7 @@
 
         // Phase 3: Custom Implement Tasks Loop
         let tasksImplemented = 0
+        let verificationFailed = false
         if (!state.autopilot.aborted && ap.runCoding) {
           liveOrbit.setStep('runCoding', 'running', '3/5 · Đang chuẩn bị nhận task để code...', 'AI CODING')
           await loadTasksStore()
@@ -5832,14 +6118,30 @@
             }
             if (state.autopilot.aborted) break
             if (!stepSkipped && state.lastRunOk) {
-              tasksImplemented++
-              try {
-                const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, {
-                  method: 'PATCH',
-                  body: JSON.stringify({ status: 'done' })
-                })
-                if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
-              } catch { }
+              let verified = true
+              if (ap.verifyAfterTask) {
+                setAutopilotPhase(`3/5 · Verify ${t.code} (tsc + ESLint)`)
+                liveOrbit.setDetail(`3/5 · Đang kiểm tra TypeScript + ESLint cho ${t.code}...`, 'VERIFY')
+                const chk = await runQualityChecks()
+                verified = Boolean(chk?.ok)
+                if (!verified) {
+                  appendMessage('ai', 'Quality Gate', `Task **${t.code}** chưa qua kiểm tra (TypeScript: ${chk?.tscCode === 0 ? 'pass' : `${chk?.tscErrors ?? '?'} lỗi`}, ESLint: ${chk?.lintCode === 0 ? 'pass' : `${chk?.lintProblems ?? '?'} lỗi`}) — giữ \`in_progress\`. Chi tiết ở log panel Git.`)
+                }
+              }
+              if (verified) {
+                tasksImplemented++
+                try {
+                  const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ status: 'done' })
+                  })
+                  if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
+                } catch { }
+              } else {
+                anyTaskFailed = true
+                verificationFailed = true
+                if (ap.stopOnTaskFail) break
+              }
             } else if (!stepSkipped) {
               anyTaskFailed = true
               appendMessage('ai', 'Auto-Pilot Guard', `Task **${t.code}** chưa hoàn tất sạch — giữ trạng thái \`in_progress\` để an toàn.`)
@@ -5908,15 +6210,26 @@
         // Phase 5: Custom Git Commit + Push + Develop Sync
         if (!state.autopilot.aborted && !state.autopilot.skipStep && ap.runGitPush) {
           const branch = state.git?.branch || ''
-          if (pushableFiles.length > 0 && branch && branch !== 'main' && branch !== 'develop') {
+          if (verificationFailed) {
+            liveOrbit.setStep('runGitPush', 'skipped', '5/5 · Không push vì có task chưa qua Quality Gate')
+            appendMessage('ai', 'Auto-Pilot Guard', 'Bỏ qua bước push vì có task chưa qua tsc/ESLint. Sửa lỗi rồi push thủ công ở panel Git.')
+          } else if (pushableFiles.length > 0 && branch && branch !== 'main' && branch !== 'develop') {
             setAutopilotPhase(ap.cherryPickDevelop ? '5/5 · AI Commit + Push → develop' : '5/5 · AI Commit & Push')
-            liveOrbit.setStep('runGitPush', 'running', ap.cherryPickDevelop ? '5/5 · Đang AI Commit, Push & cherry-pick develop...' : '5/5 · Đang AI Commit & Push nhánh...', 'PUSHING')
+            liveOrbit.setStep('runGitPush', 'running', ap.confirmBeforePush ? '5/5 · Chờ bạn review danh sách file trước khi push...' : (ap.cherryPickDevelop ? '5/5 · Đang AI Commit, Push & cherry-pick develop...' : '5/5 · Đang AI Commit & Push nhánh...'), ap.confirmBeforePush ? 'REVIEW' : 'PUSHING')
             const gitBtn = ap.cherryPickDevelop ? $('btnPushAndCherryPick') : $('btnPushBranch')
-            await glideToElement(gitBtn, ap.cherryPickDevelop ? 'AI Commit & Push + develop' : 'AI Commit & Push', true)
-            while (state.gitRunning && !state.autopilot.aborted) {
-              await sleepMs(180)
+            await glideToElement(gitBtn, ap.cherryPickDevelop ? 'AI Commit & Push + develop' : 'AI Commit & Push', false)
+            const pushRes = await reviewAndPush({ cherryPickDevelop: ap.cherryPickDevelop, requireConfirm: ap.confirmBeforePush })
+            if (!state.autopilot.aborted) {
+              if (pushRes?.ok) {
+                const devTxt = pushRes.pickedCount ? ` · ${pushRes.pickedCount} commit → develop` : ''
+                liveOrbit.setStep('runGitPush', 'done', `5/5 · Đã push ${pushRes.branch || branch}${devTxt}`)
+              } else if (pushRes?.cancelled) {
+                liveOrbit.setStep('runGitPush', 'skipped', '5/5 · Bạn đã huỷ push')
+              } else {
+                liveOrbit.setStep('runGitPush', 'error', '5/5 · Push thất bại — xem log panel Git')
+                appendMessage('ai', 'Git Push', `Push thất bại: ${pushRes?.error || 'không rõ lỗi'}`)
+              }
             }
-            if (!state.autopilot.aborted) liveOrbit.setStep('runGitPush', 'done', '5/5 · Đã đẩy code lên Git thành công')
           } else {
             liveOrbit.setStep('runGitPush', 'skipped', '5/5 · Không có file thay đổi cần push')
           }
