@@ -1362,6 +1362,7 @@
     select,
     input[type="text"],
     input[type="url"],
+    input[type="number"],
     textarea {
       font-family: inherit;
       background: #FFFFFF;
@@ -2002,39 +2003,221 @@
       opacity: 0.75;
     }
 
-    .settings-safety {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 8px;
-      padding: 9px 10px;
-      border: 1px solid #CBD8F6;
-      background: #F4F7FD;
-      border-radius: 10px;
+    /* ---- Settings (system config) ---- */
+    .set-sec {
+      margin-top: 12px;
     }
 
-    .settings-safety-title {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--brand);
-    }
-
-    .settings-check {
+    .set-sec-head {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
-      font-size: 12px;
+      margin-bottom: 7px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--brand-mid);
+    }
+
+    .set-sec-head::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgba(94, 104, 179, 0.35), transparent);
+    }
+
+    .set-sec-head .set-link {
+      order: 2;
+      border: none;
+      background: none;
+      padding: 0;
+      font: inherit;
+      letter-spacing: 0.06em;
+      color: #0284C7;
+      cursor: pointer;
+    }
+
+    .set-sec-head .set-link:hover {
+      color: var(--brand);
+      text-decoration: underline;
+    }
+
+    .engine-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .engine-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFF 100%);
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+
+    .engine-card:hover {
+      border-color: rgba(14, 165, 233, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .engine-card input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .engine-card.active {
+      border-color: rgba(14, 165, 233, 0.7);
+      background: linear-gradient(135deg, #F0F9FF 0%, #EEF2FF 100%);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16), 0 8px 20px rgba(54, 73, 155, 0.12);
+    }
+
+    .engine-card.active::after {
+      content: '';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #0EA5E9;
+      box-shadow: 0 0 8px #38BDF8;
+    }
+
+    .engine-meta {
+      display: block;
+      min-width: 0;
+    }
+
+    .engine-name {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .engine-sub {
+      display: block;
+      margin-top: 1px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .engine-sub.ok {
+      color: var(--emerald);
+    }
+
+    .engine-sub.err {
+      color: var(--rose);
+    }
+
+    .set-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 0.8fr);
+      gap: 8px;
+    }
+
+    .set-grid .field,
+    .set-sec .field {
+      margin-bottom: 8px;
+    }
+
+    .set-inline {
+      display: flex;
+      gap: 6px;
+    }
+
+    .set-inline input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .set-toggles {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .set-toggle {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #FBFCFF;
+      font-size: 11.5px;
       color: var(--text);
       cursor: pointer;
-      line-height: 1.45;
+      user-select: none;
+      transition: border-color 0.16s ease, background 0.16s ease;
     }
 
-    .settings-check input {
-      margin-top: 2px;
-      accent-color: #36499B;
+    .set-toggle:hover {
+      border-color: rgba(14, 165, 233, 0.4);
+    }
+
+    .set-toggle input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .set-toggle .sw {
+      position: relative;
+      flex-shrink: 0;
+      width: 28px;
+      height: 16px;
+      border-radius: 99px;
+      background: #CBD5E1;
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .set-toggle .sw::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+      transition: transform 0.18s ease;
+    }
+
+    .set-toggle input:checked+.sw {
+      background: linear-gradient(90deg, #36499B, #0EA5E9);
+      box-shadow: 0 0 8px rgba(14, 165, 233, 0.45);
+    }
+
+    .set-toggle input:checked+.sw::after {
+      transform: translateX(12px);
+    }
+
+    .set-toggle input:focus-visible+.sw {
+      outline: 2px solid #38BDF8;
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 620px) {
+
+      .engine-grid,
+      .set-toggles,
+      .set-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .push-review-list {
@@ -4574,11 +4757,47 @@
       return { card, statusEl: meta.querySelector('.msg-status'), traceEl: trace, bodyEl: body }
     }
 
+    /* ---- Agent engine (Antigravity agy / Cursor Agent) ---- */
+    function activeEngine() {
+      return state.config?.agentEngine === 'cursor' ? 'cursor' : 'agy'
+    }
+
+    function engineLabel(engine = activeEngine()) {
+      return engine === 'cursor' ? 'Cursor Agent' : 'Antigravity'
+    }
+
+    async function loadModelList() {
+      const sel = $('modelSelect')
+      try {
+        const m = await apiJson('/api/agy/models')
+        const wanted = m.defaultModel || state.config.defaultModel
+        sel.innerHTML = ''
+        for (const item of m.models || []) {
+          const opt = document.createElement('option')
+          opt.value = item.id
+          opt.textContent = item.label
+          if (item.id === wanted) opt.selected = true
+          sel.appendChild(opt)
+        }
+        if (!sel.options.length) throw new Error(m.error || 'empty')
+      } catch {
+        const fallback = activeEngine() === 'cursor' ? 'auto' : state.config.defaultModel
+        sel.innerHTML = `<option value="${escapeHtml(fallback)}">${escapeHtml(fallback)}</option>`
+      }
+      annotateModelQuota()
+    }
+
+    function onEngineChanged() {
+      setSessionPill('')
+      renderQuotaChip()
+      loadModelList()
+    }
+
     /* ---- Antigravity quota ---- */
     let quotaInflight = null
 
     function quotaGroupForModelId(modelId) {
-      if (!state.quota?.ok) return null
+      if (activeEngine() !== 'agy' || !state.quota?.ok) return null
       const id = String(modelId || '').toLowerCase()
       const thirdParty = /^(claude|gpt|o\d)/.test(id)
       return state.quota.groups.find((g) => (thirdParty ? /claude|gpt/i : /gemini/i).test(g.name)) || null
@@ -4647,6 +4866,7 @@
       const body = $('quotaChipBody')
       const btn = $('btnQuota')
       if (!body || !btn) return
+      btn.style.display = activeEngine() === 'agy' ? '' : 'none'
       const q = state.quota
       if (!q?.ok) {
         body.className = 'quota-mini'
@@ -4829,6 +5049,10 @@
           } else if (su.step_type === 'agent_response') {
             kind = 'REPLY'
             plain = 'Soạn câu trả lời'
+            labelHtml = plain
+          } else if (su.step_type === 'thinking') {
+            kind = 'THINK'
+            plain = 'Suy luận'
             labelHtml = plain
           }
           const st = String(su.state || '').toUpperCase()
@@ -5321,42 +5545,73 @@
     }
 
     function openSettingsModal() {
+      const cfg = state.config
+      const ap = getAutopilotConfig()
+      const prevEngine = activeEngine()
+      const toggle = (id, on, label) => `<label class="set-toggle"><input id="${id}" type="checkbox" ${on ? 'checked' : ''} /><span class="sw"></span><span>${label}</span></label>`
+      const engineCard = (id, icon, bg, name) => `
+        <label class="engine-card ${prevEngine === id ? 'active' : ''}" data-engine="${id}">
+          <input type="radio" name="sEngine" value="${id}" ${prevEngine === id ? 'checked' : ''} />
+          <span class="conn-icon" style="background:${bg};">${icon}</span>
+          <span class="engine-meta"><span class="engine-name">${name}</span><span class="engine-sub" id="engSub_${id}">Đang kiểm tra…</span></span>
+        </label>`
       openModal(
         'Settings',
         `
-          <div class="field">
-            <label>Workspace Path</label>
-            <div style="display:flex;gap:6px;">
-              <input id="sRepo" type="text" style="flex:1;" value="${escapeHtml(state.config.workspacePath || '')}" placeholder="Select project folder..." />
-              <button type="button" class="btn-xs" id="btnPickRepo">Browse...</button>
+          <div class="conn-hero">
+            <div style="position:relative;z-index:1;">
+              <div class="conn-hero-title">SYSTEM CONFIG</div>
+              <div class="conn-hero-sub" id="setHeroSub">${escapeHtml((cfg.workspacePath || 'Chưa chọn workspace').split(/[/\\]/).pop())} · ${escapeHtml(engineLabel(prevEngine))}</div>
+            </div>
+            <div class="conn-hero-score" id="setHeroEngine" style="font-size:15px;">${prevEngine === 'cursor' ? 'CURSOR' : 'AGY'}</div>
+          </div>
+
+          <div class="set-sec" style="margin-top:0;">
+            <div class="set-sec-head">AGENT ENGINE</div>
+            <div class="engine-grid">
+              ${engineCard('agy', 'AG', 'linear-gradient(135deg,#4285F4,#9B72CB)', 'Antigravity')}
+              ${engineCard('cursor', 'CU', 'linear-gradient(135deg,#0F172A,#475569)', 'Cursor Agent')}
+            </div>
+            <div class="field" id="sAgyWrap" style="margin-top:8px;${prevEngine === 'agy' ? '' : 'display:none;'}">
+              <input id="sAgy" type="text" value="${escapeHtml(cfg.agyExePath || '')}" placeholder="agy.exe — để trống để tự dò ~/.gemini/bin/agy.exe" />
+            </div>
+            <div class="field" id="sCursorWrap" style="margin-top:8px;${prevEngine === 'cursor' ? '' : 'display:none;'}">
+              <input id="sCursor" type="text" value="${escapeHtml(cfg.cursorAgentPath || '')}" placeholder="Thư mục cursor-agent — để trống để tự dò %LOCALAPPDATA%\\cursor-agent" />
             </div>
           </div>
-          <div class="field"><label>agy.exe Path</label><input id="sAgy" type="text" value="${escapeHtml(state.config.agyExePath || '')}" placeholder="Auto-detect ~/.gemini/bin/agy.exe" /></div>
-          <div class="field"><label>Localhost URL</label><input id="sLocal" type="url" value="${escapeHtml(state.config.localhostUrl || 'http://localhost:3000')}" /></div>
-          <div class="field"><label>Fast Scan Cache Cooldown (minutes, 0 = always scan live)</label><input id="sCooldown" type="number" min="0" max="240" value="${escapeHtml(String(state.config.fastScanCooldownMinutes ?? 10))}" /></div>
-          <div class="field"><label>Agent timeout mỗi lượt chạy (phút, 1–240)</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(state.config.agentTimeoutMinutes ?? 30))}" /></div>
-          <div class="settings-safety">
-            <span class="settings-safety-title">Lớp an toàn Auto-Pilot</span>
-            <label class="settings-check"><input id="sVerifyTask" type="checkbox" ${getAutopilotConfig().verifyAfterTask ? 'checked' : ''} /> Chạy tsc + ESLint sau mỗi task — chỉ đánh dấu <b>done</b> khi pass</label>
-            <label class="settings-check"><input id="sConfirmPush" type="checkbox" ${getAutopilotConfig().confirmBeforePush ? 'checked' : ''} /> Hỏi xác nhận (xem danh sách file) trước khi commit &amp; push</label>
+
+          <div class="set-sec">
+            <div class="set-sec-head">WORKSPACE</div>
+            <div class="field">
+              <div class="set-inline">
+                <input id="sRepo" type="text" value="${escapeHtml(cfg.workspacePath || '')}" placeholder="Thư mục project (git)…" />
+                <button type="button" class="btn-xs" id="btnPickRepo">Chọn…</button>
+              </div>
+            </div>
+            <div class="set-grid">
+              <div class="field"><label>Localhost</label><input id="sLocal" type="url" value="${escapeHtml(cfg.localhostUrl || 'http://localhost:3000')}" /></div>
+              <div class="field" title="Thời gian tối đa mỗi lượt chạy agent (1–240 phút)"><label>Timeout (phút)</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(cfg.agentTimeoutMinutes ?? 30))}" /></div>
+              <div class="field" title="Bỏ qua quét lại nguồn đã quét trong khoảng này (0 = luôn quét)"><label>Cache scan (phút)</label><input id="sCooldown" type="number" min="0" max="240" value="${escapeHtml(String(cfg.fastScanCooldownMinutes ?? 10))}" /></div>
+            </div>
           </div>
-          <div class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:6px;">
-            <input id="sAutoPush" type="checkbox" ${state.config.autoPilotGitPush !== false ? 'checked' : ''} style="accent-color:#36499B;" />
-            <label for="sAutoPush" style="margin:0;color:var(--text);cursor:pointer;">Auto-Pilot: Auto commit &amp; push to branch + develop</label>
-          </div>
-          <div class="field" style="flex-direction:row;align-items:center;gap:8px;">
-            <input id="sAutoLaunch" type="checkbox" ${state.config.autoPilotOnLaunch ? 'checked' : ''} style="accent-color:#36499B;" />
-            <label for="sAutoLaunch" style="margin:0;color:var(--text);cursor:pointer;">Auto-Pilot: Run A→Z flow automatically on app launch</label>
-          </div>
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:11.5px;color:var(--muted);">Customize phases, contacts, limits &amp; custom instructions</span>
-            <button type="button" class="btn-xs btn-soft-brand" id="btnOpenApFromSettings">Customize A→Z Flow...</button>
+
+          <div class="set-sec">
+            <div class="set-sec-head">AUTO-PILOT <button type="button" class="set-link" id="btnOpenApFromSettings">Tùy chỉnh A→Z →</button></div>
+            <div class="set-toggles">
+              ${toggle('sVerifyTask', ap.verifyAfterTask, 'Verify tsc + ESLint sau mỗi task')}
+              ${toggle('sConfirmPush', ap.confirmBeforePush, 'Xác nhận file trước khi push')}
+              ${toggle('sAutoPush', cfg.autoPilotGitPush !== false, 'Tự commit &amp; push (branch + develop)')}
+              ${toggle('sAutoLaunch', cfg.autoPilotOnLaunch, 'Chạy A→Z khi mở app')}
+            </div>
           </div>
         `,
         async () => {
+          const engine = document.querySelector('input[name="sEngine"]:checked')?.value || prevEngine
           state.config = await apiJson('/api/config', {
             method: 'POST',
             body: JSON.stringify({
+              agentEngine: engine,
+              cursorAgentPath: $('sCursor').value.trim(),
               workspacePath: $('sRepo').value.trim(),
               agyExePath: $('sAgy').value.trim(),
               localhostUrl: $('sLocal').value.trim(),
@@ -5375,8 +5630,32 @@
           $('workspaceLabel').textContent = (state.config.workspacePath || 'No Repo').split(/[/\\]/).pop()
           $('workspaceLabel').title = state.config.workspacePath || ''
           refreshGitStatus()
+          if (activeEngine() !== prevEngine) onEngineChanged()
         }
       )
+      const modalEl = document.querySelector('#modalBackdrop .modal')
+      if (modalEl) modalEl.style.maxWidth = '600px'
+      for (const card of document.querySelectorAll('.engine-card')) {
+        card.querySelector('input').onchange = () => {
+          const engine = card.dataset.engine
+          document.querySelectorAll('.engine-card').forEach((c) => c.classList.toggle('active', c === card))
+          $('sAgyWrap').style.display = engine === 'agy' ? '' : 'none'
+          $('sCursorWrap').style.display = engine === 'cursor' ? '' : 'none'
+          $('setHeroEngine').textContent = engine === 'cursor' ? 'CURSOR' : 'AGY'
+          $('setHeroSub').textContent = `${($('sRepo').value || 'Chưa chọn workspace').split(/[/\\]/).pop()} · ${engineLabel(engine)}`
+        }
+      }
+      apiJson('/api/agent/engines').then((info) => {
+        const fill = (id, avail, okText, errText) => {
+          const el = $(`engSub_${id}`)
+          if (!el) return
+          el.className = `engine-sub ${avail ? 'ok' : 'err'}`
+          el.textContent = avail ? okText : errText
+          el.title = info[id]?.path || ''
+        }
+        fill('agy', info.agy.available, '● sẵn sàng · có quota', 'không tìm thấy agy.exe')
+        fill('cursor', info.cursor.available, `● sẵn sàng · ${info.cursor.version.split('-')[0]}`, 'chưa cài cursor-agent')
+      }).catch(() => { })
       setTimeout(() => {
         const btn = $('btnPickRepo')
         if (btn) {
@@ -6455,22 +6734,8 @@
       await refreshGitStatus()
       refreshAccountsBadge()
 
-      try {
-        const m = await apiJson('/api/agy/models')
-        const sel = $('modelSelect')
-        sel.innerHTML = ''
-        for (const item of m.models || []) {
-          const opt = document.createElement('option')
-          opt.value = item.id
-          opt.textContent = item.label
-          if (item.id === state.config.defaultModel) opt.selected = true
-          sel.appendChild(opt)
-        }
-        syncAiDropdown(sel)
-      } catch {
-        $('modelSelect').innerHTML = `<option value="${escapeHtml(state.config.defaultModel)}">${escapeHtml(state.config.defaultModel)}</option>`
-        syncAiDropdown($('modelSelect'))
-      }
+      renderQuotaChip()
+      await loadModelList()
       refreshQuota(false)
       setInterval(() => { if (!state.runningRunId) refreshQuota(false) }, 120000)
       ensureDiscordEvents()

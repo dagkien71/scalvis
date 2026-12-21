@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mjs'
+import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator } from './agent-cli.mjs'
 import {
   DiscordGateway,
   parseDiscordChannelUrl,
@@ -90,6 +91,54 @@ function buildAgyArgs({ model, mode = 'auto', allowTools = true, conversationId 
   if (conversationId) args.push(`--conversation=${conversationId}`)
   args.push(`--print=${fitArgvPrompt(prompt)}`)
   return args
+}
+
+function isCursorEngine(config) {
+  return normalizeEngine(config?.agentEngine) === 'cursor'
+}
+
+function defaultModelFor(config) {
+  return isCursorEngine(config)
+    ? config.cursorDefaultModel || AGENT_ENGINES.cursor.defaultModel
+    : config?.defaultModel || AGENT_ENGINES.agy.defaultModel
+}
+
+function tailLines(text, n = 6) {
+  return String(text || '').trim().split(/\r?\n/).filter(Boolean).slice(-n).join('\n')
+}
+
+// How to launch the configured agent CLI. Cursor events are translated into the agy event shape.
+function resolveAgentLauncher(config, agyExe = '') {
+  if (isCursorEngine(config)) {
+    const ca = resolveCursorAgent(config.cursorAgentPath)
+    if (!ca) {
+      return { engine: 'cursor', label: 'Cursor Agent', error: 'Không tìm thấy Cursor Agent CLI. Cài bằng PowerShell: irm "https://cursor.com/install?win32=true" | iex, rồi chạy `cursor-agent login`.' }
+    }
+    return {
+      engine: 'cursor',
+      label: 'Cursor Agent',
+      command: ca.node,
+      buildArgs: (opts) => buildCursorArgs({ ...opts, script: ca.script, prompt: fitArgvPrompt(opts.prompt) }),
+      env: buildCursorEnv(buildCleanAgyEnv()),
+      createTranslator: createCursorTranslator,
+      describe: (args) => `cursor-agent ${args.slice(1, -1).join(' ')} "<prompt>"`
+    }
+  }
+  const exe = agyExe || resolveAgyExe(config?.agyExePath)
+  return {
+    engine: 'agy',
+    label: 'Agy CLI',
+    command: exe,
+    buildArgs: buildAgyArgs,
+    env: buildCleanAgyEnv(),
+    createTranslator: null,
+    describe: (args) => `${path.basename(exe)} ${args.slice(0, -1).join(' ')} --print=...`
+  }
+}
+
+function agentMissingError(config, agyExe) {
+  if (isCursorEngine(config)) return resolveCursorAgent(config.cursorAgentPath) ? '' : resolveAgentLauncher(config).error
+  return path.isAbsolute(agyExe) && !fs.existsSync(agyExe) ? `agy.exe not found at ${agyExe}. Please set agy.exe path in Settings.` : ''
 }
 
 function createAgyLineParser(onEvent, onRawLine) {
@@ -276,6 +325,7 @@ function invalidateAgyUsage() {
 
 // Only consults a warm cache so a run is never delayed by `agy usage`; refreshes it in the background otherwise.
 function preflightModelQuota(config, model) {
+  if (isCursorEngine(config)) return { ok: true }
   if (!usageCache.data || Date.now() - usageCache.at > 5 * 60 * 1000) {
     getAgyUsage(config).catch(() => {})
     if (!usageCache.data) return { ok: true }
@@ -284,6 +334,7 @@ function preflightModelQuota(config, model) {
 }
 
 function resolveFastModel(config, fallback) {
+  if (isCursorEngine(config)) return 'auto'
   if (config?.fastModel) return config.fastModel
   const base = String(fallback || config?.defaultModel || 'gemini-4-hydrogen-high')
   if (base.endsWith('-low')) return base
@@ -1058,18 +1109,30 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
 }
 
 function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'auto', conversationId = '', runId, autoEnd = true, timeoutMs = DEFAULT_AGENT_TIMEOUT_MIN * 60 * 1000, onComplete }) {
-  const args = buildAgyArgs({ model, mode, allowTools: true, conversationId, prompt })
+  const launcher = resolveAgentLauncher(readConfig(), agyExe)
+  if (launcher.error) {
+    if (typeof onComplete === 'function') {
+      send('log', { stream: 'stderr', text: launcher.error })
+      Promise.resolve(onComplete({ code: 1, timedOut: false, fullResponseText: '', clientClosed: false, quota: null, error: launcher.error })).catch(() => { })
+    } else {
+      send('done', { ok: false, code: 1, error: launcher.error })
+      if (autoEnd) res.end()
+    }
+    return
+  }
+  const args = launcher.buildArgs({ model, mode, allowTools: true, conversationId, prompt })
 
   send('meta', {
     runId,
-    command: `${path.basename(agyExe)} ${args.slice(0, -1).join(' ')} --print=...`,
+    engine: launcher.engine,
+    command: launcher.describe(args),
     cwd,
     timeoutMs
   })
 
-  const child = spawn(agyExe, args, {
+  const child = spawn(launcher.command, args, {
     cwd,
-    env: buildCleanAgyEnv(),
+    env: launcher.env,
     windowsHide: true
   })
 
@@ -1081,12 +1144,13 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
   let timedOut = false
   let errorTail = ''
   let sawSuccess = false
+  let sawFailure = false
 
   const watchdog = timeoutMs > 0
     ? setTimeout(() => {
       timedOut = true
       if (!clientClosed) {
-        send('log', { stream: 'stderr', text: `[WATCHDOG] Agy CLI exceeded ${Math.round(timeoutMs / 1000)}s timeout; terminating.` })
+        send('log', { stream: 'stderr', text: `[WATCHDOG] ${launcher.label} exceeded ${Math.round(timeoutMs / 1000)}s timeout; terminating.` })
       }
       killProcessTree(child)
     }, timeoutMs)
@@ -1103,8 +1167,8 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
   })
 
   let lastConversationId = ''
-  const parser = createAgyLineParser(
-    (parsed) => {
+  const translate = launcher.createTranslator?.()
+  const onAgentEvent = (parsed) => {
       if (parsed?.conversation_id && parsed.conversation_id !== lastConversationId) {
         lastConversationId = parsed.conversation_id
         const kn = readKnowledgeStore()
@@ -1115,10 +1179,13 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
       fullResponseText = accumulateAgyText(fullResponseText, parsed)
       if (parsed?.event === 'result' && parsed.result?.status === 'SUCCESS') sawSuccess = true
       else if (parsed?.event === 'result' && parsed.result?.status) {
+        sawFailure = true
         errorTail = `${errorTail}\n${parsed.result.error || parsed.result.response || ''}`.slice(-4000)
       }
       if (!clientClosed) send('agy_event', parsed)
-    },
+  }
+  const parser = createAgyLineParser(
+    translate ? (ev) => translate(ev).forEach(onAgentEvent) : onAgentEvent,
     (raw) => {
       errorTail = `${errorTail}\n${raw}`.slice(-4000)
       if (!clientClosed) send('log', { stream: 'stdout', text: raw })
@@ -1153,18 +1220,20 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
     activeProcesses.delete(runId)
     parser.flush()
     const finalCode = timedOut ? 124 : code
-    const quota = sawSuccess && finalCode === 0 ? null : detectQuotaError(errorTail)
+    const quota = (sawSuccess && finalCode === 0) || launcher.engine !== 'agy' ? null : detectQuotaError(errorTail)
     if (quota) invalidateAgyUsage()
+    const failed = timedOut || code !== 0 || Boolean(quota) || (launcher.engine !== 'agy' && sawFailure && !sawSuccess)
+    const codeOut = failed && finalCode === 0 ? 1 : finalCode
     if (typeof onComplete === 'function') {
-      await onComplete({ code: finalCode, timedOut, fullResponseText, clientClosed, quota })
+      await onComplete({ code: codeOut, timedOut, fullResponseText, clientClosed, quota })
       return
     }
     if (autoEnd && !clientClosed) {
       send('done', {
-        ok: !timedOut && code === 0 && !quota,
-        code: finalCode,
+        ok: !failed,
+        code: codeOut,
         quotaExhausted: Boolean(quota),
-        error: quota ? quota.message : (timedOut ? `Timed out after ${Math.round(timeoutMs / 1000)}s` : undefined)
+        error: quota ? quota.message : (timedOut ? `Timed out after ${Math.round(timeoutMs / 1000)}s` : (failed ? tailLines(errorTail) || undefined : undefined))
       })
       res.end()
     }
@@ -1183,15 +1252,14 @@ async function handleAgyRun(req, res) {
   const agyExe = resolveAgyExe(config.agyExePath)
   const rawCwd = body.cwd || config.workspacePath
   const cwd = rawCwd && fs.existsSync(rawCwd) ? rawCwd : os.homedir()
-  const model = body.model || config.defaultModel || 'gemini-4-hydrogen-high'
+  const model = body.model || defaultModelFor(config)
   const mode = body.mode || config.defaultMode || 'auto'
   const conversationId = body.conversationId
     ? String(body.conversationId).trim()
     : ''
 
-  if (path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
-    return sendJson(res, 404, { error: `agy.exe not found at ${agyExe}. Please set agy.exe path in Settings.` })
-  }
+  const missing = agentMissingError(config, agyExe)
+  if (missing) return sendJson(res, 404, { error: missing })
 
   const quotaCheck = preflightModelQuota(config, model)
   if (!quotaCheck.ok) {
@@ -1274,7 +1342,7 @@ async function handleTasksDecompose(req, res) {
   const config = readConfig()
   const agyExe = resolveAgyExe(config.agyExePath)
   const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
-  const model = body.model || config.defaultModel || 'gemini-4-hydrogen-high'
+  const model = body.model || defaultModelFor(config)
   const runId = String(body.runId || `tasks_${Date.now()}`)
 
   const sourceMode = String(body.sourceMode || 'url')
@@ -1288,9 +1356,8 @@ async function handleTasksDecompose(req, res) {
   if (!mdUrl && !mdFilePath && !mdContent) {
     return sendJson(res, 400, { error: 'Please select an MD spec link, local .md file, or paste Markdown content.' })
   }
-  if (path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
-    return sendJson(res, 404, { error: `agy.exe not found at ${agyExe}. Please set agy.exe path in Settings.` })
-  }
+  const missing = agentMissingError(config, agyExe)
+  if (missing) return sendJson(res, 404, { error: missing })
   const quotaCheck = preflightModelQuota(config, model)
   if (!quotaCheck.ok) {
     return sendJson(res, 429, { error: quotaCheck.message, quotaExhausted: true, alternatives: quotaCheck.alternatives })
@@ -1586,9 +1653,8 @@ async function handleTaskCaptureFigma(req, res, taskId) {
   }
 
   const agyExe = resolveAgyExe(config.agyExePath)
-  if (path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
-    return sendJson(res, 404, { error: `agy.exe not found at ${agyExe}` })
-  }
+  const missing = agentMissingError(config, agyExe)
+  if (missing) return sendJson(res, 404, { error: missing })
 
   const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
   const shotsDir = getTaskShotsDir()
@@ -1641,7 +1707,7 @@ async function handleTaskCaptureFigma(req, res, taskId) {
     agyExe,
     cwd,
     prompt,
-    model: body.model || config.defaultModel || 'gemini-4-hydrogen-high',
+    model: body.model || defaultModelFor(config),
     mode: 'auto',
     runId,
     autoEnd: false,
@@ -1666,11 +1732,13 @@ async function handleTaskCaptureFigma(req, res, taskId) {
 }
 
 async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Date.now()}`, send = null, req = null, timeoutMs = 180000, allowTools = false }) {
-  const cachedQuota = usageCache.data ? checkModelQuota(usageCache.data, model) : { ok: true }
+  const launcher = resolveAgentLauncher(readConfig(), agyExe)
+  if (launcher.error) return { code: 1, text: '', error: launcher.error }
+  const cachedQuota = launcher.engine === 'agy' && usageCache.data ? checkModelQuota(usageCache.data, model) : { ok: true }
   if (!cachedQuota.ok) return { code: 429, text: '', quota: { message: cachedQuota.message } }
   return new Promise((resolve) => {
-    const args = buildAgyArgs({ model, allowTools, prompt })
-    const child = spawn(agyExe, args, { cwd, env: buildCleanAgyEnv(), windowsHide: true })
+    const args = launcher.buildArgs({ model, allowTools, prompt })
+    const child = spawn(launcher.command, args, { cwd, env: launcher.env, windowsHide: true })
     activeProcesses.set(runId, child)
     let fullText = ''
     let errText = ''
@@ -1691,16 +1759,18 @@ async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Dat
       }, timeoutMs)
       : null
     if (req) req.on('close', () => { closed = true })
-    const parser = createAgyLineParser((parsed) => {
+    const onEvent = (parsed) => {
       fullText = accumulateAgyText(fullText, parsed)
       if (send && !closed) send('agy_event', parsed)
-    })
+    }
+    const translate = launcher.createTranslator?.()
+    const parser = createAgyLineParser(translate ? (ev) => translate(ev).forEach(onEvent) : onEvent)
     child.stdout.on('data', (chunk) => parser.push(chunk))
     child.stderr.on('data', (chunk) => { errText = `${errText}${chunk.toString('utf8')}`.slice(-4000) })
     child.on('error', () => finish({ code: 1, text: fullText }))
     child.on('close', (code) => {
       parser.flush()
-      const quota = code === 0 && fullText ? null : detectQuotaError(errText)
+      const quota = (code === 0 && fullText) || launcher.engine !== 'agy' ? null : detectQuotaError(errText)
       if (quota) invalidateAgyUsage()
       finish({ code, text: fullText, quota })
     })
@@ -1714,7 +1784,7 @@ async function generateAiCommitMessage({ config, cwd, branch, stagedFiles, model
   const fallbackMsg = `feat(${branchScope}): update ${fallbackNames || 'workspace changes'}${cleanFiles.length > 3 ? ` (+${cleanFiles.length - 3} files)` : ''}`
 
   const agyExe = resolveAgyExe(config.agyExePath)
-  if (path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
+  if (!isCursorEngine(config) && path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
     return fallbackMsg
   }
 
@@ -1752,7 +1822,7 @@ async function handleGitPush(req, res) {
   const cwd = config.workspacePath
   const manualMessage = String(body.commitMessage || '').trim()
   const cherryPickDevelop = Boolean(body.cherryPickDevelop)
-  const model = body.model || config.defaultModel || 'gemini-4-hydrogen-high'
+  const model = body.model || defaultModelFor(config)
   const requestedFiles = Array.isArray(body.files)
     ? body.files.map((f) => String(f)).filter(Boolean)
     : []
@@ -2061,6 +2131,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, publicConfig(readConfig()))
     }
 
+    if (req.method === 'GET' && pathname === '/api/agent/engines') {
+      const config = readConfig()
+      const agyExe = resolveAgyExe(config.agyExePath)
+      const ca = resolveCursorAgent(config.cursorAgentPath)
+      return sendJson(res, 200, {
+        active: normalizeEngine(config.agentEngine),
+        agy: { available: !path.isAbsolute(agyExe) || fs.existsSync(agyExe), path: agyExe },
+        cursor: { available: Boolean(ca), version: ca?.version || '', path: ca ? path.dirname(path.dirname(path.dirname(ca.script))) : '' }
+      })
+    }
+
     if (req.method === 'GET' && pathname === '/api/agy/usage') {
       const usage = await getAgyUsage(readConfig(), { force: reqUrl.searchParams.get('force') === '1' })
       return sendJson(res, usage.ok ? 200 : 502, usage)
@@ -2134,6 +2215,13 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.agyExePath && !/^agy(\.exe)?$/i.test(path.basename(String(body.agyExePath)))) {
         return sendJson(res, 400, { error: 'agy path phải trỏ tới file agy.exe' })
+      }
+      if (body.agentEngine !== undefined) body.agentEngine = normalizeEngine(body.agentEngine)
+      if (body.cursorAgentPath !== undefined) {
+        body.cursorAgentPath = String(body.cursorAgentPath || '').trim()
+        if (body.cursorAgentPath && !resolveCursorAgent(body.cursorAgentPath, { localAppData: path.join(os.tmpdir(), 'scalvis-none') })) {
+          return sendJson(res, 400, { error: 'Đường dẫn Cursor Agent không hợp lệ (cần thư mục cursor-agent chứa versions/…/index.js).' })
+        }
       }
       if (body.agentTimeoutMinutes !== undefined) {
         const mins = Number(body.agentTimeoutMinutes)
@@ -2287,7 +2375,7 @@ const server = http.createServer(async (req, res) => {
                   const agyExe = resolveAgyExe(config.agyExePath)
                   const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
                   const rawMsgs = (dr.messages || []).slice(-8).map((m) => `${m.time} | ${m.author}: ${m.text}`).join('\n')
-                  if (fs.existsSync(agyExe) && rawMsgs) {
+                  if (!agentMissingError(config, agyExe) && rawMsgs) {
                     const aiRes = await runAgyTextPrompt({
                       agyExe,
                       cwd,
@@ -2344,8 +2432,9 @@ const server = http.createServer(async (req, res) => {
       }
 
       const agyExe = resolveAgyExe(config.agyExePath)
-      if (path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
-        send('done', { ok: false, error: `agy.exe not found at ${agyExe}` })
+      const missing = agentMissingError(config, agyExe)
+      if (missing) {
+        send('done', { ok: false, error: missing })
         res.end()
         return
       }
@@ -2756,8 +2845,17 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/api/agy/models') {
       const config = readConfig()
-      const agyExe = resolveAgyExe(config.agyExePath)
       const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
+      const engine = normalizeEngine(config.agentEngine)
+      if (engine === 'cursor') {
+        const ca = resolveCursorAgent(config.cursorAgentPath)
+        if (!ca) return sendJson(res, 200, { engine, models: [], defaultModel: defaultModelFor(config), error: resolveAgentLauncher(config).error })
+        const out = await execAsync(ca.node, [ca.script, '--list-models'], cwd, { timeout: 30000, env: buildCursorEnv(buildCleanAgyEnv()) })
+        const all = parseCursorModels(out.stdout)
+        const models = curateCursorModels(all, { keep: [defaultModelFor(config), reqUrl.searchParams.get('keep')] })
+        return sendJson(res, 200, { engine, models, total: all.length, defaultModel: defaultModelFor(config), version: ca.version })
+      }
+      const agyExe = resolveAgyExe(config.agyExePath)
       const out = await execAsync(agyExe, ['models'], cwd)
       const models = out.stdout
         .split(/\r?\n/)
@@ -2767,11 +2865,12 @@ const server = http.createServer(async (req, res) => {
           const [id, ...rest] = l.split(/\t+/)
           return { id: id.trim(), label: rest.join(' ').trim() || id.trim() }
         })
-      return sendJson(res, 200, { models })
+      return sendJson(res, 200, { engine, models, defaultModel: defaultModelFor(config) })
     }
 
     if (req.method === 'GET' && pathname === '/api/agy/conversations') {
       const config = readConfig()
+      if (isCursorEngine(config)) return sendJson(res, 200, { items: [], engine: 'cursor' })
       const agyExe = resolveAgyExe(config.agyExePath)
       const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
       const out = await execAsync(
