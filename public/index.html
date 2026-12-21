@@ -2696,14 +2696,14 @@
       position: fixed;
       left: 0;
       top: 0;
+      width: 24px;
+      height: 24px;
       z-index: 9999;
       pointer-events: none;
       opacity: 0;
       transform: translate3d(-120px, -120px, 0);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
-      display: flex;
-      align-items: flex-start;
-      gap: 6px;
+      transition: opacity 0.16s ease;
+      will-change: transform;
     }
 
     .ai-ghost-cursor.visible {
@@ -2715,12 +2715,19 @@
     }
 
     .ai-ghost-cursor svg {
+      display: block;
+      transform-origin: 4px 2.5px;
       filter: drop-shadow(0 4px 10px rgba(2, 132, 199, 0.45));
       transition: transform 0.12s ease;
     }
 
     .ai-cursor-label {
-      margin-top: 14px;
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      max-width: 320px;
+      overflow: hidden;
+      text-overflow: ellipsis;
       padding: 3px 9px;
       border-radius: 999px;
       background: linear-gradient(135deg, #1E3A8A 0%, #0284C7 100%);
@@ -2730,6 +2737,16 @@
       font-weight: 600;
       white-space: nowrap;
       box-shadow: 0 4px 14px rgba(2, 132, 199, 0.32);
+    }
+
+    .ai-ghost-cursor.flip-x .ai-cursor-label {
+      left: auto;
+      right: 18px;
+    }
+
+    .ai-ghost-cursor.flip-y .ai-cursor-label {
+      top: auto;
+      bottom: 22px;
     }
 
     .ai-click-ripple {
@@ -5551,6 +5568,153 @@
     function hideGhostCursor() {
       const cur = $('aiGhostCursor')
       if (cur) cur.classList.remove('visible', 'clicking')
+      closeAutopilotDrawer()
+    }
+
+    // Tip of the arrow path inside the 24x24 cursor SVG.
+    const CURSOR_TIP = { x: 4, y: 2.5 }
+    const ghostCursor = { x: null, y: null, openedDrawer: null }
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()))
+
+    function placeGhostCursor(x, y) {
+      const cursor = $('aiGhostCursor')
+      ghostCursor.x = x
+      ghostCursor.y = y
+      cursor.style.transform = `translate3d(${(x - CURSOR_TIP.x).toFixed(1)}px, ${(y - CURSOR_TIP.y).toFixed(1)}px, 0)`
+      const label = $('aiCursorLabel')
+      const labelW = label?.offsetWidth || 0
+      cursor.classList.toggle('flip-x', x + 22 + labelW + 12 > window.innerWidth)
+      cursor.classList.toggle('flip-y', y + 48 > window.innerHeight)
+    }
+
+    // Element rect clipped by the viewport and every scroll/overflow ancestor; null when nothing is visible.
+    function visibleRectOf(el) {
+      const r = el.getBoundingClientRect()
+      let left = Math.max(r.left, 0)
+      let top = Math.max(r.top, 0)
+      let right = Math.min(r.right, window.innerWidth)
+      let bottom = Math.min(r.bottom, window.innerHeight)
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const cs = getComputedStyle(p)
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return null
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+          const pr = p.getBoundingClientRect()
+          left = Math.max(left, pr.left)
+          top = Math.max(top, pr.top)
+          right = Math.min(right, pr.right)
+          bottom = Math.min(bottom, pr.bottom)
+        }
+      }
+      if (right - left < 2 || bottom - top < 2) return null
+      return { left, top, right, bottom, width: right - left, height: bottom - top }
+    }
+
+    // A point inside the element where it is actually the topmost element (not covered by overlays).
+    function findClickablePoint(el) {
+      const vr = visibleRectOf(el)
+      if (!vr) return null
+      const fractions = [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5], [0.5, 0.3], [0.5, 0.7], [0.2, 0.25], [0.8, 0.25], [0.2, 0.75], [0.8, 0.75]]
+      for (const [fx, fy] of fractions) {
+        const x = vr.left + vr.width * fx
+        const y = vr.top + vr.height * fy
+        const hit = document.elementFromPoint(x, y)
+        if (hit && (hit === el || el.contains(hit))) {
+          const r = el.getBoundingClientRect()
+          return { x, y, relX: x - r.left, relY: y - r.top }
+        }
+      }
+      return null
+    }
+
+    function drawerOf(el) {
+      if (!window.matchMedia('(max-width: 960px)').matches) return null
+      const drawer = el.closest('#leftSidebar, #rightInspector')
+      return drawer && !drawer.classList.contains('drawer-open') ? drawer : null
+    }
+
+    function closeAutopilotDrawer() {
+      if (!ghostCursor.openedDrawer) return
+      ghostCursor.openedDrawer = null
+      closeMobileDrawers()
+    }
+
+    // Waits until the element is laid out, not moving (tab switches, drawers, re-renders) and not covered.
+    async function waitForStableTarget(el, timeoutMs = 3000) {
+      const deadline = performance.now() + timeoutMs
+      let scrolled = false
+      let last = null
+      let stableFrames = 0
+      if (ghostCursor.openedDrawer && !ghostCursor.openedDrawer.contains(el)) closeAutopilotDrawer()
+      while (performance.now() < deadline) {
+        if (state.autopilot.aborted || !el.isConnected) return null
+        const drawer = drawerOf(el)
+        if (drawer) {
+          closeAutopilotDrawer()
+          toggleMobileDrawer(drawer.id === 'leftSidebar' ? 'left' : 'right')
+          ghostCursor.openedDrawer = drawer
+        }
+        const r = el.getBoundingClientRect()
+        if (r.width > 0 && r.height > 0) {
+          const vr = visibleRectOf(el)
+          if (!scrolled && (!vr || vr.width < Math.min(r.width, 24) || vr.height < Math.min(r.height, 14))) {
+            scrolled = true
+            try { el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }) } catch { }
+            // scrollIntoView also scrolls overflow:hidden roots, which would shift the whole app frame.
+            document.documentElement.scrollTop = 0
+            document.documentElement.scrollLeft = 0
+            document.body.scrollTop = 0
+            document.body.scrollLeft = 0
+          }
+          const moved = !last || Math.abs(r.left - last.left) > 0.5 || Math.abs(r.top - last.top) > 0.5 || Math.abs(r.width - last.width) > 0.5
+          stableFrames = moved ? 0 : stableFrames + 1
+          last = r
+          if (stableFrames >= 3) {
+            const pt = findClickablePoint(el)
+            if (pt) return pt
+          }
+        } else {
+          last = null
+          stableFrames = 0
+        }
+        await nextFrame()
+      }
+      return null
+    }
+
+    // Animates the cursor towards a point that is re-measured every frame, so layout shifts mid-flight are followed.
+    async function animateGhostCursorTo(el, pt) {
+      const startX = ghostCursor.x ?? Math.round(window.innerWidth / 2)
+      const startY = ghostCursor.y ?? Math.round(window.innerHeight - 80)
+      const target = () => {
+        const r = el.getBoundingClientRect()
+        return { x: r.left + pt.relX, y: r.top + pt.relY }
+      }
+      const first = target()
+      const dist = Math.hypot(first.x - startX, first.y - startY)
+      const duration = Math.min(650, Math.max(240, dist * 0.55))
+      const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+      const t0 = performance.now()
+      while (true) {
+        if (state.autopilot.aborted) return false
+        const t = Math.min(1, (performance.now() - t0) / duration)
+        const k = ease(t)
+        const tg = target()
+        placeGhostCursor(startX + (tg.x - startX) * k, startY + (tg.y - startY) * k)
+        if (t >= 1) return true
+        await nextFrame()
+      }
+    }
+
+    // Keeps the cursor glued to the element while it dwells (highlight / click feedback).
+    async function followGhostCursor(el, pt, ms) {
+      const end = performance.now() + ms
+      while (performance.now() < end && !state.autopilot.aborted) {
+        if (el.isConnected) {
+          const r = el.getBoundingClientRect()
+          if (r.width > 0 && r.height > 0) placeGhostCursor(r.left + pt.relX, r.top + pt.relY)
+        }
+        await nextFrame()
+      }
     }
 
     async function waitWhilePaused() {
@@ -5566,36 +5730,46 @@
       if (lbl) lbl.textContent = label
     }
 
-    async function glideToElement(el, label, doClick = true) {
+    // Moves the AI cursor onto `el` (optionally clicking it). Returns true only when the cursor really reached
+    // the element; when it cannot be shown but a click was requested, the click still happens so the flow continues.
+    async function glideToElement(el, label, doClick = true, { waitMs = 3000 } = {}) {
       await waitWhilePaused()
       if (state.autopilot.aborted || !el) return false
-
-      try {
-        el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
-      } catch { }
-
-      const rect = el.getBoundingClientRect()
-      if (rect.width === 0 && rect.height === 0) return false
-
-      const targetX = Math.round(rect.left + rect.width * 0.5)
-      const targetY = Math.round(rect.top + rect.height * 0.5)
       const cursor = $('aiGhostCursor')
       if (label) $('aiCursorLabel').textContent = label
 
-      cursor.classList.add('visible')
-      cursor.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`
-      await sleepMs(300)
+      let pt = await waitForStableTarget(el, waitMs)
       if (state.autopilot.aborted) return false
+      if (!pt) {
+        console.warn('[SCALVIS cursor] target not visible, skipping animation:', label, el)
+        cursor.classList.remove('visible', 'clicking')
+        if (doClick && el.isConnected && !el.disabled) el.click()
+        return false
+      }
+
+      cursor.classList.add('visible')
+      if (!(await animateGhostCursorTo(el, pt))) return false
+
+      // Layout may have shifted during the flight (re-render, toast, scrollbar); land again if the tip missed.
+      const hitAtTip = document.elementFromPoint(ghostCursor.x, ghostCursor.y)
+      if (!hitAtTip || !(hitAtTip === el || el.contains(hitAtTip))) {
+        pt = await waitForStableTarget(el, 1200)
+        if (!pt || !(await animateGhostCursorTo(el, pt))) {
+          cursor.classList.remove('visible', 'clicking')
+          if (doClick && el.isConnected && !el.disabled) el.click()
+          return false
+        }
+      }
 
       el.classList.add('ai-target-highlight')
       if (doClick) {
         cursor.classList.add('clicking')
-        spawnClickRipple(targetX, targetY)
-        await sleepMs(140)
+        spawnClickRipple(ghostCursor.x, ghostCursor.y)
+        await followGhostCursor(el, pt, 140)
         cursor.classList.remove('clicking')
-        el.click()
+        if (!el.disabled) el.click()
       }
-      await sleepMs(180)
+      await followGhostCursor(el, pt, 220)
       el.classList.remove('ai-target-highlight')
       return true
     }
