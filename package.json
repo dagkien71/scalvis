@@ -27,6 +27,8 @@
       "electron-main.cjs",
       "electron-headless.cjs",
       "server.mjs",
+      "agy-quota.mjs",
+      "discord-bot.mjs",
       "public/**/*",
       "assets/scalably-hub.ico",
       "data/config.json"

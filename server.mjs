@@ -5,6 +5,14 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mjs'
+import {
+  DiscordGateway,
+  parseDiscordChannelUrl,
+  fetchChannelMessages,
+  verifyBotToken,
+  messageAnchor
+} from './discord-bot.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DEFAULT_CONFIG_PATH = path.join(__dirname, 'data', 'config.json')
@@ -240,6 +248,41 @@ function upsertKnowledgeEntry(key, patch) {
   return writeKnowledgeStore(store)
 }
 
+const USAGE_CACHE_MS = 60 * 1000
+const usageCache = { at: 0, data: null, pending: null }
+
+async function getAgyUsage(config, { force = false } = {}) {
+  if (!force && usageCache.data && Date.now() - usageCache.at < USAGE_CACHE_MS) return usageCache.data
+  if (usageCache.pending) return usageCache.pending
+  usageCache.pending = (async () => {
+    const agyExe = resolveAgyExe(config.agyExePath)
+    if (!fs.existsSync(agyExe)) return { ok: false, error: 'Không tìm thấy agy.exe — đặt đường dẫn trong Settings.' }
+    const out = await execAsync(agyExe, ['usage', '--json'], os.homedir(), { timeout: 25000, env: buildCleanAgyEnv() })
+    const parsed = parseAgyUsage(out.stdout)
+    if (!parsed.ok && out.timedOut) parsed.error = '`agy usage` quá thời gian.'
+    if (!parsed.ok && /login|sign in|unauth/i.test(`${out.stdout}\n${out.stderr}`)) parsed.error = 'agy chưa đăng nhập — chạy `agy login`.'
+    if (parsed.ok) {
+      usageCache.data = parsed
+      usageCache.at = Date.now()
+    }
+    return parsed
+  })().finally(() => { usageCache.pending = null })
+  return usageCache.pending
+}
+
+function invalidateAgyUsage() {
+  usageCache.at = 0
+}
+
+// Only consults a warm cache so a run is never delayed by `agy usage`; refreshes it in the background otherwise.
+function preflightModelQuota(config, model) {
+  if (!usageCache.data || Date.now() - usageCache.at > 5 * 60 * 1000) {
+    getAgyUsage(config).catch(() => {})
+    if (!usageCache.data) return { ok: true }
+  }
+  return checkModelQuota(usageCache.data, model)
+}
+
 function resolveFastModel(config, fallback) {
   if (config?.fastModel) return config.fastModel
   const base = String(fallback || config?.defaultModel || 'gemini-4-hydrogen-high')
@@ -435,6 +478,16 @@ function resolveWorkspacePath(configured) {
   return ''
 }
 
+// Prompts written in Vietnamese already get Vietnamese answers; an explicit "reply in Vietnamese" tail is noise.
+export function stripReplyLanguageHint(text) {
+  return String(text || '')
+    .replace(/\s*\((?:báo cáo |trả lời )?bằng tiếng Việt\)/gi, '')
+    .replace(/[,;]?\s*(?:và\s+)?(?:hãy\s+)?trả lời bằng tiếng Việt\.?/gi, '')
+    .replace(/\s+bằng tiếng Việt/gi, '')
+    .replace(/\s+([.,;:])/g, '$1')
+    .trim()
+}
+
 function ensureUserConfig() {
   if (!fs.existsSync(activeConfigPath)) {
     fs.mkdirSync(path.dirname(activeConfigPath), { recursive: true })
@@ -450,6 +503,13 @@ function ensureUserConfig() {
     return seeded
   }
   const parsed = JSON.parse(fs.readFileSync(activeConfigPath, 'utf8'))
+  if (!parsed.promptLanguageMigrated) {
+    parsed.contacts = (parsed.contacts || []).map((c) => (
+      c.promptTemplate ? { ...c, promptTemplate: stripReplyLanguageHint(c.promptTemplate) } : c
+    ))
+    parsed.promptLanguageMigrated = true
+    writeJsonAtomic(activeConfigPath, parsed)
+  }
   if (!parsed.workspacePath || !fs.existsSync(parsed.workspacePath)) {
     parsed.workspacePath = resolveWorkspacePath(parsed.workspacePath)
   }
@@ -739,6 +799,111 @@ function persistResolvedDiscordUrl(contactId, resolvedUrl) {
   return true
 }
 
+// ---- Discord Bot (official API + Gateway events) ----
+const DISCORD_BUFFER_MAX = 100
+const discordBot = { gateway: null, token: '', buffers: new Map(), subscribers: new Set() }
+
+function getDiscordBotConfig(config) {
+  const b = config?.discordBot || {}
+  return { enabled: Boolean(b.enabled), token: String(b.token || '').trim() }
+}
+
+function maskToken(token) {
+  return token ? `••••${token.slice(-4)}` : ''
+}
+
+// Never expose the bot token to the renderer.
+function publicConfig(config) {
+  const bot = getDiscordBotConfig(config)
+  return { ...config, discordBot: { enabled: bot.enabled, hasToken: Boolean(bot.token), tokenHint: maskToken(bot.token) } }
+}
+
+function discordContactChannels(config) {
+  const out = []
+  for (const c of config.contacts || []) {
+    const parsed = parseDiscordChannelUrl(c.url)
+    out.push({ contactId: c.id || c.name, name: c.name, channelId: parsed?.channelId || '', isDm: !parsed || parsed.isDm })
+  }
+  return out
+}
+
+function broadcastDiscord(event, payload) {
+  for (const send of discordBot.subscribers) {
+    try { send(event, payload) } catch { }
+  }
+}
+
+function startDiscordBot(config) {
+  const bot = getDiscordBotConfig(config)
+  if (discordBot.gateway && discordBot.token === bot.token && bot.enabled) return
+  discordBot.gateway?.removeAllListeners()
+  discordBot.gateway?.stop()
+  discordBot.gateway = null
+  discordBot.token = ''
+  if (!bot.enabled || !bot.token) {
+    broadcastDiscord('status', { state: 'idle' })
+    return
+  }
+  const gw = new DiscordGateway({ token: bot.token })
+  gw.on('status', (st) => broadcastDiscord('status', st))
+  gw.on('message', (msg) => {
+    const list = discordBot.buffers.get(msg.channelId) || []
+    const idx = list.findIndex((m) => m.id === msg.id)
+    if (idx >= 0) list[idx] = msg
+    else list.push(msg)
+    if (list.length > DISCORD_BUFFER_MAX) list.splice(0, list.length - DISCORD_BUFFER_MAX)
+    discordBot.buffers.set(msg.channelId, list)
+    const contact = discordContactChannels(readConfig()).find((c) => c.channelId && c.channelId === msg.channelId)
+    if (contact) broadcastDiscord('message', { ...msg, contactId: contact.contactId, contactName: contact.name })
+  })
+  discordBot.gateway = gw
+  discordBot.token = bot.token
+  gw.start()
+}
+
+function discordBotStatus(config) {
+  const bot = getDiscordBotConfig(config)
+  return {
+    enabled: bot.enabled,
+    hasToken: Boolean(bot.token),
+    tokenHint: maskToken(bot.token),
+    gateway: discordBot.gateway ? discordBot.gateway.status() : { state: 'idle' },
+    channels: discordContactChannels(config)
+  }
+}
+
+// Reads a server channel through the bot (REST); returns null when the bot cannot serve this contact.
+async function readDiscordViaBot(config, reqInfo, limit = 25) {
+  const bot = getDiscordBotConfig(config)
+  if (!bot.enabled || !bot.token) return null
+  const parsed = parseDiscordChannelUrl(reqInfo.url)
+  if (!parsed || parsed.isDm) return null
+  const out = await fetchChannelMessages({ token: bot.token, channelId: parsed.channelId, limit })
+  if (!out.ok) return { ok: false, source: 'discord-bot', error: out.error, status: out.status }
+  const messages = out.messages.filter((m) => m.text || m.author)
+  return {
+    ok: true,
+    needsLogin: false,
+    source: 'discord-bot',
+    title: out.channelName ? `#${out.channelName}` : reqInfo.target || 'Discord',
+    url: reqInfo.url,
+    resolvedUrl: '',
+    anchor: messageAnchor(messages[messages.length - 1]),
+    messages: messages.map((m) => ({ author: m.author, time: m.time, text: m.text }))
+  }
+}
+
+async function readDiscordSmart(config, reqInfo, limit = 25) {
+  const viaBot = await readDiscordViaBot(config, reqInfo, limit)
+  if (viaBot?.ok) return viaBot
+  if (!headlessHooks?.readDiscord) {
+    return viaBot || { ok: false, needsLogin: false, error: 'Đọc Discord cần SCALVIS Desktop (headless) hoặc Discord Bot đã cấu hình cho kênh này.' }
+  }
+  const out = await headlessHooks.readDiscord({ url: reqInfo.url, target: reqInfo.target, handle: reqInfo.handle, limit })
+  if (viaBot && !viaBot.ok && out) out.botError = viaBot.error
+  return { ...out, source: 'headless' }
+}
+
 function buildScalablyPrompt(config, rawPrompt, conversationId) {
   const knowledge = readKnowledgeStore()
   const isHeadless = Boolean(headlessHooks)
@@ -807,7 +972,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
     cacheSummary ? `[ALREADY READ & CACHED MEMORY — USE THIS, DO NOT RE-READ OLD CONTENT]\n${cacheSummary}` : '',
     tasksSummary ? `[CURRENT TASKS BOARD]\n${tasksSummary}` : '',
     'Git & FE conventions: work on feat/* branches (PR to main), sync develop via cherry-pick; avoid fontWeight > 500; support EN + JA.',
-    'LANGUAGE RULE: Always reply to the user and summarize Discord messages, team chats, Q&A, and task progress concisely in natural Vietnamese (keeping code identifiers, API endpoints, and file paths intact).',
+    'LANGUAGE RULE: Reply in the language the user writes in, concisely, keeping code identifiers, API endpoints, and file paths intact.',
     isHeadless
       ? `HEADLESS RULE: Use SCALVIS local headless APIs at ${actualBaseUrl}/api/headless/* and /api/preview/qa instead of spawning Chrome.`
       : 'BROWSER TOOLS RULE: To access Discord, MD Tools (md.is.community), Figma, or localhost, call `invoke_subagent` with `TypeName: "browser"`.',
@@ -842,6 +1007,8 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
   let fullResponseText = ''
   let settled = false
   let timedOut = false
+  let errorTail = ''
+  let sawSuccess = false
 
   const watchdog = timeoutMs > 0
     ? setTimeout(() => {
@@ -874,9 +1041,14 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
         }
       }
       fullResponseText = accumulateAgyText(fullResponseText, parsed)
+      if (parsed?.event === 'result' && parsed.result?.status === 'SUCCESS') sawSuccess = true
+      else if (parsed?.event === 'result' && parsed.result?.status) {
+        errorTail = `${errorTail}\n${parsed.result.error || parsed.result.response || ''}`.slice(-4000)
+      }
       if (!clientClosed) send('agy_event', parsed)
     },
     (raw) => {
+      errorTail = `${errorTail}\n${raw}`.slice(-4000)
       if (!clientClosed) send('log', { stream: 'stdout', text: raw })
     }
   )
@@ -885,6 +1057,7 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
 
   child.stderr.on('data', (chunk) => {
     const text = chunk.toString('utf8').trim()
+    if (text) errorTail = `${errorTail}\n${text}`.slice(-4000)
     if (text && !clientClosed) {
       send('log', { stream: 'stderr', text })
     }
@@ -908,12 +1081,19 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
     activeProcesses.delete(runId)
     parser.flush()
     const finalCode = timedOut ? 124 : code
+    const quota = sawSuccess && finalCode === 0 ? null : detectQuotaError(errorTail)
+    if (quota) invalidateAgyUsage()
     if (typeof onComplete === 'function') {
-      await onComplete({ code: finalCode, timedOut, fullResponseText, clientClosed })
+      await onComplete({ code: finalCode, timedOut, fullResponseText, clientClosed, quota })
       return
     }
     if (autoEnd && !clientClosed) {
-      send('done', { ok: !timedOut && code === 0, code: finalCode, error: timedOut ? `Timed out after ${Math.round(timeoutMs / 1000)}s` : undefined })
+      send('done', {
+        ok: !timedOut && code === 0 && !quota,
+        code: finalCode,
+        quotaExhausted: Boolean(quota),
+        error: quota ? quota.message : (timedOut ? `Timed out after ${Math.round(timeoutMs / 1000)}s` : undefined)
+      })
       res.end()
     }
   })
@@ -941,6 +1121,14 @@ async function handleAgyRun(req, res) {
     return sendJson(res, 404, { error: `agy.exe not found at ${agyExe}. Please set agy.exe path in Settings.` })
   }
 
+  const quotaCheck = preflightModelQuota(config, model)
+  if (!quotaCheck.ok) {
+    const send = initSse(res)
+    send('done', { ok: false, code: 429, quotaExhausted: true, error: quotaCheck.message, alternatives: quotaCheck.alternatives })
+    res.end()
+    return
+  }
+
   const effectivePrompt = buildScalablyPrompt(config, prompt, conversationId)
   const cacheKey = String(body.cacheKey || '').trim()
   const cacheKind = String(body.cacheKind || '').trim()
@@ -962,9 +1150,9 @@ async function handleAgyRun(req, res) {
     runId,
     autoEnd: false,
     timeoutMs,
-    onComplete: async ({ code, timedOut, fullResponseText, clientClosed }) => {
+    onComplete: async ({ code, timedOut, fullResponseText, clientClosed, quota }) => {
       let cached = false
-      if (code === 0 && cacheKey && fullResponseText && fullResponseText.trim()) {
+      if (code === 0 && !quota && cacheKey && fullResponseText && fullResponseText.trim()) {
         upsertKnowledgeEntry(cacheKey, {
           kind: cacheKind || 'note',
           title: cacheTitle || cacheKey,
@@ -975,11 +1163,14 @@ async function handleAgyRun(req, res) {
       }
       if (!clientClosed) {
         send('done', {
-          ok: code === 0,
+          ok: code === 0 && !quota,
           code,
           cached,
           timedOut: Boolean(timedOut),
-          error: timedOut ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng (chỉnh trong Settings).` : undefined
+          quotaExhausted: Boolean(quota),
+          error: quota
+            ? quota.message
+            : (timedOut ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng (chỉnh trong Settings).` : undefined)
         })
         res.end()
       }
@@ -1027,6 +1218,10 @@ async function handleTasksDecompose(req, res) {
   }
   if (path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
     return sendJson(res, 404, { error: `agy.exe not found at ${agyExe}. Please set agy.exe path in Settings.` })
+  }
+  const quotaCheck = preflightModelQuota(config, model)
+  if (!quotaCheck.ok) {
+    return sendJson(res, 429, { error: quotaCheck.message, quotaExhausted: true, alternatives: quotaCheck.alternatives })
   }
 
   const shotsDir = getTaskShotsDir()
@@ -1120,6 +1315,7 @@ async function handleTasksDecompose(req, res) {
 
       send('step', { label: 'Decomposing spec into tasks via AI...' })
       const aiRes = await runAgyTextPrompt({ agyExe, cwd, prompt: decomposePrompt, model, runId, send, req, allowTools: false })
+      if (aiRes.quota) send('log', { stream: 'stderr', text: `${aiRes.quota.message} Đang tách task bằng parser Markdown dự phòng.` })
 
       let extracted = null
       if (fs.existsSync(stagingJsonPath)) {
@@ -1398,11 +1594,14 @@ async function handleTaskCaptureFigma(req, res, taskId) {
 }
 
 async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Date.now()}`, send = null, req = null, timeoutMs = 180000, allowTools = false }) {
+  const cachedQuota = usageCache.data ? checkModelQuota(usageCache.data, model) : { ok: true }
+  if (!cachedQuota.ok) return { code: 429, text: '', quota: { message: cachedQuota.message } }
   return new Promise((resolve) => {
     const args = buildAgyArgs({ model, allowTools, prompt })
     const child = spawn(agyExe, args, { cwd, env: buildCleanAgyEnv(), windowsHide: true })
     activeProcesses.set(runId, child)
     let fullText = ''
+    let errText = ''
     let closed = false
     let settled = false
     const finish = (resObj) => {
@@ -1425,10 +1624,13 @@ async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Dat
       if (send && !closed) send('agy_event', parsed)
     })
     child.stdout.on('data', (chunk) => parser.push(chunk))
+    child.stderr.on('data', (chunk) => { errText = `${errText}${chunk.toString('utf8')}`.slice(-4000) })
     child.on('error', () => finish({ code: 1, text: fullText }))
     child.on('close', (code) => {
       parser.flush()
-      finish({ code, text: fullText })
+      const quota = code === 0 && fullText ? null : detectQuotaError(errText)
+      if (quota) invalidateAgyUsage()
+      finish({ code, text: fullText, quota })
     })
   })
 }
@@ -1784,7 +1986,57 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/api/config') {
-      return sendJson(res, 200, readConfig())
+      return sendJson(res, 200, publicConfig(readConfig()))
+    }
+
+    if (req.method === 'GET' && pathname === '/api/agy/usage') {
+      const usage = await getAgyUsage(readConfig(), { force: reqUrl.searchParams.get('force') === '1' })
+      return sendJson(res, usage.ok ? 200 : 502, usage)
+    }
+
+    if (req.method === 'GET' && pathname === '/api/discord/bot/status') {
+      return sendJson(res, 200, discordBotStatus(readConfig()))
+    }
+
+    if (req.method === 'POST' && pathname === '/api/discord/bot') {
+      const body = await readBody(req)
+      const current = readConfig()
+      const prev = getDiscordBotConfig(current)
+      const token = typeof body.token === 'string' && body.token.trim() ? body.token.trim().replace(/^Bot\s+/i, '') : prev.token
+      const enabled = body.enabled === undefined ? prev.enabled : Boolean(body.enabled)
+      if (body.clearToken) {
+        writeConfig({ ...current, discordBot: { enabled: false, token: '' } })
+        startDiscordBot(readConfig())
+        return sendJson(res, 200, discordBotStatus(readConfig()))
+      }
+      let verified = null
+      if (enabled && token) {
+        verified = await verifyBotToken(token)
+        if (!verified.ok) return sendJson(res, 400, { error: verified.error })
+      }
+      writeConfig({ ...current, discordBot: { enabled, token } })
+      const next = readConfig()
+      startDiscordBot(next)
+      const checks = []
+      if (enabled && token) {
+        for (const ch of discordContactChannels(next).filter((c) => c.channelId && !c.isDm)) {
+          const probe = await fetchChannelMessages({ token, channelId: ch.channelId, limit: 1 })
+          checks.push({ contactId: ch.contactId, name: ch.name, ok: probe.ok, error: probe.ok ? '' : probe.error })
+        }
+      }
+      return sendJson(res, 200, { ...discordBotStatus(next), bot: verified?.user || null, checks })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/discord/events') {
+      const send = initSse(res)
+      send('status', discordBot.gateway ? discordBot.gateway.status() : { state: 'idle' })
+      discordBot.subscribers.add(send)
+      const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n') }, 25000)
+      res.on('close', () => {
+        clearInterval(ping)
+        discordBot.subscribers.delete(send)
+      })
+      return
     }
 
     if (req.method === 'POST' && pathname === '/api/config') {
@@ -1800,8 +2052,9 @@ const server = http.createServer(async (req, res) => {
         body.agentTimeoutMinutes = Number.isFinite(mins) ? Math.max(1, Math.min(240, Math.round(mins))) : DEFAULT_AGENT_TIMEOUT_MIN
       }
       const current = readConfig()
-      const merged = writeConfig({ ...current, ...body })
-      return sendJson(res, 200, merged)
+      // The renderer only ever sees a masked discordBot object; the token is managed via /api/discord/bot.
+      const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot })
+      return sendJson(res, 200, publicConfig(merged))
     }
 
     if (req.method === 'GET' && pathname === '/api/git/status') {
@@ -1934,7 +2187,7 @@ const server = http.createServer(async (req, res) => {
           send('step', { label: `Headless check: ${item.title}...` })
           try {
             if (item.kind === 'discord') {
-              const dr = await headlessHooks.readDiscord({ url: item.url, target: item.title, handle: item.handle || '' })
+              const dr = await readDiscordSmart(config, resolveDiscordRequest(config, { contactId: item.id, url: item.url, target: item.title, handle: item.handle || '' }))
               if (stoppedRunIds.has(runId)) break
               if (dr?.needsLogin) { needsLoginSites.push('discord'); continue }
               if (dr?.ok) {
@@ -1955,7 +2208,7 @@ const server = http.createServer(async (req, res) => {
                       prompt: [
                         UNTRUSTED_RULE,
                         'Do NOT use any tools.',
-                        `Tóm tắt ngắn gọn 1-2 câu bằng tiếng Việt xem có yêu cầu, API hoặc thông tin mới nào trong các tin nhắn Discord từ ${item.title}:`,
+                        `Tóm tắt ngắn gọn 1-2 câu xem có yêu cầu, API hoặc thông tin mới nào trong các tin nhắn Discord từ ${item.title}:`,
                         wrapUntrusted(`discord:${item.title}`, rawMsgs)
                       ].join('\n\n')
                     })
@@ -2148,15 +2401,7 @@ const server = http.createServer(async (req, res) => {
         handle: String(body.handle || '').trim()
       })
       if (!reqInfo.url) return sendJson(res, 400, { error: 'Discord URL is required' })
-      if (!headlessHooks?.readDiscord) {
-        return sendJson(res, 400, { supported: false, error: 'Headless Discord reader requires SCALVIS Desktop App (.exe / Electron).' })
-      }
-      const out = await headlessHooks.readDiscord({
-        url: reqInfo.url,
-        target: reqInfo.target,
-        handle: reqInfo.handle,
-        limit: Number(body.limit || 25)
-      })
+      const out = await readDiscordSmart(config, reqInfo, Number(body.limit || 25))
       if (out?.ok && reqInfo.contact?.id) persistResolvedDiscordUrl(reqInfo.contact.id, out.resolvedUrl)
       return sendJson(res, 200, { supported: true, contactId: reqInfo.contact?.id || '', ...out })
     }
@@ -2535,6 +2780,7 @@ export function stopAllChildren() {
     killProcessTree(proc)
     activeProcesses.delete(id)
   }
+  discordBot.gateway?.stop()
 }
 
 export function startServer(options = {}) {
@@ -2567,6 +2813,7 @@ export function startServer(options = {}) {
           const url = `http://${host}:${addr.port}`
           actualBaseUrl = url
           activePort = addr.port
+          try { startDiscordBot(readConfig()) } catch { }
           resolve({
             server,
             port: addr.port,
@@ -2587,6 +2834,7 @@ export function startServer(options = {}) {
       actualBaseUrl = url
       activePort = actualPort
       console.log(`SCALVIS running at ${url}`)
+      try { startDiscordBot(readConfig()) } catch { }
       resolve({ server, port: actualPort, url })
     })
   })

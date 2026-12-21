@@ -12,7 +12,7 @@
       "role": "Backend Lead",
       "accent": "#00F0FF",
       "url": "https://discord.com/channels/@me/1387276819190775969",
-      "promptTemplate": "Đọc tin nhắn DM mới nhất với Anh Tâm tại {{url}}. Tóm tắt ngắn gọn bằng tiếng Việt các API mới, field response hoặc đầu việc FE cần làm."
+      "promptTemplate": "Đọc tin nhắn DM mới nhất với Anh Tâm tại {{url}}. Tóm tắt ngắn gọn các API mới, field response hoặc đầu việc FE cần làm."
     },
     {
       "id": "chi-van",
@@ -21,7 +21,7 @@
       "role": "PM / QA",
       "accent": "#A855F7",
       "url": "https://discord.com/channels/@me",
-      "promptTemplate": "Mở Discord tại {{url}}, kiểm tra tin nhắn trao đổi với Chị Vân (van) và tóm tắt ngắn gọn bằng tiếng Việt các phản hồi QA hoặc task mới giao."
+      "promptTemplate": "Mở Discord tại {{url}}, kiểm tra tin nhắn trao đổi với Chị Vân (van) và tóm tắt ngắn gọn các phản hồi QA hoặc task mới giao."
     },
     {
       "id": "anh-dang",
@@ -30,7 +30,7 @@
       "role": "Tech Lead / BA",
       "accent": "#3B82F6",
       "url": "https://discord.com/channels/@me",
-      "promptTemplate": "Mở Discord tại {{url}}, kiểm tra tin nhắn gần đây từ Anh Đăng (superdang) và tóm tắt ngắn gọn bằng tiếng Việt các thay đổi spec hoặc quyết định kiến trúc liên quan FE."
+      "promptTemplate": "Mở Discord tại {{url}}, kiểm tra tin nhắn gần đây từ Anh Đăng (superdang) và tóm tắt ngắn gọn các thay đổi spec hoặc quyết định kiến trúc liên quan FE."
     },
     {
       "id": "dev3-channel",
@@ -39,7 +39,7 @@
       "role": "Team Channel",
       "accent": "#10B981",
       "url": "https://discord.com/channels/@me",
-      "promptTemplate": "Mở Discord tại {{url}}, kiểm tra kênh #scalably-dev3 để xem cập nhật mới nhất của team và tóm tắt ngắn gọn bằng tiếng Việt các mục liên quan tới FE."
+      "promptTemplate": "Mở Discord tại {{url}}, kiểm tra kênh #scalably-dev3 để xem cập nhật mới nhất của team và tóm tắt ngắn gọn các mục liên quan tới FE."
     }
   ],
   "mdLinks": [
@@ -82,5 +82,6 @@
       "url": "https://www.figma.com/design/RCO5MX2J6O47gWfhGOmFWD/Scalably-OS%EF%BD%9C%E3%81%84%E3%81%BE%E3%81%AE%E7%94%BB%E9%9D%A2-%E2%86%92-%E3%81%93%E3%81%86%E5%A4%89%E3%81%88%E3%82%8B%EF%BC%88%E4%B8%BB%E5%82%AC%E8%80%85%E3%81%A8%E4%BC%9A%E5%93%A1%EF%BC%89?node-id=24-240&p=f"
     }
   ],
-  "autoPilotGitPush": false
+  "autoPilotGitPush": false,
+  "promptLanguageMigrated": true
 }
