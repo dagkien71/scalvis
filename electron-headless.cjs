@@ -335,10 +335,14 @@ function readDiscord(input, limitArg = 25) {
         const nodes = [...document.querySelectorAll('li[id^="chat-messages-"], [data-list-item-id^="chat-messages"]')];
         if (!nodes.length) return { ready: false, url: href, hasLogin: hasLoginForm };
         const msgs = nodes.slice(-${limit}).map((li) => {
-          const author = li.querySelector('h3 span[class*="username"], span[class*="username"]')?.textContent?.trim() || '';
+          const author = li.querySelector('h3 [class*="username"]')?.textContent?.trim() || '';
           const time = li.querySelector('time')?.getAttribute('aria-label') || li.querySelector('time')?.textContent?.trim() || '';
           const content = li.querySelector('[id^="message-content-"], div[class*="messageContent"]')?.innerText?.trim() || '';
-          return { author, time, text: content, images: discordImages(li) };
+          return {
+            author, time, text: content, images: discordImages(li),
+            mentioned: /mentioned/.test(li.className) || !!li.querySelector('[class*="mentioned"]'),
+            replyTo: li.querySelector('[id^="message-reply-context-"] [class*="username"]')?.textContent?.trim() || ''
+          };
         }).filter((m) => m.text || m.author || m.images.length);
         if (!msgs.length) return { ready: false, url: href, hasLogin: hasLoginForm };
         return {
@@ -747,7 +751,9 @@ const WATCH_SCRIPT = `(() => {
       time: timeEl?.getAttribute('datetime') || '',
       timeLabel: timeEl?.getAttribute('aria-label') || '',
       text: li.querySelector('[id^="message-content-"]')?.innerText?.trim() || '',
-      images: discordImages(li)
+      images: discordImages(li),
+      mentioned: /mentioned/.test(li.className) || !!li.querySelector('[class*="mentioned"]'),
+      replyTo: li.querySelector('[id^="message-reply-context-"] [class*="username"]')?.textContent?.trim() || ''
     };
   });
   return { ready: true, url: href, title: document.title, messages: msgs };

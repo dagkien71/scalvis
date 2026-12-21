@@ -5796,6 +5796,10 @@
                 <button type="button" class="btn-xs" id="btnPickRepo">Chọn…</button>
               </div>
             </div>
+            <div class="field" title="Tên/handle của bạn trên Discord, cách nhau dấu phẩy. AI dùng để chỉ lấy task giao cho bạn trong kênh nhiều người.">
+              <label>Tôi là (tên trên Discord)</label>
+              <input id="sIdentity" type="text" value="${escapeHtml(cfg.myIdentity || 'Kien, Kiên')}" placeholder="Kien, Kiên" />
+            </div>
             <div class="set-grid">
               <div class="field"><label>Localhost</label><input id="sLocal" type="url" value="${escapeHtml(cfg.localhostUrl || 'http://localhost:3000')}" /></div>
               <div class="field" title="Thời gian tối đa mỗi lượt chạy agent (1–240 phút)"><label>Timeout (phút)</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(cfg.agentTimeoutMinutes ?? 30))}" /></div>
@@ -5820,6 +5824,7 @@
             body: JSON.stringify({
               agentEngine: engine,
               cursorAgentPath: $('sCursor').value.trim(),
+              myIdentity: $('sIdentity').value.trim(),
               workspacePath: $('sRepo').value.trim(),
               agyExePath: $('sAgy').value.trim(),
               localhostUrl: $('sLocal').value.trim(),

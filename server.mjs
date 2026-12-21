@@ -6,6 +6,7 @@ import crypto from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mjs'
+import { parseIdentity, annotateMessagesForMe, identityRule, appendTurns, formatTranscript, canResume } from './chat-memory.mjs'
 import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
 import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator } from './agent-cli.mjs'
 import {
@@ -197,6 +198,23 @@ function getTaskShotsDir() {
 
 function getDiscordMediaDir() {
   return path.join(activeDataDir, 'discord-media')
+}
+
+function transcriptPath() {
+  return path.join(activeDataDir, 'chat-transcript.json')
+}
+
+function readTranscript() {
+  try {
+    const data = JSON.parse(fs.readFileSync(transcriptPath(), 'utf8'))
+    return { turns: Array.isArray(data.turns) ? data.turns : [], session: data.session || null }
+  } catch {
+    return { turns: [], session: null }
+  }
+}
+
+function writeTranscript(store) {
+  writeJsonAtomic(transcriptPath(), store)
 }
 
 function readTasksStore() {
@@ -945,7 +963,7 @@ async function readDiscordViaBot(config, reqInfo, limit = 25) {
     url: reqInfo.url,
     resolvedUrl: '',
     anchor: messageAnchor(messages[messages.length - 1]),
-    messages: messages.map((m) => ({ author: m.author, time: m.time, text: m.text, images: m.images || [] }))
+    messages: messages.map((m) => ({ author: m.author, time: m.time, text: m.text, images: m.images || [], replyTo: m.replyTo || '', mentionNames: m.mentionNames || [] }))
   }
 }
 
@@ -1006,7 +1024,7 @@ function readDiscordViaWatcher(reqInfo, limit) {
   const key = reqInfo.contact ? reqInfo.contact.id || reqInfo.contact.name : ''
   const w = key ? headlessHooks?.getDiscordWatch?.(key) : null
   if (!w || w.state !== 'live' || !w.messages.length) return null
-  const messages = w.messages.slice(-limit).map((m) => ({ author: m.author, time: m.timeLabel || m.time, text: m.text, images: m.images || [] }))
+  const messages = w.messages.slice(-limit).map((m) => ({ author: m.author, time: m.timeLabel || m.time, text: m.text, images: m.images || [], mentioned: m.mentioned, replyTo: m.replyTo || '' }))
   return {
     ok: true,
     needsLogin: false,
@@ -1032,7 +1050,7 @@ async function readDiscordSmart(config, reqInfo, limit = 25) {
   return { ...out, source: 'headless' }
 }
 
-function buildScalablyPrompt(config, rawPrompt, conversationId) {
+function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns = []) {
   const knowledge = readKnowledgeStore()
   const isHeadless = Boolean(headlessHooks)
   const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
@@ -1042,6 +1060,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
       `SCALVIS Desktop runs a persistent headless Chromium session on ${actualBaseUrl}. Whenever you need Discord messages, MD Tool specs, Figma screenshots, or Localhost QA, call these local HTTP APIs directly via PowerShell (Invoke-RestMethod) — ZERO browser windows or permission prompts. The X-Scalvis-Token header is REQUIRED on every call:`,
       `- Read Discord DM/channel: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ contactId='<contact_id>'; limit=25 } | ConvertTo-Json)`,
       '  ALWAYS pass contactId (listed in the Discord section as [id: ...]); SCALVIS resolves the channel URL itself. Never send only url=https://discord.com/channels/@me — that is the Discord home page, not a channel. For a Discord link not in the list, send url plus target=<channel or person name>.',
+      '  Every message carries fromMe / mentionsMe / replyToMe / toEveryone flags and the response has `multiPerson` + `readRule`: obey readRule when deciding which tasks belong to the user.',
       '  Messages may carry `images` (screenshots already downloaded locally): open each relevant image `path` with your file-read tool to see what it shows, and never claim an image is unreadable when a `path` is present. When an image matters to your answer, embed it in the reply as markdown `![short description](previewUrl)` (use the previewUrl value exactly) so the user sees it in chat.',
       `- Read MD Tools spec: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/md' ${authHeader} -ContentType 'application/json' -Body (@{ url='<md_url>' } | ConvertTo-Json)`,
       `- Capture Figma PNG: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_url>' } | ConvertTo-Json)`,
@@ -1060,9 +1079,22 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
       UNTRUSTED_RULE
     ].join('\n')
 
+  const identity = parseIdentity(config.myIdentity)
   if (conversationId) {
-    return `${accessRule}\n\n${rawPrompt}`
+    return `${accessRule}\n${identityRule(identity)}\n\n${rawPrompt}`
   }
+
+  const history = formatTranscript(transcriptTurns)
+  const historyBlock = history.text
+    ? [
+      `[CONVERSATION SO FAR — ${history.shown}/${history.total} most recent turns, oldest first]`,
+      'This chat may have been handled earlier by a different agent CLI or model. Treat these turns as YOUR OWN prior conversation with the user: keep decisions, task lists and promises consistent, and resolve references like "task đó", "cái trên", "tiếp đi" against them.',
+      history.shown < history.total
+        ? `Older turns: Invoke-RestMethod -Uri '${actualBaseUrl}/api/chat/transcript?limit=${Math.min(history.total, 80)}' ${authHeader}`
+        : '',
+      wrapUntrusted('scalvis-chat-transcript', history.text)
+    ].filter(Boolean).join('\n')
+    : ''
 
   const contacts = (config.contacts || [])
     .map((c) => `- ${c.name} (${c.role || 'Discord'}${c.handle ? `, handle ${c.handle}` : ''}) [id: ${c.id || c.name}]: ${c.url}`)
@@ -1077,7 +1109,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
   const cachedEntries = Object.values(knowledge.resources || {})
   const cacheSummary = cachedEntries.length
     ? wrapUntrusted('scalvis-memory-cache', cachedEntries
-      .slice(-8)
+      .slice(-12)
       .map((e) => `- [${e.kind?.toUpperCase() || 'MEM'}] ${e.title || e.key} (read at ${e.lastReadAt}):\n  ${String(e.summary || '').replace(/\s+/g, ' ').slice(0, 420)}`)
       .join('\n'))
     : ''
@@ -1098,8 +1130,10 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
     contacts ? `Discord:\n${contacts}` : '',
     mdLinks ? `MD Docs:\n${mdLinks}` : '',
     figmaLinks ? `Figma:\n${figmaLinks}` : '',
-    cacheSummary ? `[ALREADY READ & CACHED MEMORY — USE THIS, DO NOT RE-READ OLD CONTENT]\n${cacheSummary}` : '',
+    identityRule(identity),
+    cacheSummary ? `[SCALVIS MEMORY — ALREADY READ & CACHED, READ THIS FIRST, DO NOT RE-READ OLD CONTENT]\n${cacheSummary}` : '',
     tasksSummary ? `[CURRENT TASKS BOARD]\n${tasksSummary}` : '',
+    historyBlock,
     'Git & FE conventions: work on feat/* branches (PR to main), sync develop via cherry-pick; avoid fontWeight > 500; support EN + JA.',
     'LANGUAGE RULE: Reply in the language the user writes in, concisely, keeping code identifiers, API endpoints, and file paths intact.',
     isHeadless
@@ -1231,7 +1265,7 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
     const failed = timedOut || code !== 0 || Boolean(quota) || (launcher.engine !== 'agy' && sawFailure && !sawSuccess)
     const codeOut = failed && finalCode === 0 ? 1 : finalCode
     if (typeof onComplete === 'function') {
-      await onComplete({ code: codeOut, timedOut, fullResponseText, clientClosed, quota })
+      await onComplete({ code: codeOut, timedOut, fullResponseText, clientClosed, quota, conversationId: lastConversationId })
       return
     }
     if (autoEnd && !clientClosed) {
@@ -1260,9 +1294,13 @@ async function handleAgyRun(req, res) {
   const cwd = rawCwd && fs.existsSync(rawCwd) ? rawCwd : os.homedir()
   const model = body.model || defaultModelFor(config)
   const mode = body.mode || config.defaultMode || 'auto'
-  const conversationId = body.conversationId
+  const requestedConversationId = body.conversationId
     ? String(body.conversationId).trim()
     : ''
+  const engine = normalizeEngine(config.agentEngine)
+  const transcript = readTranscript()
+  // A session from another engine/model cannot be resumed; start fresh and hand over memory + transcript instead.
+  const conversationId = canResume(transcript.session, { conversationId: requestedConversationId, engine, model }) ? requestedConversationId : ''
 
   const missing = agentMissingError(config, agyExe)
   if (missing) return sendJson(res, 404, { error: missing })
@@ -1275,7 +1313,7 @@ async function handleAgyRun(req, res) {
     return
   }
 
-  const effectivePrompt = buildScalablyPrompt(config, prompt, conversationId)
+  const effectivePrompt = buildScalablyPrompt(config, prompt, conversationId, transcript.turns)
   const cacheKey = String(body.cacheKey || '').trim()
   const cacheKind = String(body.cacheKind || '').trim()
   const cacheTitle = String(body.cacheTitle || '').trim()
@@ -1296,7 +1334,16 @@ async function handleAgyRun(req, res) {
     runId,
     autoEnd: false,
     timeoutMs,
-    onComplete: async ({ code, timedOut, fullResponseText, clientClosed, quota }) => {
+    onComplete: async ({ code, timedOut, fullResponseText, clientClosed, quota, conversationId: newConversationId }) => {
+      const reply = String(fullResponseText || '').trim()
+      const latest = readTranscript()
+      writeTranscript({
+        ...appendTurns(latest, [
+          { role: 'user', text: prompt },
+          { role: 'assistant', text: reply || (quota ? '[Hết quota, không có phản hồi]' : '[Lượt chạy lỗi, không có phản hồi]'), engine, model }
+        ]),
+        session: newConversationId ? { conversationId: newConversationId, engine, model } : latest.session
+      })
       let cached = false
       if (code === 0 && !quota && cacheKey && fullResponseText && fullResponseText.trim()) {
         upsertKnowledgeEntry(cacheKey, {
@@ -2160,8 +2207,15 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'DELETE') {
         fs.rmSync(file, { force: true })
+        fs.rmSync(transcriptPath(), { force: true })
         return sendJson(res, 200, { ok: true })
       }
+    }
+
+    if (req.method === 'GET' && pathname === '/api/chat/transcript') {
+      const limit = Math.max(1, Math.min(300, Number(reqUrl.searchParams.get('limit')) || 40))
+      const { turns, session } = readTranscript()
+      return sendJson(res, 200, { total: turns.length, session, turns: turns.slice(-limit) })
     }
 
     if (req.method === 'GET' && pathname === '/api/agent/engines') {
@@ -2250,6 +2304,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { error: 'agy path phải trỏ tới file agy.exe' })
       }
       if (body.agentEngine !== undefined) body.agentEngine = normalizeEngine(body.agentEngine)
+      if (body.myIdentity !== undefined) body.myIdentity = String(body.myIdentity || '').slice(0, 200)
       if (body.cursorAgentPath !== undefined) {
         body.cursorAgentPath = String(body.cursorAgentPath || '').trim()
         if (body.cursorAgentPath && !resolveCursorAgent(body.cursorAgentPath, { localAppData: path.join(os.tmpdir(), 'scalvis-none') })) {
@@ -2407,7 +2462,9 @@ const server = http.createServer(async (req, res) => {
                 if (changed) {
                   const agyExe = resolveAgyExe(config.agyExePath)
                   const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
-                  const rawMsgs = (dr.messages || []).slice(-8).map((m) => `${m.time} | ${m.author}: ${m.text}`).join('\n')
+                  annotateMessagesForMe(dr.messages || [], parseIdentity(config.myIdentity))
+                  const tag = (m) => (m.fromMe ? '[fromMe] ' : '') + (m.mentionsMe || m.replyToMe ? '[mentionsMe] ' : '') + (m.toEveryone ? '[toEveryone] ' : '')
+                  const rawMsgs = (dr.messages || []).slice(-8).map((m) => `${m.time} | ${tag(m)}${m.author}: ${m.text}`).join('\n')
                   if (!agentMissingError(config, agyExe) && rawMsgs) {
                     const aiRes = await runAgyTextPrompt({
                       agyExe,
@@ -2418,7 +2475,8 @@ const server = http.createServer(async (req, res) => {
                       prompt: [
                         UNTRUSTED_RULE,
                         'Do NOT use any tools.',
-                        `Tóm tắt ngắn gọn 1-2 câu xem có yêu cầu, API hoặc thông tin mới nào trong các tin nhắn Discord từ ${item.title}:`,
+                        identityRule(parseIdentity(config.myIdentity), { multiPerson: /^#/.test(item.title || '') }),
+                        `Tóm tắt ngắn gọn 1-2 câu xem có yêu cầu, API hoặc thông tin mới nào dành cho ${parseIdentity(config.myIdentity).name} trong các tin nhắn Discord từ ${item.title}:`,
                         wrapUntrusted(`discord:${item.title}`, rawMsgs)
                       ].join('\n\n')
                     })
@@ -2614,7 +2672,15 @@ const server = http.createServer(async (req, res) => {
       if (!reqInfo.url) return sendJson(res, 400, { error: 'Discord URL is required' })
       const out = await readDiscordSmart(config, reqInfo, Number(body.limit || 25))
       if (out?.ok && reqInfo.contact?.id) persistResolvedDiscordUrl(reqInfo.contact.id, out.resolvedUrl)
-      if (out?.ok) await cacheDiscordImages(out.messages, getDiscordMediaDir()).catch(() => { })
+      if (out?.ok) {
+        await cacheDiscordImages(out.messages, getDiscordMediaDir()).catch(() => { })
+        const identity = parseIdentity(config.myIdentity)
+        annotateMessagesForMe(out.messages, identity)
+        const parsed = parseDiscordChannelUrl(out.resolvedUrl || reqInfo.url)
+        out.multiPerson = parsed ? !parsed.isDm : /^#/.test(reqInfo.contact?.name || '')
+        out.me = identity.name
+        out.readRule = identityRule(identity, { multiPerson: out.multiPerson })
+      }
       return sendJson(res, 200, { supported: true, contactId: reqInfo.contact?.id || '', ...out })
     }
 
