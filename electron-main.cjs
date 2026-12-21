@@ -125,7 +125,12 @@ if (!gotLock) {
         checkLocalhost: headless.checkLocalhost,
         checkAccounts: headless.checkAccounts,
         verifyAccounts: headless.verifyAccountsHeadless,
-        openLogin: (url) => headless.openLoginWindow(url, mainWindow)
+        openLogin: (url) => headless.openLoginWindow(url, mainWindow),
+        watchDiscord: headless.watchDiscord,
+        unwatchDiscord: headless.unwatchDiscord,
+        stopAllDiscordWatches: headless.stopAllDiscordWatches,
+        getDiscordWatch: headless.getDiscordWatch,
+        listDiscordWatches: headless.listDiscordWatches
       }
     })
 

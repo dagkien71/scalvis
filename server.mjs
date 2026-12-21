@@ -854,7 +854,7 @@ function startDiscordBot(config) {
     if (list.length > DISCORD_BUFFER_MAX) list.splice(0, list.length - DISCORD_BUFFER_MAX)
     discordBot.buffers.set(msg.channelId, list)
     const contact = discordContactChannels(readConfig()).find((c) => c.channelId && c.channelId === msg.channelId)
-    if (contact) broadcastDiscord('message', { ...msg, contactId: contact.contactId, contactName: contact.name })
+    if (contact) broadcastDiscordMessageOnce({ ...msg, source: 'bot', contactId: contact.contactId, contactName: contact.name })
   })
   discordBot.gateway = gw
   discordBot.token = bot.token
@@ -893,7 +893,79 @@ async function readDiscordViaBot(config, reqInfo, limit = 25) {
   }
 }
 
+// ---- Discord watcher (passive headless windows using the user's own Discord Web session) ----
+const recentDiscordIds = new Set()
+
+function getDiscordWatchConfig(config) {
+  return { enabled: Boolean(config?.discordWatch?.enabled) }
+}
+
+function discordWatchStatus(config) {
+  return {
+    supported: Boolean(headlessHooks?.watchDiscord),
+    enabled: getDiscordWatchConfig(config).enabled,
+    watches: headlessHooks?.listDiscordWatches?.() || []
+  }
+}
+
+// Bot and watcher can both see the same message; only broadcast it once.
+function broadcastDiscordMessageOnce(payload) {
+  const msgId = String(payload.id || '').split('-').pop()
+  if (msgId && recentDiscordIds.has(msgId)) return
+  if (msgId) {
+    recentDiscordIds.add(msgId)
+    if (recentDiscordIds.size > 500) recentDiscordIds.delete(recentDiscordIds.values().next().value)
+  }
+  broadcastDiscord('message', payload)
+}
+
+function onDiscordWatchEvent(ev) {
+  const contact = (readConfig().contacts || []).find((c) => (c.id || c.name) === ev.key)
+  if (ev.type === 'message') {
+    broadcastDiscordMessageOnce({ ...ev.message, isBot: false, source: 'watcher', contactId: ev.key, contactName: contact?.name || ev.key })
+  } else if (ev.type === 'status') {
+    if (ev.resolvedUrl && contact?.id) persistResolvedDiscordUrl(contact.id, ev.resolvedUrl)
+    broadcastDiscord('watch', discordWatchStatus(readConfig()))
+  }
+}
+
+function syncDiscordWatchers(config) {
+  if (!headlessHooks?.watchDiscord) return
+  const wanted = new Map()
+  if (getDiscordWatchConfig(config).enabled) {
+    for (const c of config.contacts || []) {
+      if (!/discord\.com\//i.test(c.url || '')) continue
+      const key = c.id || c.name
+      wanted.set(key, { key, url: c.url, target: c.name, handle: c.handle || '' })
+    }
+  }
+  for (const w of headlessHooks.listDiscordWatches()) {
+    if (!wanted.has(w.key)) headlessHooks.unwatchDiscord(w.key)
+  }
+  for (const spec of wanted.values()) headlessHooks.watchDiscord(spec, onDiscordWatchEvent)
+  broadcastDiscord('watch', discordWatchStatus(config))
+}
+
+function readDiscordViaWatcher(reqInfo, limit) {
+  const key = reqInfo.contact ? reqInfo.contact.id || reqInfo.contact.name : ''
+  const w = key ? headlessHooks?.getDiscordWatch?.(key) : null
+  if (!w || w.state !== 'live' || !w.messages.length) return null
+  const messages = w.messages.slice(-limit).map((m) => ({ author: m.author, time: m.timeLabel || m.time, text: m.text }))
+  return {
+    ok: true,
+    needsLogin: false,
+    source: 'watcher',
+    title: w.title || reqInfo.target || 'Discord',
+    url: w.resolvedUrl || reqInfo.url,
+    resolvedUrl: w.resolvedUrl || '',
+    anchor: messageAnchor(messages[messages.length - 1]),
+    messages
+  }
+}
+
 async function readDiscordSmart(config, reqInfo, limit = 25) {
+  const viaWatcher = readDiscordViaWatcher(reqInfo, limit)
+  if (viaWatcher) return viaWatcher
   const viaBot = await readDiscordViaBot(config, reqInfo, limit)
   if (viaBot?.ok) return viaBot
   if (!headlessHooks?.readDiscord) {
@@ -2027,9 +2099,25 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ...discordBotStatus(next), bot: verified?.user || null, checks })
     }
 
+    if (req.method === 'GET' && pathname === '/api/discord/watch') {
+      return sendJson(res, 200, discordWatchStatus(readConfig()))
+    }
+
+    if (req.method === 'POST' && pathname === '/api/discord/watch') {
+      const body = await readBody(req)
+      if (!headlessHooks?.watchDiscord) {
+        return sendJson(res, 400, { error: 'Discord Watcher chỉ chạy trong SCALVIS Desktop (.exe).' })
+      }
+      const current = readConfig()
+      const next = writeConfig({ ...current, discordWatch: { enabled: Boolean(body.enabled) } })
+      syncDiscordWatchers(next)
+      return sendJson(res, 200, discordWatchStatus(next))
+    }
+
     if (req.method === 'GET' && pathname === '/api/discord/events') {
       const send = initSse(res)
       send('status', discordBot.gateway ? discordBot.gateway.status() : { state: 'idle' })
+      send('watch', discordWatchStatus(readConfig()))
       discordBot.subscribers.add(send)
       const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n') }, 25000)
       res.on('close', () => {
@@ -2053,7 +2141,8 @@ const server = http.createServer(async (req, res) => {
       }
       const current = readConfig()
       // The renderer only ever sees a masked discordBot object; the token is managed via /api/discord/bot.
-      const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot })
+      const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot, discordWatch: current.discordWatch })
+      syncDiscordWatchers(merged)
       return sendJson(res, 200, publicConfig(merged))
     }
 
@@ -2781,6 +2870,13 @@ export function stopAllChildren() {
     activeProcesses.delete(id)
   }
   discordBot.gateway?.stop()
+  headlessHooks?.stopAllDiscordWatches?.()
+}
+
+function startRealtimeDiscord() {
+  try { startDiscordBot(readConfig()) } catch { }
+  // Give the main window a head start before spinning up hidden Discord windows.
+  setTimeout(() => { try { syncDiscordWatchers(readConfig()) } catch { } }, 4000)
 }
 
 export function startServer(options = {}) {
@@ -2813,7 +2909,7 @@ export function startServer(options = {}) {
           const url = `http://${host}:${addr.port}`
           actualBaseUrl = url
           activePort = addr.port
-          try { startDiscordBot(readConfig()) } catch { }
+          startRealtimeDiscord()
           resolve({
             server,
             port: addr.port,
@@ -2834,7 +2930,7 @@ export function startServer(options = {}) {
       actualBaseUrl = url
       activePort = actualPort
       console.log(`SCALVIS running at ${url}`)
-      try { startDiscordBot(readConfig()) } catch { }
+      startRealtimeDiscord()
       resolve({ server, port: actualPort, url })
     })
   })

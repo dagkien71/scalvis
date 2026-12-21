@@ -4434,6 +4434,7 @@
       knowledge: { lastConversationId: '', resources: {} },
       quota: null,
       discordGateway: null,
+      discordWatch: null,
       discordUnread: {},
       connRerender: null,
       autopilot: {
@@ -7056,12 +7057,53 @@
     }
 
     async function openAccountsModal() {
-      const [acc, bot] = await Promise.all([
+      const [acc, bot, watch] = await Promise.all([
         apiJson('/api/accounts/status').catch(() => ({ supported: false, accounts: {} })),
-        apiJson('/api/discord/bot/status').catch(() => null)
+        apiJson('/api/discord/bot/status').catch(() => null),
+        apiJson('/api/discord/watch').catch(() => null)
       ])
-      const view = { acc, bot, checks: null, botMsg: '', botErr: false, busy: false }
+      const view = { acc, bot, checks: null, botMsg: '', botErr: false, busy: false, watchMsg: '', watchBusy: false }
       if (bot?.gateway) state.discordGateway = bot.gateway
+      if (watch) state.discordWatch = watch
+
+      const WATCH_STATE = {
+        live: { cls: 'ok', label: 'LIVE', color: 'var(--emerald)' },
+        connecting: { cls: '', label: 'ĐANG MỞ', color: 'var(--amber)' },
+        idle: { cls: 'idle', label: 'CHỜ', color: 'var(--muted)' },
+        error: { cls: 'err', label: 'LỖI', color: 'var(--rose)' }
+      }
+
+      const watcherCard = () => {
+        const w = state.discordWatch || { supported: false, enabled: false, watches: [] }
+        const liveCount = (w.watches || []).filter((x) => x.state === 'live').length
+        const total = (w.watches || []).length
+        const st = !w.supported ? { cls: 'idle', label: 'DESKTOP' } : !w.enabled ? { cls: 'idle', label: 'TẮT' }
+          : liveCount && liveCount === total ? { cls: 'ok', label: `LIVE ${liveCount}/${total}` }
+            : (w.watches || []).some((x) => x.state === 'error') ? { cls: 'err', label: `${liveCount}/${total} LIVE` }
+              : { cls: '', label: 'ĐANG MỞ' }
+        const byKey = new Map((w.watches || []).map((x) => [x.key, x]))
+        const rows = w.enabled ? (state.config?.contacts || []).map((c) => {
+          const x = byKey.get(c.id || c.name)
+          const s = WATCH_STATE[x?.state || 'idle'] || WATCH_STATE.idle
+          const note = x?.state === 'live'
+            ? `${x.title ? escapeHtml(x.title.replace(/^[•\s]*(\(\d+\)\s*)?Discord\s*\|\s*/i, '').replace(/\s*\|\s*Discord.*$/i, '')) + ' · ' : ''}${x.count} tin đang theo dõi${x.lastMessageAt ? ` · tin mới ${escapeHtml(formatTimeAgo(x.lastMessageAt))}` : ''}`
+            : escapeHtml(x?.error || (x ? 'Đang mở kênh trong cửa sổ ẩn…' : 'Chưa khởi động'))
+          return `<div class="conn-check"><b style="color:${s.color}">${s.label}</b><span><strong>${escapeHtml(c.name)}</strong> · ${note}</span></div>`
+        }).join('') : ''
+        return `
+          <div class="conn-card wide ${st.cls === 'ok' ? 'ok' : ''}">
+            <div class="conn-card-head">
+              <span class="conn-icon" style="background:linear-gradient(135deg,#0EA5E9,#5865F2)">${CONN_ICON_DISCORD}</span>
+              <div style="min-width:0;"><div class="conn-name">Discord Watcher · realtime</div><div class="conn-desc">Báo tin nhắn mới ngay bằng phiên Discord của bạn, không cần bot.</div></div>
+              <span class="conn-state ${st.cls}">${st.label}</span>
+            </div>
+            <div class="conn-actions">
+              <label class="conn-toggle"><input type="checkbox" id="watchEnabled" ${w.enabled ? 'checked' : ''} ${!w.supported || view.watchBusy ? 'disabled' : ''} /> Bật theo dõi realtime</label>
+              <span class="conn-desc" style="color:${view.watchMsg ? 'var(--rose)' : 'var(--muted)'}">${escapeHtml(view.watchMsg || (w.supported ? '~200 MB RAM mỗi contact' : 'Cần bản Desktop'))}</span>
+            </div>
+            ${rows ? `<div class="conn-checks">${rows}</div>` : ''}
+          </div>`
+      }
 
       const headlessRows = () => [
         { key: 'discord', title: 'Discord Web', desc: 'Tin nhắn DM cá nhân · đọc bằng trình duyệt ẩn', icon: CONN_ICON_DISCORD, bg: 'linear-gradient(135deg,#5865F2,#3B44C4)', url: state.config?.contacts?.[0]?.url || 'https://discord.com/channels/@me' },
@@ -7093,17 +7135,19 @@
         const q = state.quota
         const anyBlocked = q?.ok && q.groups.some((g) => isGroupBlocked(g) || g.low)
         const st = !q ? { cls: 'idle', label: 'ĐANG ĐỌC' } : !q.ok ? { cls: 'err', label: 'OFFLINE' } : !agyReady() ? { cls: 'err', label: 'HẾT QUOTA' } : anyBlocked ? { cls: '', label: 'GIỚI HẠN' } : { cls: 'ok', label: 'ONLINE' }
+        const minis = q?.ok
+          ? q.groups.map((g) => `<span class="quota-mini ${isGroupBlocked(g) ? 'out' : g.low ? 'low' : ''}">${escapeHtml(quotaShortName(g.name))}<span class="quota-mini-bar"><i style="width:${Math.max(2, Math.round(g.remaining * 100))}%"></i></span>${formatPct(g.remaining)}</span>`).join('')
+          : `<span class="conn-desc">${escapeHtml(q?.error || 'Đang đọc quota…')}</span>`
         return `
           <div class="conn-card wide ${st.cls === 'ok' ? 'ok' : ''}">
             <div class="conn-card-head">
               <span class="conn-icon" style="background:linear-gradient(135deg,#36499B,#0EA5E9)">AG</span>
-              <div style="min-width:0;"><div class="conn-name">Antigravity Agent · Quota</div><div class="conn-desc">Hạn mức model của agy CLI. SCALVIS chặn trước khi gửi nếu nhóm model đã hết.</div></div>
+              <div style="min-width:0;">
+                <div class="conn-name">Antigravity Quota</div>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:3px;">${minis}</div>
+              </div>
               <span class="conn-state ${st.cls}">${st.label}</span>
-            </div>
-            ${q ? renderQuotaGroupsHtml(q) : '<div class="conn-desc">Đang đọc quota…</div>'}
-            <div class="conn-actions">
-              <button type="button" class="btn-xs btn-soft-brand" id="btnConnQuotaRefresh">Làm mới quota</button>
-              <span class="conn-desc">${q?.fetchedAt ? `Cập nhật ${escapeHtml(formatTimeAgo(q.fetchedAt))}` : ''}</span>
+              <button type="button" class="btn-xs btn-soft-brand" id="btnConnQuotaDetail">Chi tiết</button>
             </div>
           </div>`
       }
@@ -7155,7 +7199,8 @@
         const wrap = $('connWrap')
         if (!wrap) return
         const tokenDraft = $('botTokenInput')?.value || ''
-        const gwOk = Boolean(view.bot?.enabled && view.bot?.hasToken && (state.discordGateway || view.bot?.gateway)?.state === 'ready')
+        const watchOk = Boolean(state.discordWatch?.enabled && (state.discordWatch.watches || []).some((x) => x.state === 'live'))
+        const gwOk = watchOk || Boolean(view.bot?.enabled && view.bot?.hasToken && (state.discordGateway || view.bot?.gateway)?.state === 'ready')
         const score = (view.acc.supported ? ['discord', 'md', 'figma'].filter((k) => view.acc.accounts?.[k]).length : 0) + (agyReady() ? 1 : 0) + (gwOk ? 1 : 0)
         wrap.innerHTML = `
           <div class="conn-hero">
@@ -7167,7 +7212,8 @@
           </div>
           <div class="conn-grid three" style="margin-bottom:10px;">${headlessRows().map(headlessCard).join('')}</div>
           <div class="conn-grid">
-            ${botCard()}
+            ${watcherCard()}
+            ${view.bot?.hasToken ? botCard() : ''}
             ${agyCard()}
           </div>`
         if (tokenDraft && $('botTokenInput')) $('botTokenInput').value = tokenDraft
@@ -7204,12 +7250,11 @@
         document.querySelectorAll('#connWrap [data-login-url]').forEach((b) => {
           b.onclick = () => apiJson('/api/accounts/login', { method: 'POST', body: JSON.stringify({ url: b.dataset.loginUrl }) }).catch((err) => alert(err.message))
         })
-        const qBtn = $('btnConnQuotaRefresh')
-        if (qBtn) qBtn.onclick = async () => {
-          qBtn.disabled = true
-          qBtn.textContent = 'Đang đọc…'
-          await refreshQuota(true)
-          render()
+        const qBtn = $('btnConnQuotaDetail')
+        if (qBtn) qBtn.onclick = () => {
+          stopPoll()
+          closeModal()
+          openQuotaModal()
         }
         const saveBtn = $('btnBotSave')
         if (saveBtn) saveBtn.onclick = () => {
@@ -7233,6 +7278,22 @@
             return
           }
           saveBot(token ? { token, enabled: toggle.checked } : { enabled: toggle.checked })
+        }
+        const watchToggle = $('watchEnabled')
+        if (watchToggle) watchToggle.onchange = async () => {
+          view.watchBusy = true
+          view.watchMsg = ''
+          render()
+          try {
+            state.discordWatch = await apiJson('/api/discord/watch', { method: 'POST', body: JSON.stringify({ enabled: watchToggle.checked }) })
+            state.config.discordWatch = { enabled: state.discordWatch.enabled }
+            ensureDiscordEvents()
+          } catch (err) {
+            view.watchMsg = err.message
+          } finally {
+            view.watchBusy = false
+            render()
+          }
         }
         const clearBtn = $('btnBotClear')
         if (clearBtn) clearBtn.onclick = () => {
@@ -7279,7 +7340,7 @@
     let discordEventsCtl = null
 
     function ensureDiscordEvents() {
-      const want = Boolean(state.config?.discordBot?.enabled && state.config?.discordBot?.hasToken)
+      const want = Boolean((state.config?.discordBot?.enabled && state.config?.discordBot?.hasToken) || state.config?.discordWatch?.enabled)
       if (!want) {
         discordEventsCtl?.abort()
         discordEventsCtl = null
@@ -7325,6 +7386,11 @@
       if (name === 'status') {
         state.discordGateway = payload
         refreshAccountsBadge()
+        state.connRerender?.()
+        return
+      }
+      if (name === 'watch') {
+        state.discordWatch = payload
         state.connRerender?.()
         return
       }

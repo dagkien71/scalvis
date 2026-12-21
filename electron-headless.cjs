@@ -204,13 +204,7 @@ async function openViaQuickSwitcher(win, query) {
   return false
 }
 
-function readDiscord(input, limitArg = 25) {
-  const isObj = typeof input === 'object' && input
-  const url = isObj ? String(input.url || 'https://discord.com/channels/@me') : String(input || 'https://discord.com/channels/@me')
-  const target = isObj ? String(input.target || input.name || '').trim() : ''
-  const handle = isObj ? String(input.handle || '').trim() : ''
-  const limit = Math.min(80, Math.max(5, Number((isObj ? input.limit : limitArg) || 25)))
-  const isGenericHome = /^https?:\/\/(?:www\.)?discord\.com\/channels\/@me\/?$/i.test(url)
+function discordSearchPlan(target, handle) {
   const isChannel = target.startsWith('#') || handle.toLowerCase() === 'channel'
   const searchTerms = [...new Set([
     handle && handle.toLowerCase() !== 'channel' ? handle : '',
@@ -222,6 +216,73 @@ function readDiscord(input, limitArg = 25) {
     ...searchTerms.map((t) => `${isChannel ? '#' : '@'}${t}`),
     ...searchTerms
   ])].slice(0, 3)
+  return { isChannel, searchTerms, switcherQueries }
+}
+
+// Opens the DM/channel matching target/handle from the generic /channels/@me page.
+// Returns { ok } or { ok: false, needsLogin, error }.
+async function openDiscordTarget(win, { target, handle }) {
+  const { isChannel, searchTerms, switcherQueries } = discordSearchPlan(target, handle)
+  const appReady = await waitForEval(
+    win,
+    `(() => {
+      const href = location.href;
+      if (href.includes('/login') || document.querySelector('input[name="email"], input[name="password"]')) {
+        return { needsLogin: true, url: href };
+      }
+      const hasNav = !!document.querySelector('nav[aria-label], [aria-label*="Direct Messages"], a[href*="/channels/@me/"]');
+      return hasNav ? { ready: true } : { ready: false };
+    })()`,
+    10000,
+    400,
+    2000
+  )
+  if (appReady?.needsLogin) {
+    setAuthFlag('discord', false)
+    return { ok: false, needsLogin: true, error: 'Discord sign-in required in Accounts' }
+  }
+
+  // The @me sidebar only lists DMs, so server channels must go through the Quick Switcher.
+  const trySidebar = isChannel ? { clicked: false } : await win.webContents.executeJavaScript(
+    `(() => {
+      const terms = ${JSON.stringify(searchTerms.map((t) => t.toLowerCase()))};
+      const links = [...document.querySelectorAll('a[href*="/channels/@me/"]')];
+      for (const a of links) {
+        const txt = ((a.innerText || '') + ' ' + (a.getAttribute('aria-label') || '')).toLowerCase();
+        if (terms.some((t) => txt.includes(t))) {
+          a.click();
+          return { clicked: true, href: a.href };
+        }
+      }
+      return { clicked: false };
+    })()`,
+    true
+  ).catch(() => ({ clicked: false }))
+
+  if (!trySidebar?.clicked) {
+    for (const query of switcherQueries) {
+      if (await openViaQuickSwitcher(win, query)) break
+    }
+  }
+  await sleep(800)
+  if (DISCORD_HOME_RE.test(win.webContents.getURL())) {
+    return {
+      ok: false,
+      needsLogin: false,
+      error: `Không tìm thấy ${isChannel ? 'kênh' : 'DM'} "${target || handle}" trên Discord. Mở kênh đó trên Discord, copy link (dạng https://discord.com/channels/<server>/<channel>) và dán vào Edit Contact.`
+    }
+  }
+  return { ok: true }
+}
+
+function readDiscord(input, limitArg = 25) {
+  const isObj = typeof input === 'object' && input
+  const url = isObj ? String(input.url || 'https://discord.com/channels/@me') : String(input || 'https://discord.com/channels/@me')
+  const target = isObj ? String(input.target || input.name || '').trim() : ''
+  const handle = isObj ? String(input.handle || '').trim() : ''
+  const limit = Math.min(80, Math.max(5, Number((isObj ? input.limit : limitArg) || 25)))
+  const isGenericHome = /^https?:\/\/(?:www\.)?discord\.com\/channels\/@me\/?$/i.test(url)
+  const { searchTerms } = discordSearchPlan(target, handle)
 
   return enqueueJob(async () => {
     const win = getWorkerWindow()
@@ -229,56 +290,8 @@ function readDiscord(input, limitArg = 25) {
 
     // If URL is generic /channels/@me with a target name/handle, auto-open matching DM or channel
     if (isGenericHome && searchTerms.length > 0) {
-      const appReady = await waitForEval(
-        win,
-        `(() => {
-          const href = location.href;
-          if (href.includes('/login') || document.querySelector('input[name="email"], input[name="password"]')) {
-            return { needsLogin: true, url: href };
-          }
-          const hasNav = !!document.querySelector('nav[aria-label], [aria-label*="Direct Messages"], a[href*="/channels/@me/"]');
-          return hasNav ? { ready: true } : { ready: false };
-        })()`,
-        10000,
-        400,
-        2000
-      )
-      if (appReady?.needsLogin) {
-        setAuthFlag('discord', false)
-        return { ok: false, needsLogin: true, site: 'discord', error: 'Discord sign-in required in Accounts' }
-      }
-
-      // The @me sidebar only lists DMs, so server channels must go through the Quick Switcher.
-      const trySidebar = isChannel ? { clicked: false } : await win.webContents.executeJavaScript(
-        `(() => {
-          const terms = ${JSON.stringify(searchTerms.map((t) => t.toLowerCase()))};
-          const links = [...document.querySelectorAll('a[href*="/channels/@me/"]')];
-          for (const a of links) {
-            const txt = ((a.innerText || '') + ' ' + (a.getAttribute('aria-label') || '')).toLowerCase();
-            if (terms.some((t) => txt.includes(t))) {
-              a.click();
-              return { clicked: true, href: a.href };
-            }
-          }
-          return { clicked: false };
-        })()`,
-        true
-      ).catch(() => ({ clicked: false }))
-
-      if (!trySidebar?.clicked) {
-        for (const query of switcherQueries) {
-          if (await openViaQuickSwitcher(win, query)) break
-        }
-      }
-      await sleep(800)
-      if (DISCORD_HOME_RE.test(win.webContents.getURL())) {
-        return {
-          ok: false,
-          needsLogin: false,
-          site: 'discord',
-          error: `Không tìm thấy ${isChannel ? 'kênh' : 'DM'} "${target || handle}" trên Discord. Mở kênh đó trên Discord, copy link (dạng https://discord.com/channels/<server>/<channel>) và dán vào Edit Contact.`
-        }
-      }
+      const opened = await openDiscordTarget(win, { target, handle })
+      if (!opened.ok) return { ...opened, site: 'discord' }
     }
 
     if (isGenericHome && searchTerms.length === 0) {
@@ -694,7 +707,228 @@ function openLoginWindow(targetUrl, parentWindow) {
   return { ok: true }
 }
 
+// ---- Discord watcher: one passive offscreen window per contact, observing the page the user would see ----
+const WATCH_POLL_MS = 2500
+const WATCH_BUFFER_MAX = 120
+const watchers = new Map()
+
+const WATCH_SCRIPT = `(() => {
+  const href = location.href;
+  if (href.includes('/login') || document.querySelector('input[name="email"], input[name="password"]')) return { needsLogin: true, url: href };
+  const nodes = [...document.querySelectorAll('li[id^="chat-messages-"]')];
+  if (!nodes.length) return { ready: false, url: href };
+  const msgs = nodes.slice(-50).map((li) => {
+    const timeEl = li.querySelector('time');
+    return {
+      id: li.id.replace('chat-messages-', ''),
+      author: li.querySelector('h3 span[class*="username"]')?.textContent?.trim() || '',
+      time: timeEl?.getAttribute('datetime') || '',
+      timeLabel: timeEl?.getAttribute('aria-label') || '',
+      text: li.querySelector('[id^="message-content-"]')?.innerText?.trim() || ''
+    };
+  });
+  return { ready: true, url: href, title: document.title, messages: msgs };
+})()`
+
+function watchStatus(w) {
+  return {
+    key: w.key,
+    state: w.state,
+    error: w.error,
+    title: w.title,
+    url: w.url,
+    resolvedUrl: w.resolvedUrl,
+    count: w.messages.length,
+    lastMessageAt: w.lastMessageAt
+  }
+}
+
+const WATCH_MAX_ATTEMPTS = 3
+
+function setWatchState(w, state, error = '') {
+  if (w.state === state && w.error === error) return
+  w.state = state
+  w.error = error
+  if (state === 'live') w.attempts = 0
+  w.onEvent?.({ type: 'status', key: w.key, status: watchStatus(w), resolvedUrl: w.resolvedUrl })
+  // Several windows opening at once can make the Quick Switcher miss; retry a few times, staggered.
+  if (state === 'error' && !w.stopped && w.attempts < WATCH_MAX_ATTEMPTS && !/đăng nhập/i.test(error)) {
+    w.attempts += 1
+    clearTimeout(w.retryTimer)
+    w.retryTimer = setTimeout(() => {
+      if (w.stopped) return
+      teardownWatcher(w)
+      startWatcherWindow(w).catch((err) => setWatchState(w, 'error', String(err?.message || err)))
+    }, 20000 * w.attempts)
+  }
+}
+
+async function startWatcherWindow(w) {
+  getAgentSession()
+  const win = new BrowserWindow({
+    width: 1100,
+    height: 800,
+    show: false,
+    webPreferences: {
+      partition: PARTITION,
+      offscreen: true,
+      backgroundThrottling: false,
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  })
+  w.win = win
+  win.webContents.setAudioMuted(true)
+  win.webContents.setFrameRate(1)
+  win.webContents.on('render-process-gone', () => restartWatcher(w, 'Trang Discord bị dừng, đang mở lại…'))
+  win.on('closed', () => { if (w.win === win) w.win = null })
+  setWatchState(w, 'connecting')
+
+  await Promise.race([win.loadURL(w.url).catch(() => { }), sleep(20000)])
+  if (w.stopped || win.isDestroyed()) return
+  if (DISCORD_HOME_RE.test(win.webContents.getURL())) {
+    if (!w.target && !w.handle) {
+      setWatchState(w, 'error', 'URL contact chỉ là trang chủ Discord. Dán link kênh/DM vào Edit Contact.')
+      return
+    }
+    const opened = await openDiscordTarget(win, { target: w.target, handle: w.handle })
+    // Never leave the hidden window focused, so Discord does not mark messages as read.
+    win.blur()
+    if (w.stopped || win.isDestroyed()) return
+    if (!opened.ok) {
+      setWatchState(w, 'error', opened.error)
+      return
+    }
+  }
+  const href = win.webContents.getURL()
+  if (/\/channels\/[^/]+\/\d+/.test(href)) w.resolvedUrl = href
+  w.timer = setInterval(() => pollWatcher(w), WATCH_POLL_MS)
+  pollWatcher(w)
+}
+
+async function pollWatcher(w) {
+  const win = w.win
+  if (w.polling || !win || win.isDestroyed()) return
+  w.polling = true
+  try {
+    const res = await Promise.race([
+      win.webContents.executeJavaScript(WATCH_SCRIPT, true),
+      sleep(4000).then(() => null)
+    ]).catch(() => null)
+    if (res?.needsLogin) {
+      setAuthFlag('discord', false)
+      setWatchState(w, 'error', 'Cần đăng nhập Discord trong Connections.')
+      return
+    }
+    if (!res?.ready) {
+      w.misses += 1
+      if (w.state !== 'live' && w.misses > 12) setWatchState(w, 'error', 'Không tải được tin nhắn của kênh này.')
+      return
+    }
+    w.misses = 0
+    w.title = res.title || w.title
+    let lastAuthor = ''
+    for (const m of res.messages) {
+      if (m.author) lastAuthor = m.author
+      else m.author = lastAuthor
+    }
+    const firstLoad = w.state !== 'live'
+    const fresh = []
+    for (const m of res.messages) {
+      if (w.seen.has(m.id)) continue
+      w.seen.add(m.id)
+      w.messages.push(m)
+      if (!firstLoad) fresh.push(m)
+    }
+    if (w.messages.length > WATCH_BUFFER_MAX) w.messages.splice(0, w.messages.length - WATCH_BUFFER_MAX)
+    if (w.seen.size > WATCH_BUFFER_MAX * 4) w.seen = new Set(w.messages.map((m) => m.id))
+    if (firstLoad) {
+      setAuthFlag('discord', true)
+      setWatchState(w, 'live')
+    }
+    for (const m of fresh) {
+      w.lastMessageAt = new Date().toISOString()
+      w.onEvent?.({ type: 'message', key: w.key, message: m })
+    }
+  } finally {
+    w.polling = false
+  }
+}
+
+function teardownWatcher(w) {
+  clearInterval(w.timer)
+  w.timer = null
+  if (w.stopped) clearTimeout(w.retryTimer)
+  try { if (w.win && !w.win.isDestroyed()) w.win.destroy() } catch { }
+  w.win = null
+}
+
+function restartWatcher(w, reason) {
+  if (w.stopped) return
+  teardownWatcher(w)
+  setWatchState(w, 'connecting', reason)
+  setTimeout(() => { if (!w.stopped) startWatcherWindow(w) }, 5000)
+}
+
+function watchDiscord(spec, onEvent) {
+  const key = String(spec.key || '')
+  const url = String(spec.url || '')
+  if (!key || !/^https?:\/\/(?:www\.)?discord\.com\//i.test(url)) return null
+  const existing = watchers.get(key)
+  if (existing && (existing.url === url || existing.resolvedUrl === url)) {
+    existing.onEvent = onEvent
+    return watchStatus(existing)
+  }
+  if (existing) unwatchDiscord(key)
+  const w = {
+    key,
+    url,
+    target: String(spec.target || '').trim(),
+    handle: String(spec.handle || '').trim(),
+    onEvent,
+    win: null,
+    timer: null,
+    polling: false,
+    stopped: false,
+    misses: 0,
+    attempts: 0,
+    retryTimer: null,
+    seen: new Set(),
+    messages: [],
+    state: 'idle',
+    error: '',
+    title: '',
+    resolvedUrl: '',
+    lastMessageAt: ''
+  }
+  watchers.set(key, w)
+  startWatcherWindow(w).catch((err) => setWatchState(w, 'error', String(err?.message || err)))
+  return watchStatus(w)
+}
+
+function unwatchDiscord(key) {
+  const w = watchers.get(key)
+  if (!w) return
+  w.stopped = true
+  teardownWatcher(w)
+  watchers.delete(key)
+}
+
+function stopAllDiscordWatches() {
+  for (const key of [...watchers.keys()]) unwatchDiscord(key)
+}
+
+function getDiscordWatch(key) {
+  const w = watchers.get(key)
+  return w ? { ...watchStatus(w), messages: w.messages.slice() } : null
+}
+
+function listDiscordWatches() {
+  return [...watchers.values()].map(watchStatus)
+}
+
 function destroyHeadlessWorker() {
+  stopAllDiscordWatches()
   try {
     if (workerWin && !workerWin.isDestroyed()) workerWin.destroy()
   } catch { }
@@ -709,6 +943,11 @@ module.exports = {
   verifyAccountsHeadless,
   openLoginWindow,
   destroyHeadlessWorker,
+  watchDiscord,
+  unwatchDiscord,
+  stopAllDiscordWatches,
+  getDiscordWatch,
+  listDiscordWatches,
   _captureUrlPng: (url, outPath) => enqueueJob(async () => {
     const win = getWorkerWindow()
     await navigateWorker(win, url, 10000)
