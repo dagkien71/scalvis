@@ -705,6 +705,40 @@ async function cherryPickIntoDevelop({ repoPath, step, send, shas }) {
   })
 }
 
+const DISCORD_HOME_URL_RE = /^https?:\/\/(?:www\.)?discord\.com\/channels\/@me\/?$/i
+
+// Fills in the missing url/target/handle of a Discord read from the matching contact in config.
+export function resolveDiscordRequest(config, { contactId = '', url = '', target = '', handle = '' } = {}) {
+  const contacts = config.contacts || []
+  const norm = (s) => String(s || '').trim().replace(/^#/, '').toLowerCase()
+  let contact = contactId ? contacts.find((c) => (c.id || c.name) === contactId) : null
+  if (!contact && target) contact = contacts.find((c) => norm(c.name) === norm(target))
+  if (!contact && handle) contact = contacts.find((c) => norm(c.handle) === norm(handle) && norm(handle) !== 'channel')
+  if (!contact && url && !DISCORD_HOME_URL_RE.test(url)) contact = contacts.find((c) => c.url === url)
+  const contactUrl = contact?.url || ''
+  const resolvedUrl = url && !DISCORD_HOME_URL_RE.test(url)
+    ? url
+    : (contactUrl || url || contacts[0]?.url || '')
+  return {
+    contact,
+    url: resolvedUrl,
+    target: target || contact?.name || '',
+    handle: handle || contact?.handle || ''
+  }
+}
+
+function persistResolvedDiscordUrl(contactId, resolvedUrl) {
+  if (!contactId || !resolvedUrl) return false
+  const latestCfg = readConfig()
+  const current = (latestCfg.contacts || []).find((c) => c.id === contactId)
+  if (!current || current.url === resolvedUrl) return false
+  writeConfig({
+    ...latestCfg,
+    contacts: latestCfg.contacts.map((c) => (c.id === contactId ? { ...c, url: resolvedUrl } : c))
+  })
+  return true
+}
+
 function buildScalablyPrompt(config, rawPrompt, conversationId) {
   const knowledge = readKnowledgeStore()
   const isHeadless = Boolean(headlessHooks)
@@ -713,7 +747,8 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
     ? [
       '[SCALVIS INVISIBLE HEADLESS WORKER — DO NOT OPEN VISIBLE CHROME TABS]',
       `SCALVIS Desktop runs a persistent headless Chromium session on ${actualBaseUrl}. Whenever you need Discord messages, MD Tool specs, Figma screenshots, or Localhost QA, call these local HTTP APIs directly via PowerShell (Invoke-RestMethod) — ZERO browser windows or permission prompts. The X-Scalvis-Token header is REQUIRED on every call:`,
-      `- Read Discord DM/channel: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ url='<discord_url>'; target='<name_or_channel>'; handle='<handle>'; limit=25 } | ConvertTo-Json)`,
+      `- Read Discord DM/channel: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ contactId='<contact_id>'; limit=25 } | ConvertTo-Json)`,
+      '  ALWAYS pass contactId (listed in the Discord section as [id: ...]); SCALVIS resolves the channel URL itself. Never send only url=https://discord.com/channels/@me — that is the Discord home page, not a channel. For a Discord link not in the list, send url plus target=<channel or person name>.',
       `- Read MD Tools spec: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/md' ${authHeader} -ContentType 'application/json' -Body (@{ url='<md_url>' } | ConvertTo-Json)`,
       `- Capture Figma PNG: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_url>' } | ConvertTo-Json)`,
       `- QA Localhost (${config.localhostUrl || 'http://localhost:3000'}): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/preview/qa' ${authHeader} -ContentType 'application/json' -Body (@{ url='${config.localhostUrl || 'http://localhost:3000'}' } | ConvertTo-Json)`,
@@ -736,7 +771,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId) {
   }
 
   const contacts = (config.contacts || [])
-    .map((c) => `- ${c.name} (${c.role || 'Discord'}): ${c.url}`)
+    .map((c) => `- ${c.name} (${c.role || 'Discord'}${c.handle ? `, handle ${c.handle}` : ''}) [id: ${c.id || c.name}]: ${c.url}`)
     .join('\n')
   const mdLinks = (config.mdLinks || [])
     .map((m) => `- ${m.title}: ${m.url}`)
@@ -1903,15 +1938,7 @@ const server = http.createServer(async (req, res) => {
               if (stoppedRunIds.has(runId)) break
               if (dr?.needsLogin) { needsLoginSites.push('discord'); continue }
               if (dr?.ok) {
-                // Persist discovered direct Discord channel URL so future reads skip search
-                if (dr.resolvedUrl && dr.resolvedUrl !== item.url && item.id) {
-                  const latestCfg = readConfig()
-                  const nextContacts = (latestCfg.contacts || []).map((c) =>
-                    c.id === item.id ? { ...c, url: dr.resolvedUrl } : c
-                  )
-                  writeConfig({ ...latestCfg, contacts: nextContacts })
-                  item.url = dr.resolvedUrl
-                }
+                if (persistResolvedDiscordUrl(item.id, dr.resolvedUrl)) item.url = dr.resolvedUrl
                 const changed = Boolean(dr.anchor && dr.anchor !== item.cachedAnchor)
                 let summary = knowledge.resources?.[item.key]?.summary || 'Checked — no new changes.'
                 if (changed) {
@@ -2114,18 +2141,24 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/headless/discord') {
       const body = await readBody(req)
       const config = readConfig()
-      const targetUrl = String(body.url || config.contacts?.[0]?.url || '').trim()
-      if (!targetUrl) return sendJson(res, 400, { error: 'Discord URL is required' })
+      const reqInfo = resolveDiscordRequest(config, {
+        contactId: String(body.contactId || '').trim(),
+        url: String(body.url || '').trim(),
+        target: String(body.target || body.name || '').trim(),
+        handle: String(body.handle || '').trim()
+      })
+      if (!reqInfo.url) return sendJson(res, 400, { error: 'Discord URL is required' })
       if (!headlessHooks?.readDiscord) {
         return sendJson(res, 400, { supported: false, error: 'Headless Discord reader requires SCALVIS Desktop App (.exe / Electron).' })
       }
       const out = await headlessHooks.readDiscord({
-        url: targetUrl,
-        target: String(body.target || body.name || '').trim(),
-        handle: String(body.handle || '').trim(),
+        url: reqInfo.url,
+        target: reqInfo.target,
+        handle: reqInfo.handle,
         limit: Number(body.limit || 25)
       })
-      return sendJson(res, 200, { supported: true, ...out })
+      if (out?.ok && reqInfo.contact?.id) persistResolvedDiscordUrl(reqInfo.contact.id, out.resolvedUrl)
+      return sendJson(res, 200, { supported: true, contactId: reqInfo.contact?.id || '', ...out })
     }
 
     if (req.method === 'POST' && pathname === '/api/headless/md') {

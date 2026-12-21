@@ -149,6 +149,61 @@ async function capturePngBuffer(win) {
   return null
 }
 
+const DISCORD_HOME_RE = /^https?:\/\/(?:www\.)?discord\.com\/channels\/@me\/?(?:[?#].*)?$/i
+
+async function openViaQuickSwitcher(win, query) {
+  const before = win.webContents.getURL()
+  await win.webContents.executeJavaScript(
+    `(() => {
+      if (document.querySelector('[class*="quickswitcher"] input, [aria-label*="Quick switcher" i] input')) return true;
+      const btn = [...document.querySelectorAll('button, [role="button"]')]
+        .find((b) => /find or start a conversation|tìm hoặc bắt đầu/i.test(b.innerText || b.getAttribute('aria-label') || ''));
+      if (btn) { btn.click(); return true; }
+      return false;
+    })()`,
+    true
+  ).catch(() => false)
+  await sleep(350)
+
+  const input = await waitForEval(
+    win,
+    `(() => {
+      const el = document.querySelector('[class*="quickswitcher"] input, [aria-label*="Quick switcher" i] input, input[aria-label*="Quick switcher" i]');
+      if (!el) return { ready: false };
+      el.focus();
+      return { ready: true };
+    })()`,
+    1500,
+    200
+  )
+  if (!input?.ready) {
+    win.webContents.focus()
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'K', modifiers: ['control'] })
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'K', modifiers: ['control'] })
+    await sleep(500)
+  }
+
+  await win.webContents.executeJavaScript(
+    `(() => { const el = document.activeElement; if (el && 'value' in el) { el.select?.(); } })()`,
+    true
+  ).catch(() => {})
+  await win.webContents.insertText(query).catch(() => {})
+  await sleep(900)
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+
+  const deadline = Date.now() + 4000
+  while (Date.now() < deadline) {
+    await sleep(300)
+    const now = win.webContents.getURL()
+    if (now !== before && !DISCORD_HOME_RE.test(now)) return true
+  }
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+  await sleep(250)
+  return false
+}
+
 function readDiscord(input, limitArg = 25) {
   const isObj = typeof input === 'object' && input
   const url = isObj ? String(input.url || 'https://discord.com/channels/@me') : String(input || 'https://discord.com/channels/@me')
@@ -156,11 +211,17 @@ function readDiscord(input, limitArg = 25) {
   const handle = isObj ? String(input.handle || '').trim() : ''
   const limit = Math.min(80, Math.max(5, Number((isObj ? input.limit : limitArg) || 25)))
   const isGenericHome = /^https?:\/\/(?:www\.)?discord\.com\/channels\/@me\/?$/i.test(url)
+  const isChannel = target.startsWith('#') || handle.toLowerCase() === 'channel'
   const searchTerms = [...new Set([
     handle && handle.toLowerCase() !== 'channel' ? handle : '',
     target.replace(/^#/, ''),
     target.replace(/^(anh|chị|chi|em)\s+/i, '').trim()
   ].map((s) => String(s || '').trim()).filter((s) => s.length >= 2))]
+  // Discord Quick Switcher prefixes: '#' = text channels, '@' = users/DMs
+  const switcherQueries = [...new Set([
+    ...searchTerms.map((t) => `${isChannel ? '#' : '@'}${t}`),
+    ...searchTerms
+  ])].slice(0, 3)
 
   return enqueueJob(async () => {
     const win = getWorkerWindow()
@@ -187,10 +248,11 @@ function readDiscord(input, limitArg = 25) {
         return { ok: false, needsLogin: true, site: 'discord', error: 'Discord sign-in required in Accounts' }
       }
 
-      const trySidebar = await win.webContents.executeJavaScript(
+      // The @me sidebar only lists DMs, so server channels must go through the Quick Switcher.
+      const trySidebar = isChannel ? { clicked: false } : await win.webContents.executeJavaScript(
         `(() => {
           const terms = ${JSON.stringify(searchTerms.map((t) => t.toLowerCase()))};
-          const links = [...document.querySelectorAll('a[href*="/channels/"]')];
+          const links = [...document.querySelectorAll('a[href*="/channels/@me/"]')];
           for (const a of links) {
             const txt = ((a.innerText || '') + ' ' + (a.getAttribute('aria-label') || '')).toLowerCase();
             if (terms.some((t) => txt.includes(t))) {
@@ -204,16 +266,28 @@ function readDiscord(input, limitArg = 25) {
       ).catch(() => ({ clicked: false }))
 
       if (!trySidebar?.clicked) {
-        win.webContents.focus()
-        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'k', modifiers: ['control'] })
-        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'k', modifiers: ['control'] })
-        await sleep(450)
-        await win.webContents.insertText(searchTerms[0]).catch(() => {})
-        await sleep(750)
-        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
-        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+        for (const query of switcherQueries) {
+          if (await openViaQuickSwitcher(win, query)) break
+        }
       }
-      await sleep(1200)
+      await sleep(800)
+      if (DISCORD_HOME_RE.test(win.webContents.getURL())) {
+        return {
+          ok: false,
+          needsLogin: false,
+          site: 'discord',
+          error: `Không tìm thấy ${isChannel ? 'kênh' : 'DM'} "${target || handle}" trên Discord. Mở kênh đó trên Discord, copy link (dạng https://discord.com/channels/<server>/<channel>) và dán vào Edit Contact.`
+        }
+      }
+    }
+
+    if (isGenericHome && searchTerms.length === 0) {
+      return {
+        ok: false,
+        needsLogin: false,
+        site: 'discord',
+        error: 'URL https://discord.com/channels/@me chỉ là trang chủ Discord, không trỏ tới kênh/DM nào. Truyền contactId (hoặc target/handle), hoặc dán link kênh trực tiếp vào Edit Contact.'
+      }
     }
 
     const result = await waitForEval(

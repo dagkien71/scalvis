@@ -3931,7 +3931,8 @@
             if (action === 'open') openExternalUrl(c.url)
             else if (action === 'edit') openItemModal('contact', c)
             else {
-              const basePrompt = (c.promptTemplate || 'Đọc tin nhắn mới nhất với {{name}} tại {{url}} và tóm tắt ngắn gọn bằng tiếng Việt.').replace(/\{\{url\}\}/g, c.url).replace(/\{\{name\}\}/g, c.name)
+              const contactRef = `[SCALVIS Discord contactId: ${c.id || c.name} · ${c.name}${c.handle ? ` · handle ${c.handle}` : ''}]`
+              const basePrompt = `${(c.promptTemplate || 'Đọc tin nhắn mới nhất với {{name}} tại {{url}} và tóm tắt ngắn gọn bằng tiếng Việt.').replace(/\{\{url\}\}/g, c.url).replace(/\{\{name\}\}/g, c.name)}\n${contactRef}`
               const finalPrompt = cached
                 ? `[KIỂM TRA TIN NHẮN MỚI — Đã đọc lúc ${cached.lastReadAt}] Chỉ đọc các tin nhắn MỚI xuất hiện sau bản tóm tắt đã lưu; nếu chưa có tin nhắn mới hãy báo "Chưa có tin nhắn mới kể từ lần kiểm tra trước". Trả lời bằng tiếng Việt.\n\nYêu cầu gốc: ${basePrompt}`
                 : basePrompt
