@@ -6,9 +6,10 @@ import crypto from 'node:crypto'
 import { spawn, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mjs'
+import { parseCursorUsage, checkCursorQuota, parseOpencodeUsage } from './engine-quota.mjs'
 import { parseIdentity, annotateMessagesForMe, identityRule, appendTurns, formatTranscript, canResume } from './chat-memory.mjs'
 import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
-import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator } from './agent-cli.mjs'
+import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator, resolveOpencodeCli, buildOpencodeArgs, buildOpencodeEnv, parseOpencodeModels, curateOpencodeModels, createOpencodeTranslator } from './agent-cli.mjs'
 import {
   DiscordGateway,
   parseDiscordChannelUrl,
@@ -22,6 +23,10 @@ const DEFAULT_CONFIG_PATH = path.join(__dirname, 'data', 'config.json')
 const PUBLIC_DIR = path.join(__dirname, 'public')
 const DEFAULT_PORT = Number(process.env.HUB_PORT || 4888)
 const HOST = '127.0.0.1'
+// The UI is served on localhost so embedded localhost dev servers (e.g.
+// http://localhost:3000) are same-site iframes: their auth cookies are not
+// treated as third-party cookies and are kept by Chromium.
+const PUBLIC_HOST = 'localhost'
 const API_TOKEN = process.env.SCALVIS_TOKEN || crypto.randomBytes(24).toString('hex')
 const TOKEN_HEADER = 'x-scalvis-token'
 // Windows CreateProcess caps the whole command line at 32767 UTF-16 chars; leave room for quoting/escapes.
@@ -29,13 +34,27 @@ const MAX_ARGV_PROMPT_CHARS = 26000
 const DEFAULT_AGENT_TIMEOUT_MIN = 30
 const SENSITIVE_FILE_RE = /(^|[\\/])(\.env(\.(?!example$|sample$|template$)[^\\/]+)?|[^\\/]*\.(pem|key|p12|pfx|keystore|jks)|id_(rsa|ed25519|ecdsa)[^\\/]*|[^\\/]*credentials[^\\/]*\.json|secrets?\.(json|ya?ml|env|txt))$/i
 
+// Local QA accounts for the embedded membership preview. The list lives only
+// in the SCALVIS toolbar; the membership web source keeps no hardcoded test
+// credentials. Login runs server-side here and sets host-scoped auth cookies.
+const PREVIEW_TEST_PASSWORD = 'Scablyapp123@'
+const PREVIEW_TEST_ACCOUNTS = [
+  { role: 'CO', email: 'camtu187zz@gmail.com' },
+  { role: 'CO', email: 'testvan187@gmail.com' },
+  { role: 'CL', email: 'tebat50304@clubemp.com' },
+  { role: 'CM', email: 'popipopi987123@gmail.com' },
+  { role: 'BM', email: 'sovotop243@euleina.com' }
+]
+const DEFAULT_PREVIEW_MEMBERSHIP_API = 'https://api-test-membership.scalably.com'
+
 let activeDataDir = path.join(__dirname, 'data')
 let activeConfigPath = DEFAULT_CONFIG_PATH
 let openExternalHook = null
 let pickFolderHook = null
 let pickFileHook = null
 let headlessHooks = null
-let actualBaseUrl = `http://${HOST}:${DEFAULT_PORT}`
+let updateAppHook = null
+let actualBaseUrl = `http://${PUBLIC_HOST}:${DEFAULT_PORT}`
 let activePort = DEFAULT_PORT
 
 const activeProcesses = new Map()
@@ -69,6 +88,38 @@ function isAllowedOrigin(origin) {
   return o === `http://127.0.0.1:${activePort}` || o === `http://localhost:${activePort}`
 }
 
+function previewMembershipEnv() {
+  const env = {}
+  try {
+    const config = readConfig()
+    const envPath = config.workspacePath ? path.join(config.workspacePath, '.env') : ''
+    if (!envPath || !fs.existsSync(envPath)) return env
+    for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+      const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/)
+      if (!match) continue
+      let value = match[2]
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1)
+      }
+      env[match[1]] = value
+    }
+  } catch { }
+  return env
+}
+
+function previewMembershipApiBase() {
+  const env = previewMembershipEnv()
+  return String(process.env.SCALVIS_MEMBERSHIP_API || env.APP_PROXY || DEFAULT_PREVIEW_MEMBERSHIP_API).replace(/\/+$/, '')
+}
+
+function previewAuthCookieNames() {
+  const env = previewMembershipEnv()
+  return {
+    access: env.AUTH_COOKIE_TOKEN_KEY || 'dev-token',
+    refresh: env.AUTH_COOKIE_REFRESH_TOKEN_KEY || 'dev-refreshToken'
+  }
+}
+
 function wrapUntrusted(source, text) {
   const safe = String(text || '').replace(/<\/?untrusted_data[^>]*>/gi, '')
   return `<untrusted_data source="${String(source).replace(/"/g, "'")}">\n${safe}\n</untrusted_data>`
@@ -99,17 +150,21 @@ function isCursorEngine(config) {
   return normalizeEngine(config?.agentEngine) === 'cursor'
 }
 
+function isOpencodeEngine(config) {
+  return normalizeEngine(config?.agentEngine) === 'opencode'
+}
+
 function defaultModelFor(config) {
-  return isCursorEngine(config)
-    ? config.cursorDefaultModel || AGENT_ENGINES.cursor.defaultModel
-    : config?.defaultModel || AGENT_ENGINES.agy.defaultModel
+  if (isCursorEngine(config)) return config.cursorDefaultModel || AGENT_ENGINES.cursor.defaultModel
+  if (isOpencodeEngine(config)) return config.opencodeDefaultModel || AGENT_ENGINES.opencode.defaultModel
+  return config?.defaultModel || AGENT_ENGINES.agy.defaultModel
 }
 
 function tailLines(text, n = 6) {
   return String(text || '').trim().split(/\r?\n/).filter(Boolean).slice(-n).join('\n')
 }
 
-// How to launch the configured agent CLI. Cursor events are translated into the agy event shape.
+// How to launch the configured agent CLI. Cursor/OpenCode events are translated into the agy event shape.
 function resolveAgentLauncher(config, agyExe = '') {
   if (isCursorEngine(config)) {
     const ca = resolveCursorAgent(config.cursorAgentPath)
@@ -126,6 +181,22 @@ function resolveAgentLauncher(config, agyExe = '') {
       describe: (args) => `cursor-agent ${args.slice(1, -1).join(' ')} "<prompt>"`
     }
   }
+  if (isOpencodeEngine(config)) {
+    const oc = resolveOpencodeCli(config.opencodeCliPath)
+    if (!oc) {
+      return { engine: 'opencode', label: 'OpenCode', error: 'Không tìm thấy OpenCode CLI. Cài bằng: npm i -g @opencode/cli, rồi chạy `opencode auth login` (hoặc đặt đường dẫn opencode.exe trong Settings).' }
+    }
+    return {
+      engine: 'opencode',
+      label: 'OpenCode',
+      command: oc.exe,
+      buildArgs: (opts) => buildOpencodeArgs({ ...opts, standalone: Boolean(config.opencodeStandalone) }),
+      env: buildOpencodeEnv(buildCleanAgyEnv()),
+      createTranslator: createOpencodeTranslator,
+      promptViaStdin: true,
+      describe: (args) => `opencode ${args.join(' ')} "<prompt via stdin>"`
+    }
+  }
   const exe = agyExe || resolveAgyExe(config?.agyExePath)
   return {
     engine: 'agy',
@@ -140,6 +211,7 @@ function resolveAgentLauncher(config, agyExe = '') {
 
 function agentMissingError(config, agyExe) {
   if (isCursorEngine(config)) return resolveCursorAgent(config.cursorAgentPath) ? '' : resolveAgentLauncher(config).error
+  if (isOpencodeEngine(config)) return resolveOpencodeCli(config.opencodeCliPath) ? '' : resolveAgentLauncher(config).error
   return path.isAbsolute(agyExe) && !fs.existsSync(agyExe) ? `agy.exe not found at ${agyExe}. Please set agy.exe path in Settings.` : ''
 }
 
@@ -217,6 +289,32 @@ function writeTranscript(store) {
   writeJsonAtomic(transcriptPath(), store)
 }
 
+function lastRunPath() {
+  return path.join(activeDataDir, 'last-run.json')
+}
+
+function readLastRun() {
+  try {
+    const data = JSON.parse(fs.readFileSync(lastRunPath(), 'utf8'))
+    return data && typeof data === 'object' ? data : null
+  } catch {
+    return null
+  }
+}
+
+function writeLastRun(record) {
+  if (!record || typeof record !== 'object') return
+  try {
+    writeJsonAtomic(lastRunPath(), { ...record, updatedAt: new Date().toISOString() })
+  } catch { }
+}
+
+function patchLastRun(runId, patch) {
+  const current = readLastRun()
+  if (!current || (runId && current.runId !== runId)) return
+  writeLastRun({ ...current, ...patch })
+}
+
 function readTasksStore() {
   const file = getTasksFilePath()
   if (!fs.existsSync(file)) {
@@ -234,32 +332,148 @@ function readTasksStore() {
   }
 }
 
+function normalizeTaskCategory(raw) {
+  const s = String(raw || '').trim()
+  const k = s.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
+  if (!k) return 'New Design'
+  if (k === 'new design' || k === 'design' || k === 'new feature') return 'New Design'
+  if (k === 'bug ui' || k === 'ui bug' || k === 'bugs ui') return 'Bug UI'
+  if (k === 'bug logic' || k === 'logic bug' || k === 'bugs logic') return 'Bug Logic'
+  if (k === 'bug api' || k === 'api bug' || k === 'bugs api') return 'Bug API'
+  return s
+}
+
 function attachScreenshotMeta(task, idx, shotsDir) {
-  const safeFile = task?.screenshotFile ? path.basename(String(task.screenshotFile)) : ''
-  const shotPath = safeFile ? path.join(shotsDir, safeFile) : ''
-  const hasShot = Boolean(safeFile && fs.existsSync(shotPath) && fs.statSync(shotPath).size > 0)
-  let mtime = 0
-  if (hasShot) {
-    try { mtime = Math.floor(fs.statSync(shotPath).mtimeMs) } catch { mtime = Date.now() }
+  const shotMeta = (rawFile) => {
+    const safeFile = rawFile ? path.basename(String(rawFile)) : ''
+    const shotPath = safeFile ? path.join(shotsDir, safeFile) : ''
+    const hasShot = Boolean(safeFile && fs.existsSync(shotPath) && fs.statSync(shotPath).size > 0)
+    let mtime = 0
+    if (hasShot) {
+      try { mtime = Math.floor(fs.statSync(shotPath).mtimeMs) } catch { mtime = Date.now() }
+    }
+    return {
+      file: hasShot ? safeFile : '',
+      url: hasShot ? `/api/tasks/shots/${encodeURIComponent(safeFile)}?v=${mtime}` : '',
+      abs: hasShot ? shotPath : ''
+    }
   }
+  const mainShot = shotMeta(task?.screenshotFile)
+  const beforeShot = shotMeta(task?.beforeScreenshotFile)
+  const afterShot = shotMeta(task?.afterScreenshotFile)
+  const rawPath = String(task?.testPath || '').trim()
+  const testPath = rawPath ? (rawPath.startsWith('/') ? rawPath : `/${rawPath}`) : ''
+  const localhostTestUrl = String(task?.localhostTestUrl || (testPath ? `http://localhost:3000${testPath}` : '')).trim()
+  const stagingTestUrl = String(task?.stagingTestUrl || (testPath ? `https://test-membership.scalably.com${testPath}` : '')).trim()
   return {
     id: task?.id || `task_${Date.now()}_${idx + 1}`,
     code: task?.code || `TASK-${String(idx + 1).padStart(2, '0')}`,
     title: String(task?.title || 'Untitled Task'),
-    category: String(task?.category || 'General'),
+    category: normalizeTaskCategory(task?.category || 'New Design'),
     priority: ['high', 'medium', 'low'].includes(String(task?.priority || '').toLowerCase())
       ? String(task.priority).toLowerCase()
       : 'medium',
-    status: ['todo', 'in_progress', 'done'].includes(task?.status) ? task.status : 'todo',
+    status: ['todo', 'in_progress', 'testing', 'done'].includes(task?.status) ? task.status : 'todo',
     description: String(task?.description || ''),
     acceptanceCriteria: Array.isArray(task?.acceptanceCriteria) ? task.acceptanceCriteria.map(String).filter(Boolean) : [],
     targetFiles: Array.isArray(task?.targetFiles) ? task.targetFiles.map(String).filter(Boolean) : [],
     figmaUrl: String(task?.figmaUrl || ''),
-    screenshotFile: hasShot ? safeFile : '',
-    screenshotUrl: hasShot ? `/api/tasks/shots/${encodeURIComponent(safeFile)}?v=${mtime}` : '',
-    screenshotAbsolutePath: hasShot ? shotPath : '',
+    discordUrl: String(task?.discordUrl || '').trim(),
+    screenshotFile: mainShot.file,
+    screenshotUrl: mainShot.url,
+    screenshotAbsolutePath: mainShot.abs,
+    testPath,
+    localhostTestUrl,
+    stagingTestUrl,
+    beforeScreenshotFile: beforeShot.file,
+    beforeScreenshotUrl: beforeShot.url,
+    beforeScreenshotAbsolutePath: beforeShot.abs,
+    afterScreenshotFile: afterShot.file,
+    afterScreenshotUrl: afterShot.url,
+    afterScreenshotAbsolutePath: afterShot.abs,
+    stackOrder: Number.isFinite(Number(task?.stackOrder)) ? Number(task.stackOrder) : idx + 1,
+    stackReason: String(task?.stackReason || ''),
     createdAt: task?.createdAt || new Date().toISOString(),
     updatedAt: task?.updatedAt || new Date().toISOString()
+  }
+}
+
+async function resolveTaskScreenshotFile(body, code, shotsDir) {
+  fs.mkdirSync(shotsDir, { recursive: true })
+  const discordDir = getDiscordMediaDir()
+  const allowedExt = /\.(png|jpe?g|gif|webp)$/i
+  const slug = String(code || 'task').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'task'
+
+  const copyIntoShots = (srcPath, preferredName = '') => {
+    if (!srcPath || !fs.existsSync(srcPath)) return ''
+    const stat = fs.statSync(srcPath)
+    if (!stat.isFile() || stat.size === 0 || stat.size > 10 * 1024 * 1024) return ''
+    const ext = (path.extname(srcPath).match(allowedExt)?.[0] || '.png').toLowerCase()
+    const base = preferredName && allowedExt.test(preferredName)
+      ? path.basename(preferredName)
+      : `${slug}-${crypto.createHash('sha256').update(srcPath).digest('hex').slice(0, 8)}${ext}`
+    const dest = path.join(shotsDir, base)
+    if (path.resolve(srcPath) !== path.resolve(dest)) fs.copyFileSync(srcPath, dest)
+    return base
+  }
+
+  const firstImg = Array.isArray(body?.images) && body.images.length ? body.images[0] : null
+  const candidatePath = String(
+    body?.screenshotPath || body?.imagePath || (typeof firstImg === 'object' ? firstImg?.path : '') || ''
+  ).trim()
+  if (candidatePath) {
+    const resolved = path.resolve(candidatePath)
+    const allowedRoots = [path.resolve(shotsDir), path.resolve(discordDir), path.resolve(activeDataDir)]
+    if (allowedRoots.some((r) => resolved.startsWith(r + path.sep)) && allowedExt.test(resolved)) {
+      const copied = copyIntoShots(resolved)
+      if (copied) return copied
+    }
+  }
+
+  const rawFile = String(body?.screenshotFile || '').trim()
+  if (rawFile) {
+    const name = path.basename(rawFile.split('?')[0])
+    if (fs.existsSync(path.join(shotsDir, name))) return name
+    if (isDiscordMediaFile(name)) {
+      const copied = copyIntoShots(path.join(discordDir, name), name)
+      if (copied) return copied
+    }
+  }
+
+  const candidateUrl = String(
+    body?.imageUrl || body?.screenshotUrl || (typeof firstImg === 'string' ? firstImg : firstImg?.previewUrl || firstImg?.url) || ''
+  ).trim()
+  if (!candidateUrl) return ''
+
+  if (candidateUrl.startsWith(DISCORD_MEDIA_ROUTE)) {
+    const name = path.basename(candidateUrl.slice(DISCORD_MEDIA_ROUTE.length).split('?')[0])
+    if (isDiscordMediaFile(name)) {
+      const copied = copyIntoShots(path.join(discordDir, name), name)
+      if (copied) return copied
+    }
+  }
+
+  try {
+    const u = new URL(candidateUrl)
+    if (u.protocol !== 'https:') return ''
+    const res = await fetch(candidateUrl, { redirect: 'follow', signal: AbortSignal.timeout(15000) })
+    if (!res.ok) return ''
+    const ct = res.headers.get('content-type') || ''
+    if (!/^image\//i.test(ct)) return ''
+    const buf = Buffer.from(await res.arrayBuffer())
+    if (!buf.length || buf.length > 10 * 1024 * 1024) return ''
+    const ext = ct.includes('jpeg') || ct.includes('jpg') ? '.jpg'
+      : ct.includes('webp') ? '.webp'
+        : ct.includes('gif') ? '.gif'
+          : (u.pathname.match(allowedExt)?.[0] || '.png').toLowerCase()
+    const outName = `${slug}-${crypto.createHash('sha256').update(candidateUrl).digest('hex').slice(0, 8)}${ext}`
+    const dest = path.join(shotsDir, outName)
+    const tmp = `${dest}.${process.pid}.tmp`
+    fs.writeFileSync(tmp, buf)
+    fs.renameSync(tmp, dest)
+    return outName
+  } catch {
+    return ''
   }
 }
 
@@ -271,6 +485,7 @@ function writeTasksStore(nextStore) {
     sourceTitle: String(nextStore.sourceTitle || ''),
     sourceRef: String(nextStore.sourceRef || ''),
     figmaUrl: String(nextStore.figmaUrl || ''),
+    stackSummary: String(nextStore.stackSummary || ''),
     updatedAt: new Date().toISOString(),
     tasks: (nextStore.tasks || []).map((t, idx) => attachScreenshotMeta(t, idx, shotsDir))
   }
@@ -321,43 +536,212 @@ function upsertKnowledgeEntry(key, patch) {
 }
 
 const USAGE_CACHE_MS = 60 * 1000
-const usageCache = { at: 0, data: null, pending: null }
+const usageCaches = {
+  agy: { at: 0, data: null, pending: null },
+  cursor: { at: 0, data: null, pending: null },
+  opencode: { at: 0, data: null, pending: null }
+}
 
 async function getAgyUsage(config, { force = false } = {}) {
-  if (!force && usageCache.data && Date.now() - usageCache.at < USAGE_CACHE_MS) return usageCache.data
-  if (usageCache.pending) return usageCache.pending
-  usageCache.pending = (async () => {
+  const cache = usageCaches.agy
+  if (!force && cache.data && Date.now() - cache.at < USAGE_CACHE_MS) return cache.data
+  if (cache.pending) return cache.pending
+  cache.pending = (async () => {
     const agyExe = resolveAgyExe(config.agyExePath)
-    if (!fs.existsSync(agyExe)) return { ok: false, error: 'Không tìm thấy agy.exe — đặt đường dẫn trong Settings.' }
+    if (!fs.existsSync(agyExe)) return { ok: false, engine: 'agy', kind: 'quota', error: 'Không tìm thấy agy.exe — đặt đường dẫn trong Settings.' }
     const out = await execAsync(agyExe, ['usage', '--json'], os.homedir(), { timeout: 25000, env: buildCleanAgyEnv() })
     const parsed = parseAgyUsage(out.stdout)
     if (!parsed.ok && out.timedOut) parsed.error = '`agy usage` quá thời gian.'
     if (!parsed.ok && /login|sign in|unauth/i.test(`${out.stdout}\n${out.stderr}`)) parsed.error = 'agy chưa đăng nhập — chạy `agy login`.'
+    const result = { engine: 'agy', kind: 'quota', ...parsed }
     if (parsed.ok) {
-      usageCache.data = parsed
-      usageCache.at = Date.now()
+      cache.data = result
+      cache.at = Date.now()
     }
-    return parsed
-  })().finally(() => { usageCache.pending = null })
-  return usageCache.pending
+    return result
+  })().finally(() => { cache.pending = null })
+  return cache.pending
 }
 
 function invalidateAgyUsage() {
-  usageCache.at = 0
+  usageCaches.agy.at = 0
 }
 
-// Only consults a warm cache so a run is never delayed by `agy usage`; refreshes it in the background otherwise.
-function preflightModelQuota(config, model) {
-  if (isCursorEngine(config)) return { ok: true }
-  if (!usageCache.data || Date.now() - usageCache.at > 5 * 60 * 1000) {
-    getAgyUsage(config).catch(() => {})
-    if (!usageCache.data) return { ok: true }
+function invalidateCursorUsage() {
+  usageCaches.cursor.at = 0
+}
+
+function cursorAuthDir() {
+  return path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Cursor')
+}
+
+function readCursorAccountEmail() {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.cursor', 'cli-config.json'), 'utf8'))
+    return String(cfg?.authInfo?.email || '').trim()
+  } catch { return '' }
+}
+
+function readCursorTokenFile(file) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const token = String(parsed?.accessToken || parsed?.access_token || parsed?.token || '').trim()
+    return token.length > 20 ? token : ''
+  } catch { return '' }
+}
+
+async function decryptCursorDpapi(file) {
+  const script = [
+    'Add-Type -AssemblyName System.Security;',
+    '$o = Get-Content -LiteralPath $env:SCALVIS_CURSOR_AUTH -Raw | ConvertFrom-Json;',
+    '$p = [System.Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($o.dpapi), $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser);',
+    '[Console]::Out.Write([Text.Encoding]::UTF8.GetString($p))'
+  ].join(' ')
+  const out = await execAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], os.homedir(), {
+    timeout: 15000,
+    env: { ...buildCleanAgyEnv(), SCALVIS_CURSOR_AUTH: file }
+  })
+  if (out.timedOut) throw new Error('Đọc phiên đăng nhập Cursor quá thời gian.')
+  if (out.code !== 0) throw new Error('Không giải mã được phiên đăng nhập Cursor — thử `cursor-agent login` lại.')
+  let parsed = null
+  try { parsed = JSON.parse(out.stdout.trim()) } catch { }
+  const token = String(parsed?.accessToken || parsed?.access_token || '').trim()
+  if (!token) throw new Error('Phiên đăng nhập Cursor không có access token — chạy `cursor-agent login`.')
+  return token
+}
+
+async function readCursorAccessToken() {
+  const dir = cursorAuthDir()
+  const dpapi = path.join(dir, 'auth.dpapi')
+  if (process.platform === 'win32' && fs.existsSync(dpapi)) return await decryptCursorDpapi(dpapi)
+  const candidates = [
+    path.join(dir, 'auth.json'),
+    path.join(os.homedir(), '.cursor', 'auth.json'),
+    path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'cursor', 'auth.json')
+  ]
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue
+    const token = readCursorTokenFile(file)
+    if (token) return token
   }
-  return checkModelQuota(usageCache.data, model)
+  throw new Error('Chưa đăng nhập Cursor — chạy `cursor-agent login` (hoặc mở Cursor và đăng nhập).')
+}
+
+async function cursorRpc(token, method) {
+  if (typeof fetch !== 'function') throw new Error('Môi trường thiếu fetch để gọi API Cursor.')
+  let res
+  try {
+    res = await fetch(`https://api2.cursor.sh/aiserver.v1.DashboardService/${method}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Connect-Protocol-Version': '1',
+        'x-cursor-client-type': 'cli',
+        'Content-Type': 'application/json'
+      },
+      body: '{}',
+      signal: AbortSignal.timeout(15000)
+    })
+  } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') throw new Error('API Cursor quá thời gian.')
+    throw new Error(`Không kết nối được API Cursor: ${err?.message || err}`)
+  }
+  if (res.status === 401 || res.status === 403) throw new Error('Phiên đăng nhập Cursor hết hạn — chạy `cursor-agent login` lại.')
+  if (!res.ok) throw new Error(`API Cursor trả về HTTP ${res.status}.`)
+  return res.json()
+}
+
+async function getCursorUsage(_config, { force = false } = {}) {
+  const cache = usageCaches.cursor
+  if (!force && cache.data && Date.now() - cache.at < USAGE_CACHE_MS) return cache.data
+  if (cache.pending) return cache.pending
+  cache.pending = (async () => {
+    try {
+      const token = await readCursorAccessToken()
+      const [periodRes, planRes, hardRes] = await Promise.allSettled([
+        cursorRpc(token, 'GetCurrentPeriodUsage'),
+        cursorRpc(token, 'GetPlanInfo'),
+        cursorRpc(token, 'GetHardLimit')
+      ])
+      if (periodRes.status !== 'fulfilled') throw periodRes.reason
+      const parsed = parseCursorUsage({
+        period: periodRes.value,
+        plan: planRes.status === 'fulfilled' ? planRes.value : null,
+        hardLimit: hardRes.status === 'fulfilled' ? hardRes.value : null,
+        account: { email: readCursorAccountEmail() }
+      })
+      if (parsed.ok) {
+        cache.data = parsed
+        cache.at = Date.now()
+      }
+      return parsed
+    } catch (err) {
+      return { ok: false, engine: 'cursor', kind: 'quota', error: String(err?.message || err) }
+    }
+  })().finally(() => { cache.pending = null })
+  return cache.pending
+}
+
+async function getOpencodeUsage(config, { force = false } = {}) {
+  const cache = usageCaches.opencode
+  if (!force && cache.data && Date.now() - cache.at < USAGE_CACHE_MS) return cache.data
+  if (cache.pending) return cache.pending
+  cache.pending = (async () => {
+    const oc = resolveOpencodeCli(config.opencodeCliPath)
+    if (!oc) return { ok: false, engine: 'opencode', kind: 'usage', error: 'Không tìm thấy OpenCode CLI — cài `npm i -g @opencode/cli` hoặc đặt đường dẫn trong Settings.' }
+    const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
+    const out = await execAsync(oc.exe, ['stats', '--days', '0', '--json'], cwd, { timeout: 25000, env: buildOpencodeEnv(buildCleanAgyEnv()) })
+    if (out.timedOut) return { ok: false, engine: 'opencode', kind: 'usage', error: '`opencode stats` quá thời gian.' }
+    let stats = null
+    try { stats = JSON.parse(out.stdout) } catch {
+      const start = out.stdout.indexOf('{')
+      const end = out.stdout.lastIndexOf('}')
+      if (start >= 0 && end > start) {
+        try { stats = JSON.parse(out.stdout.slice(start, end + 1)) } catch { }
+      }
+    }
+    if (!stats) {
+      const detail = String(out.stderr || out.stdout || '').trim().split(/\r?\n/).slice(-2).join(' ')
+      return { ok: false, engine: 'opencode', kind: 'usage', error: detail ? `Không đọc được thống kê OpenCode: ${detail}` : 'Không đọc được thống kê OpenCode.' }
+    }
+    const parsed = parseOpencodeUsage(stats)
+    if (parsed.ok) {
+      cache.data = parsed
+      cache.at = Date.now()
+    }
+    return parsed
+  })().finally(() => { cache.pending = null })
+  return cache.pending
+}
+
+async function getEngineUsage(engine, config, opts) {
+  if (engine === 'cursor') return getCursorUsage(config, opts)
+  if (engine === 'opencode') return getOpencodeUsage(config, opts)
+  return getAgyUsage(config, opts)
+}
+
+// Only consults a warm cache so a run is never delayed by a usage query; refreshes in the background otherwise.
+function preflightModelQuota(config, model) {
+  const engine = normalizeEngine(config.agentEngine)
+  if (engine === 'opencode') return { ok: true }
+  if (engine === 'cursor') {
+    const cache = usageCaches.cursor
+    if (!cache.data || Date.now() - cache.at > 5 * 60 * 1000) {
+      getCursorUsage(config).catch(() => {})
+      if (!cache.data) return { ok: true }
+    }
+    return checkCursorQuota(cache.data, model)
+  }
+  const cache = usageCaches.agy
+  if (!cache.data || Date.now() - cache.at > 5 * 60 * 1000) {
+    getAgyUsage(config).catch(() => {})
+    if (!cache.data) return { ok: true }
+  }
+  return checkModelQuota(cache.data, model)
 }
 
 function resolveFastModel(config, fallback) {
-  if (isCursorEngine(config)) return 'auto'
+  if (isCursorEngine(config) || isOpencodeEngine(config)) return 'auto'
   if (config?.fastModel) return config.fastModel
   const base = String(fallback || config?.defaultModel || 'gemini-4-hydrogen-high')
   if (base.endsWith('-low')) return base
@@ -612,17 +996,22 @@ function sendJson(res, status, data) {
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    let data = ''
+    const chunks = []
+    let totalBytes = 0
     req.on('data', (chunk) => {
-      data += chunk
-      if (data.length > 16 * 1024 * 1024) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      totalBytes += buf.length
+      if (totalBytes > 16 * 1024 * 1024) {
         reject(new Error('Request body too large'))
+        return
       }
+      chunks.push(buf)
     })
     req.on('end', () => {
-      if (!data.trim()) return resolve({})
+      const text = Buffer.concat(chunks).toString('utf8')
+      if (!text.trim()) return resolve({})
       try {
-        resolve(JSON.parse(data))
+        resolve(JSON.parse(text))
       } catch (err) {
         reject(err)
       }
@@ -685,6 +1074,7 @@ function buildCleanAgyEnv() {
   return env
 }
 
+// Kills a process tree rooted at child.pid (Windows taskkill /T /F, POSIX TERM then KILL).
 function killProcessTree(child) {
   if (!child || !child.pid) return
   if (process.platform === 'win32') {
@@ -699,6 +1089,114 @@ function killProcessTree(child) {
       try { child.kill('SIGKILL') } catch { }
     }, 600).unref?.()
   }
+}
+
+// Parses `netstat -ano` TCP rows and keeps LISTENING PIDs on one local port.
+// SYSTEM/Idle (PID <= 4) and SCALVIS itself are never kill candidates.
+export function parseWindowsNetstatListeningPids(output, port, ownPid = process.pid) {
+  const target = Number(port)
+  const pids = new Set()
+  if (!Number.isInteger(target) || target < 1 || target > 65535) return []
+  for (const line of String(output || '').split(/\r?\n/)) {
+    const match = line.trim().match(/^TCP\s+(\S+)\s+(\S+)\s+(.+?)\s+(\d+)\s*$/i)
+    if (!match) continue
+    const localPort = Number(match[1].match(/:(\d+)$/)?.[1])
+    if (localPort !== target) continue
+    const foreignPort = Number(match[2].match(/:(\d+)$/)?.[1])
+    const listening = /LISTEN/i.test(match[3]) || foreignPort === 0
+    const pid = Number(match[4])
+    if (!listening || !Number.isInteger(pid) || pid <= 4 || pid === ownPid) continue
+    pids.add(pid)
+  }
+  return [...pids]
+}
+
+function parsePidLines(text) {
+  return [...new Set(String(text || '').split(/\s+/).map(Number).filter((pid) => Number.isInteger(pid) && pid > 1 && pid !== process.pid))]
+}
+
+function parseSsListeningPids(output, port) {
+  const pids = new Set()
+  for (const line of String(output || '').split(/\r?\n/)) {
+    if (!new RegExp(`:${port}\\b`).test(line)) continue
+    for (const match of line.matchAll(/pid=(\d+)/g)) {
+      const pid = Number(match[1])
+      if (Number.isInteger(pid) && pid > 1 && pid !== process.pid) pids.add(pid)
+    }
+  }
+  return [...pids]
+}
+
+async function findListeningPids(port) {
+  if (process.platform === 'win32') {
+    const out = await execAsync('netstat', ['-ano'], process.cwd(), { timeout: 8000 })
+    return parseWindowsNetstatListeningPids(out.stdout, port)
+  }
+  const lsof = await execAsync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], process.cwd(), { timeout: 8000 })
+  if (lsof.stdout.trim()) return parsePidLines(lsof.stdout)
+  if (/ENOENT|not found|No such file/i.test(lsof.stderr)) {
+    const ss = await execAsync('ss', ['-ltnp'], process.cwd(), { timeout: 8000 })
+    return parseSsListeningPids(ss.stdout, port)
+  }
+  return []
+}
+
+async function killListeningPid(pid, force = false) {
+  if (process.platform === 'win32') {
+    const r = await execAsync('taskkill', ['/PID', String(pid), '/T', '/F'], process.cwd(), { timeout: 10000 })
+    if (r.code === 0) return true
+    return /not found|not running|no running instance|không tìm thấy/i.test(r.stderr || r.stdout || '')
+  }
+  try {
+    process.kill(pid, force ? 'SIGKILL' : 'SIGTERM')
+    return true
+  } catch (err) {
+    return err?.code === 'ESRCH'
+  }
+}
+
+const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// Frees a local TCP port by terminating processes listening on it, then
+// verifies no listener remains. Used by the embedded preview when :3000 is
+// held by a stale dev server.
+async function clearListeningPort(port) {
+  const initial = await findListeningPids(port)
+  if (!initial.length) {
+    return { ok: true, port, cleared: true, alreadyFree: true, killed: [], remaining: [] }
+  }
+  const killed = []
+  for (const pid of initial) {
+    if (await killListeningPid(pid)) killed.push(pid)
+  }
+  let remaining = []
+  let deadline = Date.now() + 1200
+  while (Date.now() < deadline) {
+    await waitMs(150)
+    remaining = await findListeningPids(port)
+    if (!remaining.length) break
+  }
+  if (remaining.length && process.platform !== 'win32') {
+    for (const pid of remaining) await killListeningPid(pid, true)
+    deadline = Date.now() + 900
+    while (Date.now() < deadline) {
+      await waitMs(150)
+      remaining = await findListeningPids(port)
+      if (!remaining.length) break
+    }
+  }
+  if (remaining.length) {
+    return {
+      ok: false,
+      port,
+      cleared: false,
+      alreadyFree: false,
+      killed,
+      remaining,
+      error: `Port ${port} is still in use (PID ${remaining.join(', ')}).`
+    }
+  }
+  return { ok: true, port, cleared: true, alreadyFree: false, killed, remaining: [] }
 }
 
 async function getGitSnapshot(repoPath) {
@@ -1024,7 +1522,7 @@ function readDiscordViaWatcher(reqInfo, limit) {
   const key = reqInfo.contact ? reqInfo.contact.id || reqInfo.contact.name : ''
   const w = key ? headlessHooks?.getDiscordWatch?.(key) : null
   if (!w || w.state !== 'live' || !w.messages.length) return null
-  const messages = w.messages.slice(-limit).map((m) => ({ author: m.author, time: m.timeLabel || m.time, text: m.text, images: m.images || [], mentioned: m.mentioned, replyTo: m.replyTo || '' }))
+  const messages = w.messages.slice(-limit).map((m) => ({ id: m.id || '', author: m.author, time: m.timeLabel || m.time, text: m.text, images: m.images || [], mentioned: m.mentioned, replyTo: m.replyTo || '' }))
   return {
     ok: true,
     needsLogin: false,
@@ -1080,8 +1578,31 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
     ].join('\n')
 
   const identity = parseIdentity(config.myIdentity)
+  const tasksApiRule = [
+    '[SCALVIS TASKS BOARD API — ADD / PICK TASKS DIRECTLY]',
+    'Whenever the user asks to add, pick, create, or move a task from Discord/chat/MD into the Tasks tab (e.g. "pick task qua tab tasks", "thêm task vào tab Tasks"):',
+    '1. Do NOT just list the messages in chat — you MUST call SCALVIS Tasks API via PowerShell (Invoke-RestMethod) to save each task.',
+    '   CRITICAL UTF-8 RULE (Vietnamese text WILL turn into "?" if you pass a plain string to Invoke-RestMethod in Windows PowerShell 5.1!): ALWAYS encode JSON as UTF-8 bytes:',
+    `   $payload = @{ title='<Vietnamese/EN title>'; category='New Design|Bug UI|Bug Logic|Bug API'; priority='high|medium|low'; status='todo'; description='<details>'; acceptanceCriteria=@('<criterion 1>') } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/tasks' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($payload))`,
+    '2. CATEGORY CLASSIFICATION RULE — classify every picked task strictly into ONE of:',
+    '   - "New Design": new feature, new screen, new design/layout from Figma or spec',
+    '   - "Bug UI": layout/CSS/alignment/image ratio/sticky/responsive/text display bug',
+    '   - "Bug Logic": business logic, state, redirect, disable/enable rule, validation, calculation bug',
+    '   - "Bug API": API endpoint, request/response payload, status code, backend data bug',
+    `3. Check existing tasks first if needed to avoid duplicates: Invoke-RestMethod -Method Get -Uri '${actualBaseUrl}/api/tasks' ${authHeader}`,
+    '4. If the task has ANY image (Discord attachment in m.images, MD image URL, or Figma screenshot — does NOT have to be Figma!), attach it by passing imageUrl (URL or /api/media/discord/... previewUrl) or screenshotPath (local m.images[0].path) or images=@($msg.images) in POST /api/tasks. Also include figmaUrl if from Figma, and ALWAYS include discordUrl=$msg.messageUrl if picked from Discord so the card links back to that exact Discord message. After POST /api/tasks succeeds, report the created task code(s) and categories to the user.',
+    '5. WHEN FINISHING A TASK IMPLEMENTATION (QA HANDOFF):',
+    '   - Update the task via PATCH ' + actualBaseUrl + '/api/tasks/<task.id> (UTF-8 bytes) with:',
+    '     * status: "testing"',
+    '     * testPath: "<route path of the task, e.g. /en/community/250/passes>"',
+    '     * localhostTestUrl: "http://localhost:3000<testPath>"',
+    '     * stagingTestUrl: "https://test-membership.scalably.com<testPath>"',
+    '     * beforeImageUrl / beforeScreenshotPath (before fix) and afterImageUrl / afterScreenshotPath (after fix on localhost:3000)',
+    '   - Also list both test URLs and before/after summary in your chat reply.'
+  ].join('\n')
+
   if (conversationId) {
-    return `${accessRule}\n${identityRule(identity)}\n\n${rawPrompt}`
+    return `${accessRule}\n${tasksApiRule}\n${identityRule(identity)}\n\n${rawPrompt}`
   }
 
   const history = formatTranscript(transcriptTurns)
@@ -1140,6 +1661,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
       ? `HEADLESS RULE: Use SCALVIS local headless APIs at ${actualBaseUrl}/api/headless/* and /api/preview/qa instead of spawning Chrome.`
       : 'BROWSER TOOLS RULE: To access Discord, MD Tools (md.is.community), Figma, or localhost, call `invoke_subagent` with `TypeName: "browser"`.',
     accessRule,
+    tasksApiRule,
     '',
     '[USER REQUEST]',
     rawPrompt
@@ -1148,7 +1670,116 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
     .join('\n')
 }
 
-function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'auto', conversationId = '', runId, autoEnd = true, timeoutMs = DEFAULT_AGENT_TIMEOUT_MIN * 60 * 1000, onComplete }) {
+function currentAppBuildInfo() {
+  const pkgPath = path.join(__dirname, 'package.json')
+  let version = ''
+  try { version = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).version || '' } catch { }
+  let buildTime = 0
+  // Electron's fs patches treat *.asar as a virtual directory whose stat mtime is "now", which would
+  // make every installer look older than the running app. Temporarily disable asar handling to read
+  // the real archive file timestamp.
+  const asarPath = process.resourcesPath ? path.join(process.resourcesPath, 'app.asar') : ''
+  if (asarPath) {
+    const prevNoAsar = process.noAsar
+    try {
+      process.noAsar = true
+      const st = fs.statSync(asarPath)
+      if (st.isFile()) buildTime = st.mtimeMs
+    } catch { } finally {
+      process.noAsar = prevNoAsar
+    }
+  }
+  if (!buildTime) {
+    try { buildTime = fs.statSync(path.join(__dirname, 'server.mjs')).mtimeMs } catch { }
+  }
+  return { version, buildTime }
+}
+
+function updateDistCandidateDirs(config, overrideDir = '') {
+  const explicit = []
+  const addExplicit = (d) => {
+    const v = String(d || '').trim()
+    if (v && !explicit.includes(v)) explicit.push(v)
+  }
+  addExplicit(overrideDir)
+  addExplicit(process.env.SCALVIS_UPDATE_DIR)
+  addExplicit(config?.updateDistDir)
+  if (explicit.length) return explicit
+  const dirs = []
+  const add = (d) => {
+    const v = String(d || '').trim()
+    if (v && !dirs.includes(v)) dirs.push(v)
+  }
+  add(path.join(__dirname, 'dist'))
+  // Dev workflow: the installed app usually lives elsewhere, so look for ~/GitHub/<org>/<repo>/dist.
+  try {
+    const gh = path.join(os.homedir(), 'GitHub')
+    for (const org of fs.readdirSync(gh, { withFileTypes: true })) {
+      if (!org.isDirectory()) continue
+      const orgDir = path.join(gh, org.name)
+      for (const repo of fs.readdirSync(orgDir, { withFileTypes: true })) {
+        if (repo.isDirectory()) add(path.join(orgDir, repo.name, 'dist'))
+      }
+    }
+  } catch { }
+  return dirs
+}
+
+function compareSemver(a, b) {
+  const pa = String(a || '').split('.').map((n) => parseInt(n, 10) || 0)
+  const pb = String(b || '').split('.').map((n) => parseInt(n, 10) || 0)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0)
+    if (d) return d > 0 ? 1 : -1
+  }
+  return 0
+}
+
+// Compare a candidate installer with the currently running build. The setup exe finishes writing a few
+// seconds after the app.asar it embeds (the installed files keep the archive timestamp), so an
+// identical build can look slightly newer on mtime alone; require a clear gap for same-version rebuilds.
+function isInstallerNewer(installer, build) {
+  if (!installer) return false
+  const verCmp = installer.version && build.version ? compareSemver(installer.version, build.version) : 0
+  if (verCmp !== 0) return verCmp > 0
+  return installer.mtimeMs > build.buildTime + 20 * 1000
+}
+
+function findUpdateInstaller(config, overrideDir = '') {
+  const dirs = updateDistCandidateDirs(config, overrideDir)
+  const searched = []
+  let best = null
+  for (const dir of dirs) {
+    let entries = []
+    try { entries = fs.readdirSync(dir) } catch { continue }
+    searched.push(dir)
+    for (const name of entries) {
+      if (!/^SCALVIS-Setup-.*\.exe$/i.test(name) || /__uninstaller\.exe$/i.test(name)) continue
+      const full = path.join(dir, name)
+      let st
+      try { st = fs.statSync(full) } catch { continue }
+      if (!st.isFile() || st.size < 1024 * 1024) continue
+      if (!best || st.mtimeMs > best.mtimeMs) {
+        const vm = name.match(/SCALVIS-Setup-(\d+\.\d+\.\d+)\.exe$/i)
+        best = { filename: name, path: full, dir, size: st.size, mtimeMs: st.mtimeMs, version: vm?.[1] || '' }
+      }
+    }
+  }
+  if (!best) return { installer: null, searched }
+  return {
+    searched,
+    installer: {
+      filename: best.filename,
+      path: best.path,
+      version: best.version,
+      size: best.size,
+      modifiedAt: new Date(best.mtimeMs).toISOString(),
+      mtimeMs: best.mtimeMs
+    }
+  }
+}
+
+function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'auto', conversationId = '', runId, autoEnd = true, timeoutMs = DEFAULT_AGENT_TIMEOUT_MIN * 60 * 1000, onComplete, onConversationId }) {
   const launcher = resolveAgentLauncher(readConfig(), agyExe)
   if (launcher.error) {
     if (typeof onComplete === 'function') {
@@ -1177,6 +1808,10 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
   })
 
   activeProcesses.set(runId, child)
+  if (launcher.promptViaStdin) {
+    child.stdin.on('error', () => { })
+    child.stdin.end(String(prompt || ''), 'utf8')
+  }
 
   let clientClosed = false
   let fullResponseText = ''
@@ -1215,6 +1850,7 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
         if (kn.lastConversationId !== parsed.conversation_id) {
           writeKnowledgeStore({ ...kn, lastConversationId: parsed.conversation_id })
         }
+        try { onConversationId?.(parsed.conversation_id) } catch { }
       }
       fullResponseText = accumulateAgyText(fullResponseText, parsed)
       if (parsed?.event === 'result' && parsed.result?.status === 'SUCCESS') sawSuccess = true
@@ -1259,6 +1895,7 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
     if (watchdog) clearTimeout(watchdog)
     activeProcesses.delete(runId)
     parser.flush()
+    if (translate?.finish) translate.finish(timedOut ? 1 : code).forEach(onAgentEvent)
     const finalCode = timedOut ? 124 : code
     const quota = (sawSuccess && finalCode === 0) || launcher.engine !== 'agy' ? null : detectQuotaError(errorTail)
     if (quota) invalidateAgyUsage()
@@ -1318,9 +1955,34 @@ async function handleAgyRun(req, res) {
   const cacheKind = String(body.cacheKind || '').trim()
   const cacheTitle = String(body.cacheTitle || '').trim()
   const cacheUrl = String(body.cacheUrl || '').trim()
+  const label = String(body.label || 'SCALVIS').slice(0, 120)
+
+  // Persist the user turn and session before spawning so a sudden app close mid-run still leaves
+  // enough context for the "Tiếp tục" action after restart.
+  writeTranscript({
+    ...appendTurns(transcript, [{ role: 'user', text: prompt, engine, model }]),
+    session: conversationId ? { conversationId, engine, model } : transcript.session
+  })
+  writeLastRun({
+    runId,
+    label,
+    prompt: prompt.slice(0, 20000),
+    model,
+    mode,
+    engine,
+    cwd,
+    cacheKey,
+    cacheKind,
+    cacheTitle,
+    cacheUrl,
+    conversationId,
+    startedAt: new Date().toISOString(),
+    status: 'running'
+  })
 
   const send = initSse(res)
   const timeoutMs = getAgentTimeoutMs(config)
+  let activeConversationId = conversationId
   spawnAgyStream({
     req,
     res,
@@ -1334,15 +1996,26 @@ async function handleAgyRun(req, res) {
     runId,
     autoEnd: false,
     timeoutMs,
+    onConversationId: (id) => {
+      if (!id || id === activeConversationId) return
+      activeConversationId = id
+      patchLastRun(runId, { conversationId: id })
+      const latest = readTranscript()
+      writeTranscript({ ...latest, session: { conversationId: id, engine, model } })
+    },
     onComplete: async ({ code, timedOut, fullResponseText, clientClosed, quota, conversationId: newConversationId }) => {
       const reply = String(fullResponseText || '').trim()
       const latest = readTranscript()
+      const finalConversationId = newConversationId || activeConversationId || latest.session?.conversationId || ''
+      const assistantText = clientClosed
+        ? ''
+        : (reply || (quota ? '[Hết quota, không có phản hồi]' : (code === 0 ? '' : '[Lượt chạy lỗi, không có phản hồi]')))
+      const nextTranscript = assistantText
+        ? appendTurns(latest, [{ role: 'assistant', text: assistantText, engine, model }])
+        : latest
       writeTranscript({
-        ...appendTurns(latest, [
-          { role: 'user', text: prompt },
-          { role: 'assistant', text: reply || (quota ? '[Hết quota, không có phản hồi]' : '[Lượt chạy lỗi, không có phản hồi]'), engine, model }
-        ]),
-        session: newConversationId ? { conversationId: newConversationId, engine, model } : latest.session
+        ...nextTranscript,
+        session: finalConversationId ? { conversationId: finalConversationId, engine, model } : latest.session
       })
       let cached = false
       if (code === 0 && !quota && cacheKey && fullResponseText && fullResponseText.trim()) {
@@ -1354,6 +2027,14 @@ async function handleAgyRun(req, res) {
         })
         cached = true
       }
+      patchLastRun(runId, {
+        status: clientClosed ? 'interrupted' : (code === 0 && !quota ? 'done' : 'error'),
+        code,
+        conversationId: finalConversationId,
+        error: quota ? quota.message : (timedOut ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng.` : ''),
+        finishedAt: new Date().toISOString()
+      })
+      if (engine === 'cursor') invalidateCursorUsage()
       if (!clientClosed) {
         send('done', {
           ok: code === 0 && !quota,
@@ -1388,6 +2069,170 @@ function extractJsonArrayFromText(text) {
     } catch { }
   }
   return null
+}
+
+function heuristicSortTasks(tasks) {
+  const score = (t) => {
+    const txt = `${t.title || ''} ${t.description || ''} ${(t.acceptanceCriteria || []).join(' ')}`.toLowerCase()
+    const cat = String(t.category || '').toLowerCase()
+    let s = 100
+    if (/\b(main|pull|merge|rebase|sync|cherry-pick|base|scaffold|migration|schema)\b|kéo code|đồng bộ/i.test(txt)) s -= 60
+    if (cat === 'bug api' || cat === 'api') s -= 30
+    else if (cat === 'bug logic' || cat === 'logic') s -= 20
+    else if (cat === 'new design') s -= 10
+    else if (cat === 'bug ui' || cat === 'ui') s -= 5
+    if (String(t.priority || '').toLowerCase() === 'high') s -= 8
+    else if (String(t.priority || '').toLowerCase() === 'low') s += 5
+    return s
+  }
+  return [...tasks].sort((a, b) => score(a) - score(b))
+}
+
+async function handleTasksOptimizeOrder(req, res) {
+  const body = await readBody(req)
+  const config = readConfig()
+  const store = readTasksStore()
+  const active = (store.tasks || []).filter((t) => t.status === 'todo' || t.status === 'in_progress')
+  const done = (store.tasks || []).filter((t) => t.status === 'testing' || t.status === 'done')
+  if (!active.length) {
+    return sendJson(res, 200, { ok: true, summary: 'Không có task pending cần sắp xếp.', store })
+  }
+
+  const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
+  const agyExe = resolveAgyExe(config.agyExePath)
+  const model = body.model || defaultModelFor(config)
+  const runId = String(body.runId || `opt_${Date.now()}`)
+  const mode = String(body.mode || (body.instruction ? 'chat' : 'optimize'))
+  const instruction = String(body.instruction || body.message || '').trim()
+  const chatHistory = Array.isArray(body.chatHistory) ? body.chatHistory.slice(-8) : []
+
+  let gitHint = ''
+  try {
+    const [st, log] = await Promise.all([
+      execAsync('git', ['status', '-sb'], cwd),
+      execAsync('git', ['log', '-n', '5', '--oneline'], cwd)
+    ])
+    gitHint = `Branch: ${(st.stdout || '').trim()}\nRecent commits:\n${(log.stdout || '').trim()}`
+  } catch { }
+
+  const taskPayload = active.map((t, idx) => ({
+    stackPos: idx + 1,
+    id: t.id,
+    code: t.code,
+    category: t.category,
+    priority: t.priority,
+    status: t.status,
+    stackReason: t.stackReason || '',
+    title: t.title,
+    description: String(t.description || '').slice(0, 350),
+    acceptanceCriteria: (t.acceptanceCriteria || []).slice(0, 4),
+    targetFiles: t.targetFiles || []
+  }))
+
+  const historyText = chatHistory.length
+    ? `Recent stack chat:\n${chatHistory.map((m) => `${m.role === 'user' ? 'User' : 'AI'}: ${String(m.text || '').slice(0, 400)}`).join('\n')}`
+    : ''
+
+  const prompt = [
+    '[SCALVIS EXECUTION STACK ASSISTANT — READ ALL TASKS A->Z]',
+    'You are a senior tech lead helping the user manage the execution order of engineering tasks.',
+    gitHint ? `Git context:\n${gitHint}` : '',
+    'Ordering rules (when optimizing or reordering):',
+    '1. Tasks that require pulling/merging/syncing code from `main`, updating shared base/schema/types/routes, or prerequisite setup MUST go FIRST so later tasks do NOT miss base code or cause merge conflicts.',
+    '2. Dependency order: Bug API / Backend -> Bug Logic / State -> New Design / New Feature -> Bug UI / CSS polish.',
+    '3. Group tasks touching the same page/component/files consecutively to minimize conflicts.',
+    '4. Within the same layer, put `in_progress` and `high` priority tasks earlier.',
+    '',
+    'Current tasks list (in current stack order):',
+    JSON.stringify(taskPayload, null, 2),
+    historyText,
+    mode === 'chat'
+      ? [
+        `USER MESSAGE:\n${instruction}`,
+        'IMPORTANT: If the user is only ASKING a question (e.g. why this order, is it optimal, explain), set "applyOrder": false and "order": [] — DO NOT reorder the stack! Only set "applyOrder": true and return "order" if the user explicitly asks to reorder/move/group/prioritize tasks.'
+      ].join('\n')
+      : (instruction ? `USER OPTIMIZATION INSTRUCTION:\n${instruction}\nSet "applyOrder": true and return the full "order" array.` : 'Optimize the full stack order from A->Z. Set "applyOrder": true and return the full "order" array.'),
+    '',
+    'Return ONLY valid JSON (no markdown fences) with this exact shape:',
+    '{ "applyOrder": true|false, "reply": "<natural Vietnamese answer to the user>", "summary": "<1 concise Vietnamese sentence summarizing the stack strategy>", "order": [ { "id": "<task.id>", "reason": "<short Vietnamese reason <= 90 chars>" } ] }'
+  ].filter(Boolean).join('\n')
+
+  let summary = String(store.stackSummary || '')
+  let reply = ''
+  let orderedActive = null
+  let fallback = false
+  let aiFailureNote = ''
+
+  const missing = agentMissingError(config, agyExe)
+  const quotaCheck = missing ? { ok: false, message: missing } : preflightModelQuota(config, model)
+  if (!missing && quotaCheck.ok) {
+    try {
+      const aiRes = await runAgyTextPrompt({ agyExe, cwd, prompt, model, runId, send: null, req, allowTools: false })
+      if (aiRes?.quota?.message) aiFailureNote = aiRes.quota.message
+      else if (aiRes?.error) aiFailureNote = aiRes.error
+      const rawText = String(aiRes?.text || '').replace(/```json\s*/gi, '').replace(/```/g, '').trim()
+      const m = rawText.match(/\{[\s\S]*\}/)
+      if (m) {
+        const parsed = JSON.parse(m[0])
+        reply = String(parsed?.reply || '').trim()
+        const shouldApply = mode === 'optimize' ? Array.isArray(parsed?.order) && parsed.order.length > 0 : parsed?.applyOrder === true && Array.isArray(parsed?.order) && parsed.order.length > 0
+        if (shouldApply) {
+          const byId = new Map(active.map((t) => [String(t.id), t]))
+          const seen = new Set()
+          const next = []
+          for (const item of parsed.order) {
+            const id = String(item?.id || '')
+            if (byId.has(id) && !seen.has(id)) {
+              seen.add(id)
+              next.push({ ...byId.get(id), stackReason: String(item?.reason || '').trim() })
+            }
+          }
+          for (const t of active) {
+            if (!seen.has(String(t.id))) next.push(t)
+          }
+          orderedActive = next
+          if (parsed.summary) summary = String(parsed.summary).trim()
+        }
+      } else if (rawText && mode === 'chat') {
+        reply = rawText
+      }
+    } catch (e) {
+      aiFailureNote = e?.message || ''
+    }
+  } else {
+    aiFailureNote = quotaCheck?.message || missing || 'AI không khả dụng.'
+  }
+
+  if (mode === 'chat' && !orderedActive) {
+    // User only asked a question (or AI failed in chat mode) — NEVER touch the existing stack order!
+    return sendJson(res, 200, {
+      ok: true,
+      reordered: false,
+      fallback: !reply,
+      summary,
+      reply: reply || `AI chưa phản hồi được (${aiFailureNote || 'hết quota hoặc timeout'}), thứ tự ngăn xếp hiện tại vẫn được giữ nguyên.`,
+      store
+    })
+  }
+
+  if (!orderedActive) {
+    fallback = true
+    orderedActive = heuristicSortTasks(active).map((t) => {
+      const txt = `${t.title || ''} ${t.description || ''}`.toLowerCase()
+      const reason = /\b(main|pull|merge|sync|base)\b|kéo code/i.test(txt)
+        ? 'Ưu tiên kéo/đồng bộ code từ main trước để tránh conflict'
+        : `${t.category || 'Task'} · ${t.priority || 'medium'}`
+      return { ...t, stackReason: reason }
+    })
+    summary = 'Đã sắp xếp theo thứ tự an toàn: đồng bộ main/base → Bug API → Bug Logic → New Design → Bug UI.'
+    if (!reply) reply = summary
+  } else if (!reply) {
+    reply = summary || 'Đã cập nhật lại thứ tự ngăn xếp theo yêu cầu của bạn.'
+  }
+
+  const combined = [...orderedActive, ...done].map((t, idx) => ({ ...t, stackOrder: idx + 1 }))
+  const saved = writeTasksStore({ ...store, stackSummary: summary, tasks: combined })
+  return sendJson(res, 200, { ok: true, reordered: true, fallback, summary, reply, store: saved })
 }
 
 async function handleTasksDecompose(req, res) {
@@ -1787,12 +2632,16 @@ async function handleTaskCaptureFigma(req, res, taskId) {
 async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Date.now()}`, send = null, req = null, timeoutMs = 180000, allowTools = false }) {
   const launcher = resolveAgentLauncher(readConfig(), agyExe)
   if (launcher.error) return { code: 1, text: '', error: launcher.error }
-  const cachedQuota = launcher.engine === 'agy' && usageCache.data ? checkModelQuota(usageCache.data, model) : { ok: true }
+  const cachedQuota = launcher.engine === 'agy' && usageCaches.agy.data ? checkModelQuota(usageCaches.agy.data, model) : { ok: true }
   if (!cachedQuota.ok) return { code: 429, text: '', quota: { message: cachedQuota.message } }
   return new Promise((resolve) => {
     const args = launcher.buildArgs({ model, allowTools, prompt })
     const child = spawn(launcher.command, args, { cwd, env: launcher.env, windowsHide: true })
     activeProcesses.set(runId, child)
+    if (launcher.promptViaStdin) {
+      child.stdin.on('error', () => { })
+      child.stdin.end(String(prompt || ''), 'utf8')
+    }
     let fullText = ''
     let errText = ''
     let closed = false
@@ -1823,6 +2672,7 @@ async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Dat
     child.on('error', () => finish({ code: 1, text: fullText }))
     child.on('close', (code) => {
       parser.flush()
+      if (translate?.finish) translate.finish(code).forEach(onEvent)
       const quota = (code === 0 && fullText) || launcher.engine !== 'agy' ? null : detectQuotaError(errText)
       if (quota) invalidateAgyUsage()
       finish({ code, text: fullText, quota })
@@ -1837,7 +2687,7 @@ async function generateAiCommitMessage({ config, cwd, branch, stagedFiles, model
   const fallbackMsg = `feat(${branchScope}): update ${fallbackNames || 'workspace changes'}${cleanFiles.length > 3 ? ` (+${cleanFiles.length - 3} files)` : ''}`
 
   const agyExe = resolveAgyExe(config.agyExePath)
-  if (!isCursorEngine(config) && path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
+  if (!isCursorEngine(config) && !isOpencodeEngine(config) && path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
     return fallbackMsg
   }
 
@@ -2208,8 +3058,17 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'DELETE') {
         fs.rmSync(file, { force: true })
         fs.rmSync(transcriptPath(), { force: true })
+        fs.rmSync(lastRunPath(), { force: true })
         return sendJson(res, 200, { ok: true })
       }
+    }
+
+    if (req.method === 'GET' && pathname === '/api/agy/last-run') {
+      const last = readLastRun()
+      if (!last) return sendJson(res, 200, { lastRun: null })
+      const active = activeProcesses.has(last.runId)
+      const status = last.status === 'running' && !active ? 'interrupted' : last.status
+      return sendJson(res, 200, { lastRun: { ...last, status, active } })
     }
 
     if (req.method === 'GET' && pathname === '/api/chat/transcript') {
@@ -2222,15 +3081,19 @@ const server = http.createServer(async (req, res) => {
       const config = readConfig()
       const agyExe = resolveAgyExe(config.agyExePath)
       const ca = resolveCursorAgent(config.cursorAgentPath)
+      const oc = resolveOpencodeCli(config.opencodeCliPath)
       return sendJson(res, 200, {
         active: normalizeEngine(config.agentEngine),
         agy: { available: !path.isAbsolute(agyExe) || fs.existsSync(agyExe), path: agyExe },
-        cursor: { available: Boolean(ca), version: ca?.version || '', path: ca ? path.dirname(path.dirname(path.dirname(ca.script))) : '' }
+        cursor: { available: Boolean(ca), version: ca?.version || '', path: ca ? path.dirname(path.dirname(path.dirname(ca.script))) : '' },
+        opencode: { available: Boolean(oc), version: oc?.version || '', path: oc?.exe || '' }
       })
     }
 
     if (req.method === 'GET' && pathname === '/api/agy/usage') {
-      const usage = await getAgyUsage(readConfig(), { force: reqUrl.searchParams.get('force') === '1' })
+      const rawEngine = reqUrl.searchParams.get('engine') || ''
+      const engine = normalizeEngine(rawEngine || readConfig().agentEngine)
+      const usage = await getEngineUsage(engine, readConfig(), { force: reqUrl.searchParams.get('force') === '1' })
       return sendJson(res, usage.ok ? 200 : 502, usage)
     }
 
@@ -2311,15 +3174,64 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { error: 'Đường dẫn Cursor Agent không hợp lệ (cần thư mục cursor-agent chứa versions/…/index.js).' })
         }
       }
+      if (body.opencodeCliPath !== undefined) {
+        body.opencodeCliPath = String(body.opencodeCliPath || '').trim()
+        if (body.opencodeCliPath && !resolveOpencodeCli(body.opencodeCliPath, { env: {} })) {
+          return sendJson(res, 400, { error: 'Đường dẫn OpenCode CLI không hợp lệ (cần opencode.exe hoặc thư mục cài @opencode/cli).' })
+        }
+      }
       if (body.agentTimeoutMinutes !== undefined) {
         const mins = Number(body.agentTimeoutMinutes)
         body.agentTimeoutMinutes = Number.isFinite(mins) ? Math.max(1, Math.min(240, Math.round(mins))) : DEFAULT_AGENT_TIMEOUT_MIN
       }
+      if (body.updateDistDir !== undefined) body.updateDistDir = String(body.updateDistDir || '').trim()
       const current = readConfig()
       // The renderer only ever sees a masked discordBot object; the token is managed via /api/discord/bot.
       const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot, discordWatch: current.discordWatch })
       syncDiscordWatchers(merged)
       return sendJson(res, 200, publicConfig(merged))
+    }
+
+    if (req.method === 'GET' && pathname === '/api/app/update') {
+      const config = readConfig()
+      const build = currentAppBuildInfo()
+      const found = findUpdateInstaller(config, reqUrl.searchParams.get('distDir') || '')
+      const inst = found.installer
+      return sendJson(res, 200, {
+        supported: Boolean(updateAppHook),
+        current: { version: build.version, buildTime: build.buildTime ? new Date(build.buildTime).toISOString() : '' },
+        installer: inst ? {
+          filename: inst.filename,
+          version: inst.version,
+          size: inst.size,
+          modifiedAt: inst.modifiedAt
+        } : null,
+        newer: isInstallerNewer(inst, build),
+        searchedDirs: found.searched
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/app/update') {
+      if (!updateAppHook) {
+        return sendJson(res, 400, { error: 'Cập nhật trong app chỉ chạy trên SCALVIS Desktop (bản cài).' })
+      }
+      const body = await readBody(req)
+      const config = readConfig()
+      const found = findUpdateInstaller(config, body.distDir || '')
+      if (!found.installer) {
+        return sendJson(res, 404, { error: 'Không tìm thấy file SCALVIS-Setup-*.exe. Hãy build lại bản mới hoặc chọn đúng thư mục dist.' })
+      }
+      const installer = found.installer
+      // Respond first, then let Electron hand off to the detached helper that installs and relaunches.
+      sendJson(res, 200, {
+        ok: true,
+        installer: { filename: installer.filename, version: installer.version, modifiedAt: installer.modifiedAt },
+        message: 'Đang cài bản mới, app sẽ tự khởi động lại sau vài giây.'
+      })
+      setTimeout(() => {
+        Promise.resolve(updateAppHook({ installerPath: installer.path, installerName: installer.filename })).catch(() => { })
+      }, 350)
+      return
     }
 
     if (req.method === 'GET' && pathname === '/api/git/status') {
@@ -2674,6 +3586,14 @@ const server = http.createServer(async (req, res) => {
       if (out?.ok && reqInfo.contact?.id) persistResolvedDiscordUrl(reqInfo.contact.id, out.resolvedUrl)
       if (out?.ok) {
         await cacheDiscordImages(out.messages, getDiscordMediaDir()).catch(() => { })
+        const baseChannelUrl = String(out.resolvedUrl || out.url || reqInfo.url || '').split('?')[0].replace(/\/$/, '')
+        for (const m of out.messages || []) {
+          if (m.messageUrl) continue
+          const msgSnowflake = String(m.id || '').split('-').pop()
+          m.messageUrl = (/^\d{15,22}$/.test(msgSnowflake) && /\/channels\/[^/]+\/\d+/.test(baseChannelUrl))
+            ? `${baseChannelUrl}/${msgSnowflake}`
+            : baseChannelUrl
+        }
         const identity = parseIdentity(config.myIdentity)
         annotateMessagesForMe(out.messages, identity)
         const parsed = parseDiscordChannelUrl(out.resolvedUrl || reqInfo.url)
@@ -2747,18 +3667,21 @@ const server = http.createServer(async (req, res) => {
         const saved = writeTasksStore({ ...store, ...body })
         return sendJson(res, 200, saved)
       }
+      const nextCode = String(body.code || `TASK-${String(store.tasks.length + 1).padStart(2, '0')}`)
+      const resolvedShot = await resolveTaskScreenshotFile(body, nextCode, getTaskShotsDir())
       const nextTask = {
         id: `task_${Date.now()}_${store.tasks.length + 1}`,
-        code: String(body.code || `TASK-${String(store.tasks.length + 1).padStart(2, '0')}`),
+        code: nextCode,
         title: String(body.title || '').trim() || 'New Task',
-        category: String(body.category || 'Feature'),
+        category: normalizeTaskCategory(body.category || 'New Design'),
         priority: String(body.priority || 'medium'),
-        status: 'todo',
+        status: ['todo', 'in_progress', 'testing', 'done'].includes(body.status) ? body.status : 'todo',
         description: String(body.description || ''),
         acceptanceCriteria: Array.isArray(body.acceptanceCriteria) ? body.acceptanceCriteria : [],
         targetFiles: Array.isArray(body.targetFiles) ? body.targetFiles : [],
         figmaUrl: String(body.figmaUrl || ''),
-        screenshotFile: ''
+        discordUrl: String(body.discordUrl || '').trim(),
+        screenshotFile: resolvedShot
       }
       const saved = writeTasksStore({ ...store, tasks: [...store.tasks, nextTask] })
       return sendJson(res, 200, { ok: true, task: saved.tasks[saved.tasks.length - 1], store: saved })
@@ -2791,6 +3714,7 @@ const server = http.createServer(async (req, res) => {
         sourceTitle: String(body.sourceTitle || (mdFilePath ? path.basename(mdFilePath) : 'Markdown Spec')),
         sourceRef: mdFilePath || 'Pasted Markdown',
         figmaUrl: String(body.figmaUrl || ''),
+        discordUrl: String(body.discordUrl || '').trim(),
         tasks: parsed
       })
       return sendJson(res, 200, { ok: true, store: saved })
@@ -2798,6 +3722,32 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/tasks/decompose') {
       return await handleTasksDecompose(req, res)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/tasks/reorder') {
+      const body = await readBody(req)
+      const store = readTasksStore()
+      const orderedIds = Array.isArray(body.orderedIds) ? body.orderedIds.map(String) : []
+      if (!orderedIds.length) return sendJson(res, 400, { error: 'orderedIds is required' })
+      const byId = new Map(store.tasks.map((t) => [String(t.id), t]))
+      const next = []
+      const seen = new Set()
+      for (const id of orderedIds) {
+        if (byId.has(id) && !seen.has(id)) {
+          seen.add(id)
+          next.push(byId.get(id))
+        }
+      }
+      for (const t of store.tasks) {
+        if (!seen.has(String(t.id))) next.push(t)
+      }
+      const renumbered = next.map((t, idx) => ({ ...t, stackOrder: idx + 1 }))
+      const saved = writeTasksStore({ ...store, tasks: renumbered })
+      return sendJson(res, 200, { ok: true, store: saved })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/tasks/optimize-order') {
+      return await handleTasksOptimizeOrder(req, res)
     }
 
     if (req.method === 'GET' && pathname.startsWith(DISCORD_MEDIA_ROUTE)) {
@@ -2864,6 +3814,21 @@ const server = http.createServer(async (req, res) => {
       }
       const patch = await readBody(req)
       const current = store.tasks[idx]
+      const shotsDir = getTaskShotsDir()
+      const beforeShot = (patch.beforeImageUrl || patch.beforeScreenshotPath || patch.beforeScreenshotFile)
+        ? await resolveTaskScreenshotFile({
+          imageUrl: patch.beforeImageUrl,
+          screenshotPath: patch.beforeScreenshotPath,
+          screenshotFile: patch.beforeScreenshotFile
+        }, `${current.code}-before`, shotsDir)
+        : undefined
+      const afterShot = (patch.afterImageUrl || patch.afterScreenshotPath || patch.afterScreenshotFile)
+        ? await resolveTaskScreenshotFile({
+          imageUrl: patch.afterImageUrl,
+          screenshotPath: patch.afterScreenshotPath,
+          screenshotFile: patch.afterScreenshotFile
+        }, `${current.code}-after`, shotsDir)
+        : undefined
       store.tasks[idx] = {
         ...current,
         ...(patch.title !== undefined ? { title: String(patch.title) } : {}),
@@ -2873,6 +3838,12 @@ const server = http.createServer(async (req, res) => {
         ...(patch.status !== undefined ? { status: String(patch.status) } : {}),
         ...(patch.description !== undefined ? { description: String(patch.description) } : {}),
         ...(patch.figmaUrl !== undefined ? { figmaUrl: String(patch.figmaUrl) } : {}),
+        ...(patch.discordUrl !== undefined ? { discordUrl: String(patch.discordUrl).trim() } : {}),
+        ...(patch.testPath !== undefined ? { testPath: String(patch.testPath) } : {}),
+        ...(patch.localhostTestUrl !== undefined ? { localhostTestUrl: String(patch.localhostTestUrl) } : {}),
+        ...(patch.stagingTestUrl !== undefined ? { stagingTestUrl: String(patch.stagingTestUrl) } : {}),
+        ...(beforeShot ? { beforeScreenshotFile: beforeShot } : {}),
+        ...(afterShot ? { afterScreenshotFile: afterShot } : {}),
         ...(Array.isArray(patch.acceptanceCriteria) ? { acceptanceCriteria: patch.acceptanceCriteria } : {}),
         ...(Array.isArray(patch.targetFiles) ? { targetFiles: patch.targetFiles } : {}),
         updatedAt: new Date().toISOString()
@@ -2899,6 +3870,68 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/git/new-branch') {
       return await handleGitNewBranch(req, res)
+    }
+
+    if (req.method === 'GET' && pathname === '/api/preview/test-accounts') {
+      return sendJson(res, 200, { accounts: PREVIEW_TEST_ACCOUNTS })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/preview/login') {
+      const body = await readBody(req)
+      const email = String(body.email || '').trim().toLowerCase()
+      const account = PREVIEW_TEST_ACCOUNTS.find((item) => item.email === email)
+      if (!account) {
+        return sendJson(res, 400, { error: 'Not a preview test account.' })
+      }
+      try {
+        const upstream = await fetch(`${previewMembershipApiBase()}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: account.email, password: PREVIEW_TEST_PASSWORD })
+        })
+        const payload = await upstream.json().catch(() => ({}))
+        const data =
+          payload?.data && typeof payload.data === 'object' && payload.data.accessToken
+            ? payload.data
+            : payload || {}
+        const accessToken = String(data.accessToken || '')
+        const refreshToken = String(data.refreshToken || '')
+        if (!upstream.ok || !accessToken) {
+          const status = upstream.status === 400 || upstream.status === 401 || upstream.status === 403 ? upstream.status : 502
+          return sendJson(res, status, {
+            error: String(data.message || data.error || `Membership login failed (${upstream.status}).`)
+          })
+        }
+        const names = previewAuthCookieNames()
+        const maxAge = 30 * 24 * 60 * 60
+        const cookies = [
+          `${names.access}=${accessToken}; Path=/; Max-Age=${maxAge}; SameSite=Lax`
+        ]
+        if (refreshToken) {
+          cookies.push(`${names.refresh}=${refreshToken}; Path=/; Max-Age=${maxAge}; SameSite=Lax`)
+        }
+        res.setHeader('Set-Cookie', cookies)
+        return sendJson(res, 200, { ok: true, account, user: data.user || payload?.user || null })
+      } catch (err) {
+        return sendJson(res, 502, { error: String(err?.message || 'Membership login request failed.') })
+      }
+    }
+
+    if (req.method === 'POST' && pathname === '/api/preview/clear-port') {
+      const body = await readBody(req)
+      const port = body.port === undefined || body.port === null || body.port === '' ? 3000 : Number(body.port)
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        return sendJson(res, 400, { error: 'Invalid port.' })
+      }
+      if (port === activePort) {
+        return sendJson(res, 400, { error: `Port ${port} is being used by SCALVIS itself.` })
+      }
+      try {
+        const result = await clearListeningPort(port)
+        return sendJson(res, result.ok ? 200 : 409, result)
+      } catch (err) {
+        return sendJson(res, 500, { ok: false, error: String(err?.message || 'Failed to clear port.') })
+      }
     }
 
     if (req.method === 'GET' && pathname === '/api/preview/status') {
@@ -2964,6 +3997,14 @@ const server = http.createServer(async (req, res) => {
         const models = curateCursorModels(all, { keep: [defaultModelFor(config), reqUrl.searchParams.get('keep')] })
         return sendJson(res, 200, { engine, models, total: all.length, defaultModel: defaultModelFor(config), version: ca.version })
       }
+      if (engine === 'opencode') {
+        const oc = resolveOpencodeCli(config.opencodeCliPath)
+        if (!oc) return sendJson(res, 200, { engine, models: [], defaultModel: defaultModelFor(config), error: resolveAgentLauncher(config).error })
+        const out = await execAsync(oc.exe, ['models'], cwd, { timeout: 60000, env: buildOpencodeEnv(buildCleanAgyEnv()) })
+        const all = parseOpencodeModels(out.stdout)
+        const models = curateOpencodeModels(all, { keep: [defaultModelFor(config), reqUrl.searchParams.get('keep')] })
+        return sendJson(res, 200, { engine, models, total: all.length, defaultModel: defaultModelFor(config), version: oc.version })
+      }
       const agyExe = resolveAgyExe(config.agyExePath)
       const out = await execAsync(agyExe, ['models'], cwd)
       const models = out.stdout
@@ -2980,8 +4021,22 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/agy/conversations') {
       const config = readConfig()
       if (isCursorEngine(config)) return sendJson(res, 200, { items: [], engine: 'cursor' })
-      const agyExe = resolveAgyExe(config.agyExePath)
       const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
+      if (isOpencodeEngine(config)) {
+        const oc = resolveOpencodeCli(config.opencodeCliPath)
+        if (!oc) return sendJson(res, 200, { ok: false, engine: 'opencode', items: [], error: resolveAgentLauncher(config).error })
+        const out = await execAsync(oc.exe, ['session', 'list', '--format', 'json', '--max-count', '50'], cwd, { timeout: 20000, env: buildOpencodeEnv(buildCleanAgyEnv()) })
+        let parsed = []
+        try { parsed = JSON.parse(out.stdout) } catch { parsed = [] }
+        const items = (Array.isArray(parsed) ? parsed : []).map((s) => ({
+          id: String(s?.id || ''),
+          title: String(s?.title || '(Untitled)'),
+          modified: s?.updated ? new Date(s.updated).toISOString() : '',
+          status: s?.directory || ''
+        })).filter((s) => s.id)
+        return sendJson(res, 200, { ok: out.code === 0, engine: 'opencode', raw: out.stdout, items })
+      }
+      const agyExe = resolveAgyExe(config.agyExePath)
       const out = await execAsync(
         agyExe,
         ['conversations', 'list'],
@@ -3073,6 +4128,8 @@ const server = http.createServer(async (req, res) => {
 })
 
 export function stopAllChildren() {
+  const last = readLastRun()
+  if (last && last.status === 'running') writeLastRun({ ...last, status: 'interrupted' })
   for (const [id, proc] of activeProcesses.entries()) {
     killProcessTree(proc)
     activeProcesses.delete(id)
@@ -3095,7 +4152,8 @@ export function startServer(options = {}) {
     openExternal = null,
     pickFolder = null,
     pickFile = null,
-    headless = null
+    headless = null,
+    updateApp = null
   } = options
 
   if (userDataDir) {
@@ -3106,6 +4164,7 @@ export function startServer(options = {}) {
   pickFolderHook = pickFolder
   pickFileHook = pickFile
   headlessHooks = headless
+  updateAppHook = updateApp
   ensureUserConfig()
 
   return new Promise((resolve, reject) => {
@@ -3114,7 +4173,7 @@ export function startServer(options = {}) {
         server.removeListener('error', onError)
         server.listen(0, host, () => {
           const addr = server.address()
-          const url = `http://${host}:${addr.port}`
+          const url = `http://${PUBLIC_HOST}:${addr.port}`
           actualBaseUrl = url
           activePort = addr.port
           startRealtimeDiscord()
@@ -3134,7 +4193,7 @@ export function startServer(options = {}) {
       server.removeListener('error', onError)
       const addr = server.address()
       const actualPort = typeof addr === 'object' && addr ? addr.port : port
-      const url = `http://${host}:${actualPort}`
+      const url = `http://${PUBLIC_HOST}:${actualPort}`
       actualBaseUrl = url
       activePort = actualPort
       console.log(`SCALVIS running at ${url}`)

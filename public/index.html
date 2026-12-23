@@ -254,6 +254,61 @@
       font-size: 11.5px;
     }
 
+    .preview-login-menu {
+      position: relative;
+    }
+
+    .preview-login-list {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: 40;
+      min-width: 280px;
+      padding: 6px;
+      display: grid;
+      gap: 4px;
+      background: #FFFFFF;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    }
+
+    .preview-login-list[hidden] {
+      display: none;
+    }
+
+    .preview-login-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: inherit;
+      font-family: inherit;
+      font-size: 11.5px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .preview-login-item:hover {
+      background: #F1F5FF;
+      border-color: #C7D7FF;
+    }
+
+    .preview-login-role {
+      min-width: 24px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: #1F2937;
+      color: #FFFFFF;
+      font-size: 9.5px;
+      font-weight: 700;
+      text-align: center;
+    }
+
     .preview-viewport {
       flex: 1;
       min-height: 0;
@@ -262,21 +317,49 @@
       justify-content: center;
       padding: 10px;
       position: relative;
+      overflow: hidden;
+    }
+
+    .preview-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .preview-stage.mobile {
+      flex: 0 0 400px;
+      max-width: 100%;
     }
 
     .preview-frame {
+      position: absolute;
+      top: 0;
+      left: 0;
       width: 100%;
       height: 100%;
+      transform-origin: top left;
       border: 1px solid var(--line-strong);
       border-radius: 10px;
       background: #FFFFFF;
       box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
-      transition: width 0.2s ease;
     }
 
-    .preview-frame.mobile {
-      width: 400px;
-      max-width: 100%;
+    .preview-zoom {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .preview-zoom .btn-xs {
+      min-width: 26px;
+      padding: 0 6px;
+    }
+
+    .preview-zoom .preview-zoom-label {
+      min-width: 46px;
+      font-variant-numeric: tabular-nums;
     }
 
     .preview-offline {
@@ -358,6 +441,8 @@
       display: none;
       flex-direction: column;
       background: #F4F7FC;
+      position: relative;
+      overflow: hidden;
     }
 
     .tasks-pane.active {
@@ -409,6 +494,353 @@
       background: #FFFFFF;
       color: var(--brand);
       box-shadow: 0 1px 4px rgba(54, 73, 155, 0.14);
+    }
+
+    .task-cat-pill.cat-new-design {
+      background: rgba(109, 40, 217, 0.10);
+      color: #6D28D9;
+      border-color: rgba(109, 40, 217, 0.22);
+    }
+
+    .task-cat-pill.cat-bug-ui {
+      background: rgba(217, 119, 6, 0.11);
+      color: #B45309;
+      border-color: rgba(217, 119, 6, 0.24);
+    }
+
+    .task-cat-pill.cat-bug-logic {
+      background: rgba(225, 29, 72, 0.10);
+      color: #BE123C;
+      border-color: rgba(225, 29, 72, 0.22);
+    }
+
+    .task-cat-pill.cat-bug-api {
+      background: rgba(2, 132, 199, 0.11);
+      color: #0369A1;
+      border-color: rgba(2, 132, 199, 0.24);
+    }
+
+    .task-stack-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.18);
+      backdrop-filter: blur(2px);
+      z-index: 28;
+      display: none;
+    }
+
+    .task-stack-backdrop.open {
+      display: block;
+    }
+
+    .task-stack-drawer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 460px;
+      max-width: 96vw;
+      background: #FFFFFF;
+      border-left: 1px solid rgba(203, 216, 246, 0.9);
+      box-shadow: -14px 0 38px rgba(15, 23, 42, 0.14);
+      z-index: 29;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(100%);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .task-stack-drawer.open {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .task-stack-head {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(135deg, rgba(246, 249, 255, 0.96), #FFFFFF);
+      flex-shrink: 0;
+    }
+
+    .task-stack-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .task-stack-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .task-stack-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      min-width: 0;
+    }
+
+    .task-stack-summary {
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 500;
+      color: var(--brand);
+      background: rgba(54, 73, 155, 0.08);
+      border: 1px solid rgba(54, 73, 155, 0.14);
+      border-radius: 10px;
+      padding: 8px 11px;
+    }
+
+    .task-stack-list {
+      flex: 1;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: #F8FAFD;
+    }
+
+    .task-stack-item {
+      flex-shrink: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 11px;
+      background: #FFFFFF;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .task-stack-item.is-top {
+      border-color: rgba(54, 73, 155, 0.38);
+      box-shadow: 0 3px 12px rgba(54, 73, 155, 0.10);
+    }
+
+    .task-stack-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(54, 73, 155, 0.10);
+      color: var(--brand);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .task-stack-item.is-top .task-stack-num {
+      background: var(--brand);
+      color: #FFFFFF;
+    }
+
+    .task-stack-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .task-stack-row1 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .task-stack-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .task-stack-reason {
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+
+    .task-stack-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .task-order-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(54, 73, 155, 0.10);
+      color: var(--brand);
+    }
+
+    .task-stack-chat {
+      border-top: 1px solid rgba(54, 73, 155, 0.14);
+      background: linear-gradient(180deg, rgba(246, 249, 255, 0.92) 0%, #FFFFFF 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 12px 14px 14px;
+      flex-shrink: 0;
+    }
+
+    .task-stack-chat-log {
+      max-height: 155px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 2px 4px;
+    }
+
+    .task-stack-msg {
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-sizing: border-box;
+    }
+
+    .task-stack-msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #273885 0%, #36499B 100%);
+      color: #FFFFFF;
+      border-radius: 13px 13px 3px 13px;
+      box-shadow: 0 3px 10px rgba(39, 56, 133, 0.18);
+      max-width: 86%;
+    }
+
+    .task-stack-msg.ai {
+      align-self: flex-start;
+      background: #FFFFFF;
+      color: var(--text);
+      border: 1px solid rgba(14, 165, 233, 0.22);
+      border-radius: 13px 13px 13px 3px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      max-width: 94%;
+    }
+
+    .task-stack-msg-tag {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #0284C7;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .task-stack-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .task-stack-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .task-stack-chip {
+      flex-shrink: 0;
+      white-space: nowrap;
+      height: 23px;
+      padding: 0 9px;
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 999px;
+      border: 1px solid rgba(54, 73, 155, 0.16);
+      background: rgba(255, 255, 255, 0.9);
+      color: #334155;
+      transition: all 0.14s ease;
+    }
+
+    .task-stack-chip:hover:not(:disabled) {
+      border-color: rgba(14, 165, 233, 0.45);
+      background: #F0F9FF;
+      color: #0369A1;
+      transform: translateY(-1px);
+    }
+
+    .task-stack-composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 6px 6px 6px 11px;
+      border-radius: 14px;
+      background: #FFFFFF;
+      border: 1px solid rgba(54, 73, 155, 0.22);
+      box-shadow: 0 4px 16px rgba(54, 73, 155, 0.07);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .task-stack-composer:focus-within {
+      border-color: #0EA5E9;
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14), 0 4px 16px rgba(2, 132, 199, 0.10);
+    }
+
+    .task-stack-composer .prompt-ai-lead {
+      height: 32px;
+      padding-left: 0;
+    }
+
+    .task-stack-composer textarea {
+      flex: 1;
+      min-height: 32px;
+      max-height: 92px;
+      resize: none;
+      border: none;
+      padding: 6px 2px;
+      font-family: inherit;
+      font-size: 12.5px;
+      line-height: 1.42;
+      color: var(--text);
+      background: transparent;
+      outline: none;
+      box-shadow: none !important;
+    }
+
+    .task-stack-send-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 10px;
+      flex-shrink: 0;
     }
 
     /* Futuristic Glassmorphic AI Select Dropdown */
@@ -657,10 +1089,64 @@
       border-color: #93B4F4;
     }
 
+    .task-status-btn.testing {
+      background: #ECFEFF;
+      color: #0E7490;
+      border-color: #67E8F9;
+    }
+
     .task-status-btn.done {
       background: var(--emerald-bg);
       color: var(--emerald);
       border-color: #A7F3D0;
+    }
+
+    .task-qa-box {
+      border: 1px solid rgba(14, 165, 233, 0.24);
+      background: linear-gradient(135deg, rgba(240, 249, 255, 0.85), #FFFFFF);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .task-qa-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .task-qa-shots {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .task-qa-shot-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .task-qa-shot-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .task-qa-thumb {
+      width: 100%;
+      height: 76px;
+      object-fit: cover;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      cursor: zoom-in;
+      background: #F8FAFC;
     }
 
     .task-prio {
@@ -982,6 +1468,12 @@
       background: var(--rose-bg);
       border-color: #FECDD3;
       color: var(--rose);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #FFE4E6;
+      border-color: #FDA4AF;
+      color: #BE123C;
     }
 
     .btn-xs {
@@ -1905,6 +2397,7 @@
 
     .btn-ai-send:hover:not(:disabled) {
       color: #FFFFFF;
+      background: linear-gradient(135deg, #273885 0%, #36499B 55%, #0284C7 100%);
       filter: brightness(1.08);
       transform: translateY(-1px);
       box-shadow: 0 6px 18px rgba(2, 132, 199, 0.36);
@@ -2891,7 +3384,8 @@
       color: #0369A1;
     }
 
-    .btn-autopilot.active {
+    .btn-autopilot.active,
+    .btn-autopilot.active:hover:not(:disabled) {
       background: linear-gradient(135deg, #273885 0%, #0284C7 100%);
       border-color: #0284C7;
       color: #FFFFFF;
@@ -3395,7 +3889,7 @@
       margin-top: 6px;
     }
 
-    /* ---- Antigravity quota ---- */
+    /* ---- Engine quota / usage ---- */
     .quota-chip {
       gap: 7px !important;
       font-family: 'JetBrains Mono', monospace;
@@ -3515,6 +4009,48 @@
       font-size: 10px;
       color: var(--muted);
       margin-top: -2px;
+    }
+
+    .quota-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .quota-stat {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, #FFFFFF, #F8FBFF);
+      min-width: 0;
+    }
+
+    .quota-stat-label {
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+
+    .quota-stat-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
+    }
+
+    .quota-stat-sub {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    @media (max-width: 560px) {
+      .quota-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     .ai-drop-tag {
@@ -4157,7 +4693,7 @@
             </svg>
           </button>
         </div>
-        <button class="btn-xs quota-chip" id="btnQuota" title="Quota Antigravity (agy usage)">
+        <button class="btn-xs quota-chip" id="btnQuota" title="Hạn mức / sử dụng của engine đang chọn">
           <span id="quotaChipBody" class="quota-mini">Quota…</span>
         </button>
         <button class="btn-xs" id="btnAccounts" title="Connections: Discord · MD · Figma · Antigravity · Discord Bot">
@@ -4369,7 +4905,15 @@
               <button class="filter-pill active" data-tfilter="all">All (0)</button>
               <button class="filter-pill" data-tfilter="todo">Todo (0)</button>
               <button class="filter-pill" data-tfilter="in_progress">In Progress (0)</button>
+              <button class="filter-pill" data-tfilter="testing">Testing (0)</button>
               <button class="filter-pill" data-tfilter="done">Done (0)</button>
+            </div>
+            <div class="tasks-filter-tabs" id="taskCategoryFilterGroup">
+              <button class="filter-pill active" data-tcfilter="all">All Types</button>
+              <button class="filter-pill" data-tcfilter="New Design">New Design (0)</button>
+              <button class="filter-pill" data-tcfilter="Bug UI">Bug UI (0)</button>
+              <button class="filter-pill" data-tcfilter="Bug Logic">Bug Logic (0)</button>
+              <button class="filter-pill" data-tcfilter="Bug API">Bug API (0)</button>
             </div>
 
             <div class="tasks-source-row">
@@ -4386,6 +4930,22 @@
               <button class="btn-xs btn-soft-brand" id="btnQuickSplitTasks" style="height:30px;"
                 title="Instant split from local .md file or pasted Markdown">
                 Quick Split
+              </button>
+              <button class="btn-xs" id="btnOpenTaskStack" style="height:30px;gap:5px;"
+                title="Mở ngăn xếp thứ tự thực thi Task">
+                Ngăn xếp (<span id="taskStackBtnCount">0</span>)
+              </button>
+              <button class="btn-ai-send btn-xs" id="btnOptimizeTaskStackTop" style="height:30px;padding:0 10px;"
+                title="Nhờ AI đọc toàn bộ list task từ A-Z để sắp xếp thứ tự làm tối ưu, tránh thiếu code từ main hoặc conflict">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3z" />
+                </svg>
+                Sắp xếp A→Z
+              </button>
+              <button type="button" class="btn-xs btn-primary" id="btnRunAllStackTop" style="height:30px;"
+                title="Chạy tuần tự tất cả task từ #1 đến hết (làm xong tự chuyển qua task tiếp theo)">
+                ▶ Chạy hết
               </button>
               <button class="icon-btn" id="btnAddManualTask"
                 style="width:30px;height:30px;border:1px solid var(--line);background:#FFFFFF;"
@@ -4418,6 +4978,70 @@
           <div class="tasks-scroll">
             <div id="tasksContainer"></div>
           </div>
+
+          <div class="task-stack-backdrop" id="taskStackBackdrop"></div>
+          <aside class="task-stack-drawer" id="taskStackDrawer" aria-label="Execution Stack">
+            <div class="task-stack-head">
+              <div class="task-stack-head-top">
+                <div class="task-stack-title">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                    stroke-linecap="round" stroke-linejoin="round" style="color:var(--brand);flex-shrink:0;">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                    <path d="M2 17l10 5 10-5" />
+                    <path d="M2 12l10 5 10-5" />
+                  </svg>
+                  <span>Ngăn xếp Task</span>
+                  <span class="pill" id="taskStackCount">0 pending</span>
+                </div>
+                <button type="button" class="icon-btn" id="btnCloseTaskStack" title="Đóng ngăn xếp">✕</button>
+              </div>
+              <div class="task-stack-head-actions">
+                <button type="button" class="btn-ai-send btn-xs" id="btnOptimizeTaskStack" style="height:29px;padding:0 12px;flex:1;"
+                  title="Nhờ AI đọc toàn bộ list task từ A-Z để sắp xếp thứ tự làm tối ưu, tránh thiếu code từ main hoặc conflict">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3z" />
+                  </svg>
+                  AI Sắp Xếp A→Z
+                </button>
+                <button type="button" class="btn-xs btn-primary" id="btnStartTopStack" style="height:29px;padding:0 12px;"
+                  title="Bắt đầu làm task #1 trên đỉnh ngăn xếp">
+                  ▶ Start #1
+                </button>
+                <button type="button" class="btn-xs btn-soft-brand" id="btnRunAllStack" style="height:29px;padding:0 11px;"
+                  title="Chạy tuần tự tất cả task từ #1 đến hết">
+                  ▶ Chạy hết (#1→N)
+                </button>
+              </div>
+              <div class="task-stack-summary" id="taskStackSummary" style="display:none;"></div>
+            </div>
+            <div class="task-stack-list" id="taskStackList"></div>
+            <div class="task-stack-chat">
+              <div class="task-stack-chat-log" id="taskStackChatLog" style="display:none;"></div>
+              <div class="task-stack-chips" id="taskStackChips">
+                <button type="button" class="task-stack-chip" data-stack-mode="optimize" data-stack-prompt="Ưu tiên các task cần kéo code từ main lên đầu để tránh conflict">Ưu tiên kéo main</button>
+                <button type="button" class="task-stack-chip" data-stack-mode="optimize" data-stack-prompt="Đưa các task Bug API lên trước Bug Logic và UI">Bug API trước</button>
+                <button type="button" class="task-stack-chip" data-stack-mode="optimize" data-stack-prompt="Gom các task sửa cùng một màn hình/component nằm liền nhau">Gom theo màn hình</button>
+                <button type="button" class="task-stack-chip" data-stack-mode="chat" data-stack-prompt="Giải thích ngắn gọn lý do thứ tự ngăn xếp hiện tại">Giải thích thứ tự</button>
+              </div>
+              <div class="task-stack-composer">
+                <span class="prompt-ai-lead" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3z" />
+                  </svg>
+                </span>
+                <textarea id="taskStackChatInput" rows="1" placeholder="Nhắn AI chỉnh thứ tự ngăn xếp A→Z..."></textarea>
+                <button type="button" class="btn-ai-send task-stack-send-btn" id="btnSendTaskStackChat" title="Gửi yêu cầu chỉnh thứ tự">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </aside>
           <input type="file" id="taskImageUploadInput" accept="image/png,image/jpeg,image/webp" style="display:none;" />
         </div>
 
@@ -4427,18 +5051,35 @@
             <span class="pill" id="previewStatusPill"><span class="dot" id="previewStatusDot"></span><span
                 id="previewStatusText">Checking...</span></span>
             <input type="url" id="previewUrlInput" value="http://localhost:3000" />
+            <div class="preview-login-menu" id="previewLoginMenu">
+              <button class="btn-xs" id="btnPreviewLogin" type="button"
+                title="Quick login with a dev test account">Test login</button>
+              <div class="preview-login-list" id="previewLoginList" hidden></div>
+            </div>
+            <button class="btn-xs" id="btnPreviewClearPort" type="button"
+              title="Stop the process using preview port 3000">Clear :3000</button>
             <button class="btn-xs" id="btnPreviewReload">↻ Reload</button>
             <button class="btn-xs" id="btnPreviewViewport">Desktop</button>
+            <div class="preview-zoom" title="Preview zoom">
+              <button class="btn-xs" id="btnPreviewZoomOut" type="button" title="Zoom out">-</button>
+              <button class="btn-xs preview-zoom-label" id="btnPreviewZoomReset" type="button"
+                title="Reset zoom">100%</button>
+              <button class="btn-xs" id="btnPreviewZoomIn" type="button" title="Zoom in">+</button>
+            </div>
             <button class="btn-xs" id="btnPreviewExternal" title="Open in Browser">↗ Browser</button>
           </div>
           <div class="preview-viewport">
-            <iframe class="preview-frame" id="previewFrame" src="about:blank" title="Localhost Preview"></iframe>
+            <div class="preview-stage" id="previewStage">
+              <iframe class="preview-frame" id="previewFrame" src="about:blank" title="Localhost Preview"></iframe>
+            </div>
             <div class="preview-offline" id="previewOffline">
               <div class="empty-title" style="font-size:14px;">Localhost is offline at <span
                   id="previewOfflineUrl">http://localhost:3000</span></div>
               <div class="empty-sub">Click below to start <code>npm run dev</code> in this app, or retry.</div>
               <div style="display:flex;gap:8px;margin-top:4px;">
                 <button class="btn-primary btn-xs" id="btnStartDevServer">▶ Start Dev Server</button>
+                <button class="btn-xs" id="btnPreviewClearPortOffline" type="button"
+                  title="Stop the process using preview port 3000">Clear :3000</button>
                 <button class="btn-xs" id="btnRetryPreview">↻ Retry</button>
               </div>
             </div>
@@ -4656,17 +5297,24 @@
       runningRunId: null,
       activeAbort: null,
       lastRunOk: false,
+      lastRun: null,
       selectedFiles: new Set(),
       modalSaveHandler: null,
       tasksStore: { sourceTitle: '', sourceRef: '', figmaUrl: '', tasks: [] },
+      previewZoom: 1,
       taskFilter: 'all',
+      taskCategoryFilter: 'all',
+      taskStackOpen: false,
+      taskStackChat: [],
+      stackAutoRunning: false,
+      stackAutoStopRequested: false,
       localMdFile: { path: '', name: '', content: '' },
       pastedMdText: '',
       customFigmaUrl: '',
       taskJobRunId: null,
       uploadTargetTaskId: null,
       knowledge: { lastConversationId: '', resources: {} },
-      quota: null,
+      quotas: { agy: null, cursor: null, opencode: null },
       discordGateway: null,
       discordWatch: null,
       discordUnread: {},
@@ -4946,14 +5594,14 @@
           inner.insertAdjacentHTML('afterbegin', h.html)
           inner.querySelectorAll('.think-panel.active').forEach((p) => {
             p.classList.remove('active')
-            p.classList.add('err')
+            p.classList.add('err', 'interrupted')
             const kicker = p.querySelector('.think-kicker')
             const now = p.querySelector('.think-now')
             if (kicker) kicker.textContent = 'INTERRUPTED'
-            if (now) now.textContent = 'Bị ngắt khi tải lại app.'
+            if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
           inner.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
-          inner.querySelectorAll('.think-note-actions').forEach((el) => el.remove())
+          inner.querySelectorAll('.think-note-actions, .continue-note').forEach((el) => el.remove())
           $('streamBox').scrollTop = $('streamBox').scrollHeight
         }
         state.actionChips = (Array.isArray(h.chips) ? h.chips : [])
@@ -4965,13 +5613,117 @@
       new MutationObserver(saveChatSoon).observe($('chatInner'), { childList: true, subtree: true, characterData: true })
     }
 
-    /* ---- Agent engine (Antigravity agy / Cursor Agent) ---- */
+    async function loadLastRunInfo() {
+      try {
+        const res = await apiJson('/api/agy/last-run')
+        state.lastRun = res.lastRun || null
+        renderContinueAction(state.lastRun)
+      } catch { }
+    }
+
+    // A run interrupted by closing/reloading the app gets a "Tiếp tục" button that resumes the same
+    // engine session (when available) with a prompt telling the agent to inspect current state and finish.
+    function previousUserPrompt(card) {
+      let el = card?.previousElementSibling
+      while (el) {
+        if (el.classList?.contains('msg-user')) {
+          return String(el.querySelector('.msg-body')?.innerText || '').trim()
+        }
+        el = el.previousElementSibling
+      }
+      return ''
+    }
+
+    function renderContinueAction(lastRun) {
+      const inner = $('chatInner')
+      if (!inner) return
+      inner.querySelectorAll('.continue-note').forEach((el) => el.remove())
+      if (lastRun?.status === 'running') {
+        if (inner.querySelector('.think-panel.interrupted')) setTimeout(() => { if (!state.runningRunId) loadLastRunInfo() }, 1500)
+        return
+      }
+      const panels = [...inner.querySelectorAll('.think-panel.interrupted')]
+      const panel = panels[panels.length - 1]
+      if (!panel) return
+      let source = lastRun
+      if (!source || !source.prompt) {
+        // Older interrupted cards were saved before last-run.json existed. Rebuild enough metadata
+        // from the card itself so they still get a working continue action.
+        const card = panel.closest('.msg-card')
+        const prompt = previousUserPrompt(card)
+        if (!prompt) return
+        source = {
+          label: card?.querySelector('.msg-meta span')?.textContent?.trim() || 'SCALVIS',
+          prompt,
+          engine: activeEngine(),
+          model: $('modelSelect')?.value || '',
+          mode: $('modeSelect')?.value || 'auto',
+          conversationId: state.conversationId || '',
+          status: 'interrupted',
+          fallback: true
+        }
+      } else if (source.status !== 'interrupted') {
+        return
+      }
+      const holder = panel.querySelector('.think-inner')
+      if (!holder) return
+      const note = document.createElement('div')
+      note.className = 'think-note continue-note'
+      const text = document.createElement('div')
+      text.textContent = `${source.label || 'SCALVIS'} bị ngắt khi đóng hoặc tải lại app.`
+      note.appendChild(text)
+      const bar = document.createElement('div')
+      bar.className = 'think-note-actions'
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'btn-xs btn-primary'
+      btn.textContent = 'Tiếp tục'
+      btn.onclick = async () => {
+        if (state.runningRunId) return
+        btn.disabled = true
+        btn.textContent = 'Đang tiếp tục…'
+        const sameEngine = !source.engine || source.engine === activeEngine()
+        const resumeId = sameEngine ? String(source.conversationId || '') : ''
+        const original = String(source.prompt || '').trim()
+        const lines = [
+          '[TIẾP TỤC CÔNG VIỆC ĐANG LÀM DỞ]',
+          'Lượt chạy trước đã bị ngắt giữa chừng khi ứng dụng đóng hoặc tải lại.',
+          'Hãy kiểm tra trạng thái hiện tại (git status, git diff, các file đã sửa) rồi tiếp tục hoàn tất phần việc còn dở dang; không làm lại từ đầu và không bỏ sót việc chưa xong.'
+        ]
+        if (source.fallback || !resumeId) lines.push('', 'Yêu cầu ban đầu của người dùng:', original.slice(0, 12000))
+        const cacheMeta = source.cacheKey ? {
+          key: source.cacheKey,
+          kind: source.cacheKind || '',
+          title: source.cacheTitle || '',
+          url: source.cacheUrl || ''
+        } : null
+        const ok = await runAgyPrompt(lines.join('\n'), `${source.label || 'SCALVIS'} · Tiếp tục`, cacheMeta, source.mode || '', {
+          conversationId: resumeId,
+          model: sameEngine && source.model ? source.model : undefined,
+          displayPrompt: 'Tiếp tục công việc đang làm dở'
+        })
+        if (ok) {
+          btn.textContent = 'Đã tiếp tục xong'
+          text.textContent = `${source.label || 'SCALVIS'} đã được tiếp tục.`
+        } else if (note.isConnected) {
+          btn.disabled = false
+          btn.textContent = 'Tiếp tục'
+        }
+      }
+      bar.appendChild(btn)
+      note.appendChild(bar)
+      holder.appendChild(note)
+      $('streamBox').scrollTop = $('streamBox').scrollHeight
+    }
+
+    /* ---- Agent engine (Antigravity agy / Cursor Agent / OpenCode) ---- */
     function activeEngine() {
-      return state.config?.agentEngine === 'cursor' ? 'cursor' : 'agy'
+      const e = state.config?.agentEngine
+      return e === 'cursor' ? 'cursor' : e === 'opencode' ? 'opencode' : 'agy'
     }
 
     function engineLabel(engine = activeEngine()) {
-      return engine === 'cursor' ? 'Cursor Agent' : 'Antigravity'
+      return engine === 'cursor' ? 'Cursor Agent' : engine === 'opencode' ? 'OpenCode' : 'Antigravity'
     }
 
     async function loadModelList() {
@@ -4980,6 +5732,13 @@
         const m = await apiJson('/api/agy/models')
         const wanted = m.defaultModel || state.config.defaultModel
         sel.innerHTML = ''
+        if (activeEngine() === 'opencode') {
+          const autoOpt = document.createElement('option')
+          autoOpt.value = 'auto'
+          autoOpt.textContent = 'auto (model mặc định của OpenCode)'
+          if (wanted === 'auto') autoOpt.selected = true
+          sel.appendChild(autoOpt)
+        }
         for (const item of m.models || []) {
           const opt = document.createElement('option')
           opt.value = item.id
@@ -4989,7 +5748,7 @@
         }
         if (!sel.options.length) throw new Error(m.error || 'empty')
       } catch {
-        const fallback = activeEngine() === 'cursor' ? 'auto' : state.config.defaultModel
+        const fallback = activeEngine() === 'agy' ? state.config.defaultModel : 'auto'
         sel.innerHTML = `<option value="${escapeHtml(fallback)}">${escapeHtml(fallback)}</option>`
       }
       annotateModelQuota()
@@ -4999,20 +5758,14 @@
       setSessionPill('')
       renderQuotaChip()
       loadModelList()
+      refreshQuota(false)
     }
 
-    /* ---- Antigravity quota ---- */
-    let quotaInflight = null
+    /* ---- Engine quota / usage (agy · cursor · opencode) ---- */
+    const quotaInflight = {}
 
-    function quotaGroupForModelId(modelId) {
-      if (activeEngine() !== 'agy' || !state.quota?.ok) return null
-      const id = String(modelId || '').toLowerCase()
-      const thirdParty = /^(claude|gpt|o\d)/.test(id)
-      return state.quota.groups.find((g) => (thirdParty ? /claude|gpt/i : /gemini/i).test(g.name)) || null
-    }
-
-    function quotaShortName(name) {
-      return /gemini/i.test(name) ? 'Gemini' : /claude|gpt/i.test(name) ? 'Claude' : name
+    function quotaFor(engine = activeEngine()) {
+      return state.quotas?.[engine] || null
     }
 
     function formatPct(r) {
@@ -5031,14 +5784,52 @@
       return `${Math.floor(h / 24)} ngày ${h % 24} giờ`
     }
 
+    function formatCompact(n) {
+      const x = Number(n) || 0
+      if (x >= 1e9) return `${(x / 1e9).toFixed(1).replace(/\.0$/, '')}B`
+      if (x >= 1e6) return `${(x / 1e6).toFixed(1).replace(/\.0$/, '')}M`
+      if (x >= 1e3) return `${(x / 1e3).toFixed(1).replace(/\.0$/, '')}K`
+      return String(Math.round(x))
+    }
+
+    function quotaWindowLabel(window) {
+      if (window === '5h') return 'giới hạn 5 giờ'
+      if (window === 'weekly') return 'giới hạn tuần'
+      if (window === 'monthly') return 'chu kỳ tháng'
+      return window || 'hạn mức'
+    }
+
+    function quotaShortName(name) {
+      return /gemini/i.test(name) ? 'Gemini'
+        : /claude|gpt/i.test(name) ? 'Claude'
+          : /cursor auto/i.test(name) ? 'Auto'
+            : /^api/i.test(name) ? 'API'
+              : name
+    }
+
+    function quotaGroupForModelId(modelId) {
+      const q = quotaFor()
+      if (!q?.ok || !Array.isArray(q.groups)) return null
+      if (q.engine === 'cursor') {
+        const id = String(modelId || '').trim().toLowerCase()
+        const bucket = id === 'auto' || id === 'default' || (q.autoModels || []).includes(id) ? 'auto' : 'api'
+        return q.groups.find((g) => g.id === bucket) || null
+      }
+      if (q.engine !== 'agy') return null
+      const id = String(modelId || '').toLowerCase()
+      const thirdParty = /^(claude|gpt|o\d)/.test(id)
+      return q.groups.find((g) => (thirdParty ? /claude|gpt/i : /gemini/i).test(g.name)) || null
+    }
+
     function isGroupBlocked(g) {
       return Boolean(g?.exhausted) && !(g.resetTime && new Date(g.resetTime).getTime() <= Date.now())
     }
 
     function otherGroupModels(modelId) {
+      const q = quotaFor()
       const own = quotaGroupForModelId(modelId)
       const out = []
-      for (const g of state.quota?.groups || []) {
+      for (const g of q?.groups || []) {
         if (g === own || isGroupBlocked(g)) continue
         const opt = [...$('modelSelect').options].find((o) => quotaGroupForModelId(o.value) === g)
         if (opt) out.push({ group: g.name, modelId: opt.value, label: opt.textContent })
@@ -5047,39 +5838,70 @@
     }
 
     function checkQuotaBeforeRun(modelId) {
+      const q = quotaFor()
+      if (!q?.ok || q.kind === 'usage') return null
+      if (q.engine === 'cursor') {
+        if (!q.blockWhenExhausted) return null
+        const exhausted = Boolean(q.exhausted) && !(q.cycleEnd && new Date(q.cycleEnd).getTime() <= Date.now())
+        if (!exhausted) return null
+        return {
+          group: q.groups?.find((g) => g.id === 'auto') || null,
+          alternatives: [],
+          message: `Hết hạn mức Cursor${q.plan?.name ? ` ${q.plan.name}` : ''} (đã dùng ${Math.round(q.usedPct)}%, còn ${formatPct(q.remaining)}), làm mới sau ${formatResetIn(q.cycleEnd)}. Chưa gửi yêu cầu.`
+        }
+      }
       const g = quotaGroupForModelId(modelId)
       if (!isGroupBlocked(g)) return null
-      const windowLabel = g.limitingWindow === '5h' ? 'giới hạn 5 giờ' : 'giới hạn tuần'
       return {
         group: g,
         alternatives: otherGroupModels(modelId),
-        message: `Hết quota Antigravity nhóm ${g.name} (${windowLabel}), làm mới sau ${formatResetIn(g.resetTime)}. Chưa gửi yêu cầu để tránh lỗi.`
+        message: `Hết quota Antigravity nhóm ${g.name} (${quotaWindowLabel(g.limitingWindow)}), làm mới sau ${formatResetIn(g.resetTime)}. Chưa gửi yêu cầu để tránh lỗi.`
       }
     }
 
-    function refreshQuota(force = false) {
-      if (quotaInflight) return quotaInflight
-      quotaInflight = apiJson(`/api/agy/usage${force ? '?force=1' : ''}`)
-        .then((u) => { state.quota = u })
-        .catch((err) => { state.quota = { ok: false, error: err.message } })
+    function refreshQuota(force = false, engine = activeEngine()) {
+      if (!state.quotas) state.quotas = { agy: null, cursor: null, opencode: null }
+      if (quotaInflight[engine]) return quotaInflight[engine]
+      quotaInflight[engine] = apiJson(`/api/agy/usage?engine=${encodeURIComponent(engine)}${force ? '&force=1' : ''}`)
+        .then((u) => { state.quotas[engine] = { engine, ...u } })
+        .catch((err) => { state.quotas[engine] = { engine, ok: false, error: err.message } })
         .finally(() => {
-          quotaInflight = null
-          renderQuotaChip()
-          annotateModelQuota()
+          delete quotaInflight[engine]
+          if (engine === activeEngine()) {
+            renderQuotaChip()
+            annotateModelQuota()
+          }
         })
-      return quotaInflight
+      return quotaInflight[engine]
     }
 
     function renderQuotaChip() {
       const body = $('quotaChipBody')
       const btn = $('btnQuota')
       if (!body || !btn) return
-      btn.style.display = activeEngine() === 'agy' ? '' : 'none'
-      const q = state.quota
-      if (!q?.ok) {
+      const engine = activeEngine()
+      const q = quotaFor(engine)
+      btn.style.display = ''
+      if (!q) {
         body.className = 'quota-mini'
-        body.textContent = 'Quota ?'
-        btn.title = q?.error || 'Chưa đọc được quota Antigravity'
+        body.style.cssText = ''
+        body.textContent = 'Quota…'
+        btn.title = 'Đang đọc hạn mức…'
+        return
+      }
+      if (!q.ok) {
+        body.className = 'quota-mini out'
+        body.style.cssText = ''
+        body.textContent = engine === 'opencode' ? 'OpenCode ?' : engine === 'cursor' ? 'Cursor ?' : 'Quota ?'
+        btn.title = q.error || 'Chưa đọc được hạn mức.'
+        return
+      }
+      if (q.engine === 'opencode' || q.kind === 'usage') {
+        body.className = 'quota-mini'
+        body.style.cssText = ''
+        body.textContent = `Free · ${q.prompts} lượt`
+        btn.title = `OpenCode hôm nay: ${q.prompts} lượt · ${formatCompact(q.tokens?.total)} token · $${Number(q.cost || 0).toFixed(2)}`
+          + '\nModel free không công bố hạn mức còn lại (giới hạn theo IP/ngày).'
         return
       }
       body.className = ''
@@ -5088,7 +5910,13 @@
         const cls = isGroupBlocked(g) ? 'out' : g.low ? 'low' : ''
         return `<span class="quota-mini ${cls}">${escapeHtml(quotaShortName(g.name))}<span class="quota-mini-bar"><i style="width:${Math.max(2, Math.round(g.remaining * 100))}%"></i></span>${formatPct(g.remaining)}</span>`
       }).join('')
-      btn.title = q.groups.map((g) => `${g.name}: còn ${formatPct(g.remaining)} (${g.limitingWindow}) · làm mới sau ${formatResetIn(g.resetTime)}`).join('\n')
+      if (q.engine === 'cursor') {
+        btn.title = `Cursor${q.plan?.name ? ` ${q.plan.name}` : ''}: đã dùng ${Math.round(q.usedPct)}% · còn ${formatPct(q.remaining)}`
+          + (q.cycleEnd ? ` · làm mới sau ${formatResetIn(q.cycleEnd)}` : '')
+          + `\n${q.groups.map((g) => `${g.name}: còn ${formatPct(g.remaining)}`).join('\n')}`
+      } else {
+        btn.title = q.groups.map((g) => `${g.name}: còn ${formatPct(g.remaining)} (${g.limitingWindow}) · làm mới sau ${formatResetIn(g.resetTime)}`).join('\n')
+      }
     }
 
     function annotateModelQuota() {
@@ -5103,21 +5931,25 @@
     }
 
     function renderQuotaGroupsHtml(q) {
-      if (!q?.ok) return `<div class="conn-desc">${escapeHtml(q?.error || 'Chưa đọc được quota.')}</div>`
+      if (!q?.ok) return `<div class="conn-desc">${escapeHtml(q?.error || 'Chưa đọc được hạn mức.')}</div>`
       return q.groups.map((g) => `
         <div class="quota-group">
           <div class="quota-group-head">
             <div>
               <div class="quota-group-name">${escapeHtml(g.name)}</div>
-              <div class="quota-group-models">${escapeHtml(g.models.join(' · '))}</div>
+              <div class="quota-group-models">${escapeHtml(g.description || (g.models || []).join(' · '))}</div>
             </div>
-            <span class="conn-state ${isGroupBlocked(g) ? 'err' : g.low ? '' : 'ok'}">${isGroupBlocked(g) ? 'HẾT QUOTA' : g.low ? 'SẮP HẾT' : 'SẴN SÀNG'}</span>
+            <span class="conn-state ${isGroupBlocked(g) ? 'err' : g.low ? '' : 'ok'}">${isGroupBlocked(g) ? 'HẾT HẠN MỨC' : g.low ? 'SẮP HẾT' : 'SẴN SÀNG'}</span>
           </div>
-          ${g.buckets.map((b) => {
+          ${(g.buckets || []).map((b) => {
             const cls = b.remaining < 0.0005 ? 'out' : b.remaining < 0.1 ? 'low' : ''
+            const label = b.window === '5h' ? 'Giới hạn 5h'
+              : b.window === 'weekly' ? 'Giới hạn tuần'
+                : b.window === 'monthly' ? 'Chu kỳ tháng'
+                  : escapeHtml(b.name)
             return `
               <div class="quota-bucket">
-                <span>${b.window === '5h' ? 'Giới hạn 5h' : b.window === 'weekly' ? 'Giới hạn tuần' : escapeHtml(b.name)}</span>
+                <span>${label}</span>
                 <span class="quota-bar ${cls}"><i style="width:${Math.max(1, Math.round(b.remaining * 100))}%"></i></span>
                 <span class="quota-pct">${formatPct(b.remaining)}</span>
                 <span class="quota-reset">Làm mới sau ${formatResetIn(b.resetTime)}</span>
@@ -5126,25 +5958,95 @@
         </div>`).join('')
     }
 
-    async function openQuotaModal() {
-      const render = () => `
-        <div class="conn-desc" style="margin-bottom:10px;">Mỗi nhóm model dùng chung một giới hạn 5 giờ và một giới hạn tuần. SCALVIS chặn trước khi gửi nếu nhóm đang hết quota.</div>
-        <div id="quotaGroupsWrap">${renderQuotaGroupsHtml(state.quota)}</div>
-        <div class="conn-actions" style="margin-top:10px;"><button type="button" class="btn-xs btn-soft-brand" id="btnQuotaRefresh">Làm mới</button>
-        <span class="conn-desc">${state.quota?.fetchedAt ? `Cập nhật ${formatTimeAgo(state.quota.fetchedAt)}` : ''}</span></div>`
-      openModal('Antigravity Quota', render(), async () => { }, null, 'Đóng')
+    function renderCursorQuotaSummary(q) {
+      const parts = []
+      if (q.plan?.name) parts.push(`Gói ${escapeHtml(q.plan.name)}${q.plan.price ? ` (${escapeHtml(q.plan.price)})` : ''}`)
+      if (q.account?.email) parts.push(escapeHtml(q.account.email))
+      return `
+        <div class="conn-desc" style="margin-bottom:10px;">
+          ${parts.length ? `${parts.join(' · ')}. ` : ''}Đã dùng <strong>${Math.round(q.usedPct)}%</strong> hạn mức gói (còn ${formatPct(q.remaining)})${q.cycleEnd ? `, làm mới sau ${formatResetIn(q.cycleEnd)}` : ''}.
+          ${q.blockWhenExhausted ? 'SCALVIS sẽ chặn trước khi gửi nếu gói đã hết hạn mức.' : 'Tài khoản cho phép dùng thêm ngoài gói nên SCALVIS không chặn.'}
+        </div>
+        <div id="quotaGroupsWrap">${renderQuotaGroupsHtml(q)}</div>`
+    }
+
+    function renderOpencodeUsage(q) {
+      const t = q.tokens || {}
+      const stat = (label, value, sub = '') => `
+        <div class="quota-stat">
+          <div class="quota-stat-label">${escapeHtml(label)}</div>
+          <div class="quota-stat-value">${escapeHtml(value)}</div>
+          ${sub ? `<div class="quota-stat-sub">${escapeHtml(sub)}</div>` : ''}
+        </div>`
+      const models = (q.models || []).map((m) => {
+        const mt = m.tokens || {}
+        const total = (mt.input || 0) + (mt.output || 0) + (mt.reasoning || 0) + (mt.cacheRead || 0) + (mt.cacheWrite || 0)
+        return `<div class="quota-bucket" style="grid-template-columns:1fr 66px 70px;">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(m.id)}</span>
+          <span style="text-align:right;">${formatCompact(m.steps)} bước</span>
+          <span style="text-align:right;">${formatCompact(total)} tok</span>
+        </div>`
+      }).join('') || '<div class="conn-desc">Chưa có lượt chạy nào hôm nay.</div>'
+      const from = q.range?.from ? new Date(q.range.from).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '00:00'
+      return `
+        <div class="conn-desc" style="margin-bottom:10px;">
+          Thống kê cục bộ hôm nay (từ ${from} tới hiện tại). Model free của OpenCode không công bố hạn mức còn lại; giới hạn tính theo IP/ngày và chỉ báo khi gặp lỗi 429.
+        </div>
+        <div class="quota-stats">
+          ${stat('Lượt gửi', formatCompact(q.prompts), `${q.sessions} phiên · ${q.steps} bước`)}
+          ${stat('Token vào', formatCompact(t.input), `cache đọc ${formatCompact(t.cacheRead)}`)}
+          ${stat('Token ra', formatCompact(t.output), `suy luận ${formatCompact(t.reasoning)}`)}
+          ${stat('Chi phí', `$${Number(q.cost || 0).toFixed(2)}`, 'model free = $0')}
+        </div>
+        <div class="quota-group" style="margin-top:9px;">
+          <div class="quota-group-head">
+            <div>
+              <div class="quota-group-name">Theo model hôm nay</div>
+              <div class="quota-group-models">${formatCompact(t.total)} token tổng cộng</div>
+            </div>
+          </div>
+          ${models}
+        </div>`
+    }
+
+    async function openQuotaModal(engineOverride) {
+      const engine = typeof engineOverride === 'string' && engineOverride ? engineOverride : activeEngine()
+      const title = engine === 'cursor' ? 'Cursor Quota' : engine === 'opencode' ? 'OpenCode Usage' : 'Antigravity Quota'
+      const render = () => {
+        const q = quotaFor(engine)
+        const content = !q ? '<div class="conn-desc">Đang đọc…</div>'
+          : !q.ok ? `<div class="conn-desc">${escapeHtml(q.error || 'Chưa đọc được.')}</div>`
+            : engine === 'cursor' ? renderCursorQuotaSummary(q)
+              : engine === 'opencode' ? renderOpencodeUsage(q)
+                : `<div class="conn-desc" style="margin-bottom:10px;">Mỗi nhóm model dùng chung một giới hạn 5 giờ và một giới hạn tuần. SCALVIS chặn trước khi gửi nếu nhóm đang hết quota.</div>
+                   <div id="quotaGroupsWrap">${renderQuotaGroupsHtml(q)}</div>`
+        return `${content}
+          <div class="conn-actions" style="margin-top:10px;"><button type="button" class="btn-xs btn-soft-brand" id="btnQuotaRefresh">Làm mới</button>
+          <span class="conn-desc">${q?.fetchedAt ? `Cập nhật ${formatTimeAgo(q.fetchedAt)}` : ''}</span></div>`
+      }
+      openModal(title, render(), async () => { }, null, 'Đóng')
       const bind = () => {
         const b = $('btnQuotaRefresh')
         if (!b) return
         b.onclick = async () => {
           b.disabled = true
           b.textContent = 'Đang đọc…'
-          await refreshQuota(true)
-          $('modalBody').innerHTML = render()
-          bind()
+          await refreshQuota(true, engine)
+          if ($('modalBody')) {
+            $('modalBody').innerHTML = render()
+            bind()
+          }
         }
       }
       bind()
+      if (!quotaFor(engine)) {
+        refreshQuota(false, engine).then(() => {
+          if ($('modalBody') && $('btnQuotaRefresh')) {
+            $('modalBody').innerHTML = render()
+            bind()
+          }
+        })
+      }
     }
 
     const TOOL_LABELS = {
@@ -5332,16 +6234,18 @@
       }))
     }
 
-    async function runAgyPrompt(promptText, label = 'SCALVIS', cacheMeta = null, modeOverride = '') {
+    async function runAgyPrompt(promptText, label = 'SCALVIS', cacheMeta = null, modeOverride = '', opts = {}) {
       const prompt = String(promptText || '').trim()
       if (!prompt) return
       if (state.runningRunId) return
 
-      const rerun = () => runAgyPrompt(promptText, label, cacheMeta, modeOverride)
-      const blocked = checkQuotaBeforeRun($('modelSelect').value)
+      const rerun = () => runAgyPrompt(promptText, label, cacheMeta, modeOverride, { ...opts, model: undefined })
+      const runEngine = activeEngine()
+      const model = opts.model || $('modelSelect').value
+      const blocked = checkQuotaBeforeRun(model)
       if (blocked) {
         state.lastRunOk = false
-        appendMessage('user', 'YOU', prompt)
+        appendMessage('user', 'YOU', opts.displayPrompt || prompt)
         const msg = appendMessage('ai', label, '', false)
         msg.statusEl.textContent = 'QUOTA'
         createThinkPanel(msg).finish({ quota: true, error: blocked.message, actions: quotaSwitchActions(blocked.alternatives, rerun) })
@@ -5352,22 +6256,27 @@
       state.runningRunId = runId
       state.lastRunOk = false
       setRunningUi(true)
+      $('chatInner').querySelectorAll('.continue-note').forEach((el) => el.remove())
 
-      appendMessage('user', 'YOU', prompt)
+      appendMessage('user', 'YOU', opts.displayPrompt || prompt)
       const aiMsg = appendMessage('ai', label, '', false)
       const think = createThinkPanel(aiMsg)
+      saveChatNow()
       let fullText = ''
       let finalResult = null
       let stderrLogs = []
 
       try {
-        const useResume = Boolean(state.conversationId)
+        const resumeId = Object.prototype.hasOwnProperty.call(opts, 'conversationId')
+          ? String(opts.conversationId || '')
+          : String(state.conversationId || '')
         await streamSse('/api/agy/run', {
           runId,
+          label,
           prompt,
-          model: $('modelSelect').value,
+          model,
           mode: modeOverride || $('modeSelect').value,
-          conversationId: useResume ? state.conversationId : '',
+          conversationId: resumeId,
           ...(cacheMeta ? {
             cacheKey: cacheMeta.key || '',
             cacheKind: cacheMeta.kind || '',
@@ -5425,9 +6334,9 @@
             }
             if (d?.quotaExhausted) {
               aiMsg.statusEl.textContent = 'QUOTA'
-              refreshQuota(true).then(() => {
-                const alt = checkQuotaBeforeRun($('modelSelect').value)
-                think.finish({ quota: true, error: d.error, actions: quotaSwitchActions(alt?.alternatives || otherGroupModels($('modelSelect').value), rerun) })
+              refreshQuota(true, runEngine).then(() => {
+                const alt = checkQuotaBeforeRun(model)
+                think.finish({ quota: true, error: d.error, actions: quotaSwitchActions(alt?.alternatives || otherGroupModels(model), rerun) })
               })
               return
             }
@@ -5453,7 +6362,8 @@
         if (fullText && state.lastRunOk) updateActionChipsFrom(fullText)
         refreshGitStatus()
         loadKnowledge()
-        refreshQuota(true)
+        loadTasksStore()
+        refreshQuota(true, runEngine)
       }
       return state.lastRunOk
     }
@@ -5771,7 +6681,7 @@
               <div class="conn-hero-title">SYSTEM CONFIG</div>
               <div class="conn-hero-sub" id="setHeroSub">${escapeHtml((cfg.workspacePath || 'Chưa chọn workspace').split(/[/\\]/).pop())} · ${escapeHtml(engineLabel(prevEngine))}</div>
             </div>
-            <div class="conn-hero-score" id="setHeroEngine" style="font-size:15px;">${prevEngine === 'cursor' ? 'CURSOR' : 'AGY'}</div>
+            <div class="conn-hero-score" id="setHeroEngine" style="font-size:15px;">${prevEngine === 'cursor' ? 'CURSOR' : prevEngine === 'opencode' ? 'OPENCODE' : 'AGY'}</div>
           </div>
 
           <div class="set-sec" style="margin-top:0;">
@@ -5779,12 +6689,16 @@
             <div class="engine-grid">
               ${engineCard('agy', 'AG', 'linear-gradient(135deg,#4285F4,#9B72CB)', 'Antigravity')}
               ${engineCard('cursor', 'CU', 'linear-gradient(135deg,#0F172A,#475569)', 'Cursor Agent')}
+              ${engineCard('opencode', 'OC', 'linear-gradient(135deg,#0EA5E9,#0F172A)', 'OpenCode')}
             </div>
             <div class="field" id="sAgyWrap" style="margin-top:8px;${prevEngine === 'agy' ? '' : 'display:none;'}">
               <input id="sAgy" type="text" value="${escapeHtml(cfg.agyExePath || '')}" placeholder="agy.exe — để trống để tự dò ~/.gemini/bin/agy.exe" />
             </div>
             <div class="field" id="sCursorWrap" style="margin-top:8px;${prevEngine === 'cursor' ? '' : 'display:none;'}">
               <input id="sCursor" type="text" value="${escapeHtml(cfg.cursorAgentPath || '')}" placeholder="Thư mục cursor-agent — để trống để tự dò %LOCALAPPDATA%\\cursor-agent" />
+            </div>
+            <div class="field" id="sOpencodeWrap" style="margin-top:8px;${prevEngine === 'opencode' ? '' : 'display:none;'}">
+              <input id="sOpencode" type="text" value="${escapeHtml(cfg.opencodeCliPath || '')}" placeholder="opencode.exe — để trống để tự dò %APPDATA%\\npm\\node_modules\\@opencode\\cli\\bin\\opencode.exe" />
             </div>
           </div>
 
@@ -5816,6 +6730,16 @@
               ${toggle('sAutoLaunch', cfg.autoPilotOnLaunch, 'Chạy A→Z khi mở app')}
             </div>
           </div>
+
+          <div class="set-sec">
+            <div class="set-sec-head">CẬP NHẬT PHIÊN BẢN</div>
+            <div class="set-inline">
+              <input id="sUpdateDir" type="text" value="${escapeHtml(cfg.updateDistDir || '')}" placeholder="Thư mục chứa SCALVIS-Setup-*.exe (trống = tự dò ~/GitHub/*/*/dist)" />
+              <button type="button" class="btn-xs" id="btnPickUpdateDir">Chọn…</button>
+            </div>
+            <div class="conn-desc" id="updInfo" style="margin:8px 0;">Đang kiểm tra bản build…</div>
+            <button type="button" class="btn-xs" id="btnQuickUpdate" disabled>Cập nhật nhanh &amp; khởi động lại</button>
+          </div>
         `,
         async () => {
           const engine = document.querySelector('input[name="sEngine"]:checked')?.value || prevEngine
@@ -5824,6 +6748,7 @@
             body: JSON.stringify({
               agentEngine: engine,
               cursorAgentPath: $('sCursor').value.trim(),
+              opencodeCliPath: $('sOpencode').value.trim(),
               myIdentity: $('sIdentity').value.trim(),
               workspacePath: $('sRepo').value.trim(),
               agyExePath: $('sAgy').value.trim(),
@@ -5832,6 +6757,7 @@
               agentTimeoutMinutes: Math.max(1, Math.min(240, Number($('sAgentTimeout').value || 30))),
               autoPilotGitPush: $('sAutoPush').checked,
               autoPilotOnLaunch: $('sAutoLaunch').checked,
+              updateDistDir: $('sUpdateDir').value.trim(),
               autoPilot: {
                 ...(state.config.autoPilot || {}),
                 runGitPush: $('sAutoPush').checked,
@@ -5854,7 +6780,8 @@
           document.querySelectorAll('.engine-card').forEach((c) => c.classList.toggle('active', c === card))
           $('sAgyWrap').style.display = engine === 'agy' ? '' : 'none'
           $('sCursorWrap').style.display = engine === 'cursor' ? '' : 'none'
-          $('setHeroEngine').textContent = engine === 'cursor' ? 'CURSOR' : 'AGY'
+          $('sOpencodeWrap').style.display = engine === 'opencode' ? '' : 'none'
+          $('setHeroEngine').textContent = engine === 'cursor' ? 'CURSOR' : engine === 'opencode' ? 'OPENCODE' : 'AGY'
           $('setHeroSub').textContent = `${($('sRepo').value || 'Chưa chọn workspace').split(/[/\\]/).pop()} · ${engineLabel(engine)}`
         }
       }
@@ -5868,6 +6795,7 @@
         }
         fill('agy', info.agy.available, '● sẵn sàng · có quota', 'không tìm thấy agy.exe')
         fill('cursor', info.cursor.available, `● sẵn sàng · ${info.cursor.version.split('-')[0]}`, 'chưa cài cursor-agent')
+        if (info.opencode) fill('opencode', info.opencode.available, `● sẵn sàng${info.opencode.version ? ` · ${info.opencode.version}` : ''}`, 'chưa cài @opencode/cli')
       }).catch(() => { })
       setTimeout(() => {
         const btn = $('btnPickRepo')
@@ -5883,6 +6811,75 @@
             closeModal()
             openAutopilotConfigModal()
           }
+        }
+        const updateInfoEl = $('updInfo')
+        const updateBtn = $('btnQuickUpdate')
+        const pickUpdateBtn = $('btnPickUpdateDir')
+        const renderUpdateInfo = (info) => {
+          if (!updateInfoEl || !updateBtn) return
+          updateInfoEl.style.color = ''
+          if (!info?.supported) {
+            updateInfoEl.textContent = 'Chỉ dùng được trong SCALVIS Desktop (bản cài).'
+            updateBtn.disabled = true
+            return
+          }
+          const inst = info.installer
+          if (!inst) {
+            const dirs = (info.searchedDirs || []).slice(0, 3).join(' · ')
+            updateInfoEl.textContent = `Không tìm thấy SCALVIS-Setup-*.exe${dirs ? ` (đã tìm: ${dirs})` : ''}. Hãy build lại bản mới hoặc chọn đúng thư mục dist.`
+            updateBtn.disabled = true
+            return
+          }
+          const when = inst.modifiedAt ? new Date(inst.modifiedAt).toLocaleString('vi-VN') : ''
+          const cur = info.current?.buildTime ? new Date(info.current.buildTime).toLocaleString('vi-VN') : ''
+          updateInfoEl.textContent = `Bản build: ${inst.filename}${inst.version ? ` (v${inst.version})` : ''} · ${when}${cur ? ` — bản đang chạy: ${cur}` : ''}${info.newer ? ' · mới hơn' : ' · không mới hơn bản đang chạy'}`
+          updateBtn.disabled = false
+          updateBtn.textContent = info.newer ? 'Cập nhật nhanh & khởi động lại' : 'Cài lại bản này & khởi động lại'
+        }
+        const checkUpdate = async () => {
+          if (!updateInfoEl || !updateBtn) return
+          updateBtn.disabled = true
+          updateInfoEl.style.color = ''
+          updateInfoEl.textContent = 'Đang kiểm tra bản build…'
+          try {
+            const dir = $('sUpdateDir')?.value.trim() || ''
+            const info = await apiJson(`/api/app/update${dir ? `?distDir=${encodeURIComponent(dir)}` : ''}`)
+            renderUpdateInfo(info)
+          } catch (err) {
+            updateInfoEl.textContent = `Lỗi kiểm tra cập nhật: ${err.message}`
+          }
+        }
+        if (pickUpdateBtn) {
+          pickUpdateBtn.onclick = async () => {
+            const p = await pickRepoFolder()
+            if (p) {
+              $('sUpdateDir').value = p
+              checkUpdate()
+            }
+          }
+        }
+        if ($('sUpdateDir')) $('sUpdateDir').onchange = checkUpdate
+        if (updateBtn) {
+          updateBtn.onclick = async () => {
+            if (state.runningRunId || state.taskJobRunId || state.autopilot.running) {
+              if (!confirm('SCALVIS đang chạy tác vụ. Cập nhật sẽ dừng tác vụ hiện tại; sau khi app mở lại, bấm "Tiếp tục" trên thẻ chat bị ngắt để làm tiếp. Vẫn cập nhật?')) return
+            }
+            updateBtn.disabled = true
+            updateInfoEl.style.color = ''
+            updateInfoEl.textContent = 'Đang chuẩn bị cập nhật…'
+            try {
+              const dir = $('sUpdateDir')?.value.trim() || ''
+              const res = await apiJson('/api/app/update', { method: 'POST', body: JSON.stringify({ distDir: dir }) })
+              updateInfoEl.textContent = res.message || 'Đang cài bản mới, app sẽ tự khởi động lại sau vài giây.'
+              updateInfoEl.style.color = '#059669'
+              updateBtn.textContent = 'Đang cập nhật…'
+            } catch (err) {
+              updateInfoEl.textContent = `Lỗi cập nhật: ${err.message}`
+              updateInfoEl.style.color = '#dc2626'
+              updateBtn.disabled = false
+            }
+          }
+          checkUpdate()
         }
       }, 20)
     }
@@ -6526,7 +7523,8 @@
         task.figmaUrl ? `Figma Screen URL: ${task.figmaUrl}` : '',
         task.screenshotAbsolutePath
           ? `Ảnh chụp Figma (hãy gọi read_file mở ảnh này trước để đối chiếu đúng UI): ${task.screenshotAbsolutePath}`
-          : ''
+          : '',
+        `SAU KHI LÀM XONG TASK NÀY:\n1. Chuyển status task sang "testing" qua PATCH /api/tasks/${task.id} (kèm testPath, localhostTestUrl="http://localhost:3000<testPath>", stagingTestUrl="https://test-membership.scalably.com<testPath>", và ảnh before/after nếu có).\n2. Trả lời rõ link localhost:3000, link https://test-membership.scalably.com và mô tả/ảnh trước-sau để dev vào test.`
       ]
       return parts.filter(Boolean).join('\n\n')
     }
@@ -6557,10 +7555,31 @@
       }
     }
 
-    function openScreenshotLightbox(task) {
+    function openScreenshotLightbox(task, initialMode = 'main') {
+      const beforeUrl = task.beforeScreenshotUrl || task.screenshotUrl || ''
+      const afterUrl = task.afterScreenshotUrl || ''
+      if (initialMode === 'compare' && (beforeUrl || afterUrl)) {
+        openModal(
+          `${task.code} · So sánh Trước / Sau`,
+          `
+            <div style="display:grid;grid-template-columns:${beforeUrl && afterUrl ? '1fr 1fr' : '1fr'};gap:12px;">
+              ${beforeUrl ? `<div><div class="task-qa-shot-lbl" style="margin-bottom:4px;">Trước (Before)</div><img class="lightbox-img" src="${escapeHtml(beforeUrl)}" alt="Before" /></div>` : ''}
+              ${afterUrl ? `<div><div class="task-qa-shot-lbl" style="margin-bottom:4px;">Sau (After)</div><img class="lightbox-img" src="${escapeHtml(afterUrl)}" alt="After" /></div>` : ''}
+            </div>
+            <div style="font-size:12px;font-weight:600;color:var(--text);margin-top:8px;">${escapeHtml(task.title)}</div>
+          `,
+          async () => { },
+          null,
+          'Close'
+        )
+        $('btnModalSave').style.display = 'none'
+        const modalEl = document.querySelector('#modalBackdrop .modal')
+        if (modalEl) modalEl.style.maxWidth = '920px'
+        return
+      }
       if (!task.screenshotUrl) return
       openModal(
-        `${task.code} · Figma Screen`,
+        task.figmaUrl ? `${task.code} · Figma Screen` : `${task.code} · Reference Image`,
         `
           <div style="display:flex;flex-direction:column;gap:10px;">
             <img class="lightbox-img" src="${escapeHtml(task.screenshotUrl)}" alt="${escapeHtml(task.title)}" />
@@ -6589,7 +7608,14 @@
           <div class="field"><label>Code</label><input id="tCode" type="text" value="${escapeHtml(existing?.code || `TASK-${String((state.tasksStore?.tasks?.length || 0) + 1).padStart(2, '0')}`)}" /></div>
           <div class="field"><label>Title</label><input id="tTitle" type="text" value="${escapeHtml(existing?.title || '')}" placeholder="e.g. Implement Pass Card UI" /></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div class="field"><label>Category</label><input id="tCat" type="text" value="${escapeHtml(existing?.category || 'UI')}" /></div>
+            <div class="field"><label>Category</label>
+              <select id="tCat">
+                ${['New Design', 'Bug UI', 'Bug Logic', 'Bug API', 'i18n', 'QA'].concat(
+                  existing?.category && !['New Design', 'Bug UI', 'Bug Logic', 'Bug API', 'i18n', 'QA'].includes(existing.category)
+                    ? [existing.category] : []
+                ).map((c) => `<option value="${escapeHtml(c)}" ${(existing?.category || 'New Design') === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+            </div>
             <div class="field"><label>Priority</label>
               <select id="tPrio">
                 <option value="high" ${existing?.priority === 'high' ? 'selected' : ''}>High</option>
@@ -6601,6 +7627,7 @@
           <div class="field"><label>Description</label><textarea id="tDesc" rows="3" placeholder="Implementation notes...">${escapeHtml(existing?.description || '')}</textarea></div>
           <div class="field"><label>Checklist (one per line)</label><textarea id="tCrit" rows="3" placeholder="Match Figma spacing&#10;Handle loading state">${escapeHtml((existing?.acceptanceCriteria || []).join('\n'))}</textarea></div>
           <div class="field"><label>Figma Screen URL</label><input id="tFigma" type="url" value="${escapeHtml(defFig)}" placeholder="https://www.figma.com/design/..." /></div>
+          <div class="field"><label>Discord Message URL</label><input id="tDiscord" type="url" value="${escapeHtml(existing?.discordUrl || '')}" placeholder="https://discord.com/channels/..." /></div>
         `,
         async () => {
           const payload = {
@@ -6610,7 +7637,8 @@
             priority: $('tPrio').value || 'medium',
             description: $('tDesc').value.trim(),
             acceptanceCriteria: $('tCrit').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
-            figmaUrl: $('tFigma').value.trim()
+            figmaUrl: $('tFigma').value.trim(),
+            discordUrl: $('tDiscord').value.trim()
           }
           if (existing) {
             const res = await apiJson(`/api/tasks/${encodeURIComponent(existing.id)}`, {
@@ -6794,20 +7822,49 @@
         all: tasks.length,
         todo: tasks.filter((t) => t.status === 'todo').length,
         in_progress: tasks.filter((t) => t.status === 'in_progress').length,
+        testing: tasks.filter((t) => t.status === 'testing').length,
         done: tasks.filter((t) => t.status === 'done').length
       }
 
       const tabBadge = $('tasksTabCount')
-      if (tabBadge) tabBadge.textContent = String(counts.todo + counts.in_progress)
+      if (tabBadge) tabBadge.textContent = String(counts.todo + counts.in_progress + counts.testing)
 
       document.querySelectorAll('#taskFilterGroup [data-tfilter]').forEach((btn) => {
         const key = btn.dataset.tfilter
-        const labels = { all: 'All', todo: 'Todo', in_progress: 'Active', done: 'Done' }
+        const labels = { all: 'All', todo: 'Todo', in_progress: 'Active', testing: 'Testing', done: 'Done' }
         btn.textContent = `${labels[key]} (${counts[key] || 0})`
         btn.classList.toggle('active', state.taskFilter === key)
       })
 
-      const filtered = state.taskFilter === 'all' ? tasks : tasks.filter((t) => t.status === state.taskFilter)
+      const catMatch = (t, key) => {
+        const cat = String(t.category || '').trim()
+        if (key === 'all') return true
+        return cat.toLowerCase() === key.toLowerCase()
+      }
+      document.querySelectorAll('#taskCategoryFilterGroup [data-tcfilter]').forEach((btn) => {
+        const key = btn.dataset.tcfilter
+        if (key === 'all') {
+          btn.textContent = `All Types (${tasks.length})`
+        } else {
+          const n = tasks.filter((t) => catMatch(t, key)).length
+          btn.textContent = `${key} (${n})`
+        }
+        btn.classList.toggle('active', state.taskCategoryFilter === key)
+      })
+
+      const filtered = tasks
+        .filter((t) =>
+          (state.taskFilter === 'all' || t.status === state.taskFilter) &&
+          catMatch(t, state.taskCategoryFilter)
+        )
+        .sort((a, b) => {
+          const da = a.status === 'done' ? 1 : 0
+          const db = b.status === 'done' ? 1 : 0
+          if (da !== db) return da - db
+          return (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999)
+        })
+
+      renderTaskStack(tasks)
       const container = $('tasksContainer')
       if (!filtered.length) {
         container.innerHTML = `
@@ -6826,8 +7883,8 @@
 
       const grid = document.createElement('div')
       grid.className = 'tasks-grid'
-      const statusLabel = { todo: 'Todo', in_progress: 'In Progress', done: 'Done' }
-      const nextStatus = { todo: 'in_progress', in_progress: 'done', done: 'todo' }
+      const statusLabel = { todo: 'Todo', in_progress: 'In Progress', testing: 'Testing', done: 'Done' }
+      const nextStatus = { todo: 'in_progress', in_progress: 'testing', testing: 'done', done: 'todo' }
 
       for (const t of filtered) {
         const card = document.createElement('div')
@@ -6841,11 +7898,20 @@
           <div class="task-card-head">
             <div class="task-badges">
               <button type="button" class="task-status-btn ${t.status}" data-act="cycle-status" title="Click to change status">${statusLabel[t.status] || 'Todo'}</button>
+              ${t.status !== 'done' ? `<span class="task-order-pill" title="${escapeHtml(t.stackReason || 'Thứ tự trong ngăn xếp')}">#${Number(t.stackOrder) || 1}</span>` : ''}
               <span class="task-code">${escapeHtml(t.code)}</span>
-              <span class="pill">${escapeHtml(t.category || 'Feature')}</span>
+              <span class="pill task-cat-pill ${(() => {
+                const c = String(t.category || '').toLowerCase()
+                if (c === 'new design') return 'cat-new-design'
+                if (c === 'bug ui') return 'cat-bug-ui'
+                if (c === 'bug logic') return 'cat-bug-logic'
+                if (c === 'bug api') return 'cat-bug-api'
+                return ''
+              })()}">${escapeHtml(t.category || 'New Design')}</span>
               <span class="task-prio ${escapeHtml(t.priority || 'medium')}">${escapeHtml(t.priority || 'medium')}</span>
             </div>
             <div style="display:flex;gap:2px;flex-shrink:0;">
+              ${t.discordUrl ? `<button type="button" class="icon-btn" data-act="open-discord" title="Mở tin nhắn Discord gốc">${ICONS.discordLg}</button>` : ''}
               <button type="button" class="icon-btn" data-act="edit" title="Edit task">${ICONS.edit}</button>
               <button type="button" class="icon-btn" data-act="delete" title="Delete task">${ICONS.trash}</button>
             </div>
@@ -6857,10 +7923,10 @@
           ${filesHtml ? `<div class="task-files">${filesHtml}</div>` : ''}
 
           <div class="task-shot-box">
-            <div class="task-shot-preview" data-act="zoom" title="${t.screenshotUrl ? 'Click to zoom Figma screen' : 'No Figma screenshot captured yet'}">
+            <div class="task-shot-preview" data-act="zoom" title="${t.screenshotUrl ? (t.figmaUrl ? 'Click to zoom Figma screen' : 'Click to zoom attached image') : 'No image attached yet'}">
               ${t.screenshotUrl
             ? `<img src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" />`
-            : `<div class="task-shot-empty">${ICONS.figma}<span>No Figma screenshot yet — click <strong>Capture Figma</strong> or attach one</span></div>`}
+            : `<div class="task-shot-empty">${ICONS.figma}<span>No image yet — click <strong>Capture Figma</strong> or <strong>Attach Img</strong></span></div>`}
             </div>
             <div class="task-shot-bar">
               <button type="button" class="btn-xs" data-act="capture">${ICONS.camera} Capture Figma</button>
@@ -6868,6 +7934,19 @@
               ${t.figmaUrl ? `<button type="button" class="btn-xs btn-ghost" data-act="open-figma">${ICONS.external} Figma</button>` : ''}
             </div>
           </div>
+
+          ${(t.status === 'testing' || t.status === 'done' || t.localhostTestUrl || t.stagingTestUrl || t.beforeScreenshotUrl || t.afterScreenshotUrl) ? `
+          <div class="task-qa-box">
+            <div class="task-qa-links">
+              ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local" title="${escapeHtml(t.localhostTestUrl)}">${ICONS.external} Local :3000</button>` : ''}
+              ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging" title="${escapeHtml(t.stagingTestUrl)}">${ICONS.external} test-membership</button>` : ''}
+            </div>
+            ${(t.beforeScreenshotUrl || t.afterScreenshotUrl) ? `
+            <div class="task-qa-shots">
+              ${(t.beforeScreenshotUrl || t.screenshotUrl) ? `<div class="task-qa-shot-col"><span class="task-qa-shot-lbl">Trước</span><img class="task-qa-thumb" data-act="zoom-compare" src="${escapeHtml(t.beforeScreenshotUrl || t.screenshotUrl)}" alt="Before" /></div>` : ''}
+              ${t.afterScreenshotUrl ? `<div class="task-qa-shot-col"><span class="task-qa-shot-lbl">Sau</span><img class="task-qa-thumb" data-act="zoom-compare" src="${escapeHtml(t.afterScreenshotUrl)}" alt="After" /></div>` : ''}
+            </div>` : ''}
+          </div>` : ''}
 
           <div class="task-card-footer">
             <button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="flex:1;height:31px;" data-act="pick">
@@ -6908,6 +7987,14 @@
             $('taskImageUploadInput').click()
           } else if (act === 'open-figma' && t.figmaUrl) {
             openExternalUrl(t.figmaUrl)
+          } else if (act === 'open-discord' && t.discordUrl) {
+            openExternalUrl(t.discordUrl)
+          } else if (act === 'open-local' && t.localhostTestUrl) {
+            openExternalUrl(t.localhostTestUrl)
+          } else if (act === 'open-staging' && t.stagingTestUrl) {
+            openExternalUrl(t.stagingTestUrl)
+          } else if (act === 'zoom-compare') {
+            openScreenshotLightbox(t, 'compare')
           } else if (act === 'pick') {
             pickAndStartTask(t, true)
           } else if (act === 'to-prompt') {
@@ -6928,6 +8015,8 @@
       $('workspaceLabel').title = state.config.workspacePath || ''
       $('modeSelect').value = state.config.defaultMode || 'auto'
       $('previewUrlInput').value = state.config.localhostUrl || 'http://localhost:3000'
+      applyPreviewZoom()
+      loadPreviewTestAccounts()
 
       renderContacts()
       renderResourceList('mdList', state.config.mdLinks, 'md')
@@ -6945,6 +8034,7 @@
       populateTaskSelectors()
       await restoreChatHistory()
       await loadKnowledge()
+      await loadLastRunInfo()
       await loadTasksStore()
       await refreshGitStatus()
       refreshAccountsBadge()
@@ -6987,6 +8077,124 @@
         }
       } catch {
         $('previewOffline').classList.add('show')
+      }
+    }
+
+    function applyPreviewZoom() {
+      const zoom = Math.min(2, Math.max(0.5, state.previewZoom || 1))
+      state.previewZoom = zoom
+      const frame = $('previewFrame')
+      frame.style.width = `${100 / zoom}%`
+      frame.style.height = `${100 / zoom}%`
+      frame.style.transform = `scale(${zoom})`
+      const label = $('btnPreviewZoomReset')
+      if (label) label.textContent = `${Math.round(zoom * 100)}%`
+    }
+
+    function setPreviewZoom(next) {
+      state.previewZoom = Math.round(Math.min(2, Math.max(0.5, next)) * 100) / 100
+      applyPreviewZoom()
+    }
+
+    async function clearPreviewPort() {
+      const port = 3000
+      const buttons = [$('btnPreviewClearPort'), $('btnPreviewClearPortOffline')].filter(Boolean)
+      const labels = buttons.map((btn) => btn.textContent)
+      buttons.forEach((btn) => {
+        btn.disabled = true
+        btn.textContent = 'Clearing...'
+      })
+      $('previewStatusText').textContent = `Clearing :${port}...`
+      $('previewStatusPill').className = 'pill pill-amber'
+      $('previewStatusDot').className = 'dot live'
+      try {
+        const res = await apiJson('/api/preview/clear-port', {
+          method: 'POST',
+          body: JSON.stringify({ port })
+        })
+        const resultMsg = res.alreadyFree ? `:${port} free` : `:${port} cleared`
+        await checkAndLoadPreview(true)
+        $('previewStatusText').textContent = resultMsg
+      } catch (err) {
+        $('previewStatusText').textContent = `Clear :${port} failed`
+        $('previewStatusPill').className = 'pill pill-amber'
+        $('previewStatusDot').className = 'dot live'
+        console.error('[preview-clear-port]', err)
+        alert(`Clear port ${port} failed: ${err?.message || err}`)
+      } finally {
+        buttons.forEach((btn, idx) => {
+          btn.disabled = false
+          btn.textContent = labels[idx]
+        })
+      }
+    }
+
+    async function loadPreviewTestAccounts() {
+      try {
+        const res = await apiJson('/api/preview/test-accounts')
+        const list = $('previewLoginList')
+        if (!list || !Array.isArray(res.accounts)) return
+        list.textContent = ''
+        for (const account of res.accounts) {
+          const item = document.createElement('button')
+          item.type = 'button'
+          item.className = 'preview-login-item'
+          const role = document.createElement('span')
+          role.className = 'preview-login-role'
+          role.textContent = account.role
+          const email = document.createElement('span')
+          email.textContent = account.email
+          item.append(role, email)
+          item.onclick = () => {
+            list.hidden = true
+            quickLoginPreview(account.email)
+          }
+          list.appendChild(item)
+        }
+      } catch (err) {
+        console.error('[preview-login]', err)
+      }
+    }
+
+    async function quickLoginPreview(email) {
+      const previewUrl = ($('previewUrlInput').value || state.config?.localhostUrl || 'http://localhost:3000').trim()
+      let target = null
+      try { target = new URL(previewUrl) } catch { }
+      if (!target || target.hostname !== location.hostname) {
+        alert(`Test login needs the preview on the same host as SCALVIS (${location.hostname}). Current preview host: ${target?.hostname || 'invalid'}.`)
+        return
+      }
+      const btn = $('btnPreviewLogin')
+      if (btn) {
+        btn.disabled = true
+        btn.textContent = 'Logging in...'
+      }
+      $('previewStatusText').textContent = 'Logging in...'
+      try {
+        await apiJson('/api/preview/login', {
+          method: 'POST',
+          body: JSON.stringify({ email })
+        })
+        const frame = $('previewFrame')
+        frame.src = 'about:blank'
+        setTimeout(() => {
+          frame.src = previewUrl
+          setTimeout(() => checkAndLoadPreview(false), 1200)
+        }, 80)
+        $('previewStatusText').textContent = 'Logged in'
+        $('previewStatusPill').className = 'pill pill-green'
+        $('previewStatusDot').className = 'dot'
+      } catch (err) {
+        $('previewStatusText').textContent = 'Login failed'
+        $('previewStatusPill').className = 'pill pill-amber'
+        $('previewStatusDot').className = 'dot live'
+        console.error('[preview-login]', err)
+        alert(`Test login failed: ${err?.message || err}`)
+      } finally {
+        if (btn) {
+          btn.disabled = false
+          btn.textContent = 'Test login'
+        }
       }
     }
 
@@ -7054,10 +8262,303 @@
       state.tasksStore = res
       renderTasksBoard()
     }
+    function catBadgeClass(category) {
+      const c = String(category || '').toLowerCase()
+      if (c === 'new design') return 'cat-new-design'
+      if (c === 'bug ui') return 'cat-bug-ui'
+      if (c === 'bug logic') return 'cat-bug-logic'
+      if (c === 'bug api') return 'cat-bug-api'
+      return ''
+    }
+
+    function setTaskStackDrawerOpen(open) {
+      state.taskStackOpen = Boolean(open)
+      const drawer = $('taskStackDrawer')
+      const backdrop = $('taskStackBackdrop')
+      if (drawer) drawer.classList.toggle('open', state.taskStackOpen)
+      if (backdrop) backdrop.classList.toggle('open', state.taskStackOpen)
+    }
+
+    function renderTaskStack(tasks) {
+      const drawer = $('taskStackDrawer')
+      const listEl = $('taskStackList')
+      const countEl = $('taskStackCount')
+      const btnCountEl = $('taskStackBtnCount')
+      const summaryEl = $('taskStackSummary')
+      if (!drawer || !listEl) return
+
+      const pending = (tasks || [])
+        .filter((t) => t.status === 'todo' || t.status === 'in_progress')
+        .sort((a, b) => (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999))
+
+      if (btnCountEl) btnCountEl.textContent = String(pending.length)
+      if (countEl) countEl.textContent = `${pending.length} pending`
+
+      const summary = state.tasksStore?.stackSummary || ''
+      if (summaryEl) {
+        summaryEl.style.display = summary ? 'block' : 'none'
+        summaryEl.textContent = summary
+      }
+
+      listEl.innerHTML = ''
+      if (!pending.length) {
+        listEl.innerHTML = `<div style="padding:28px 16px;text-align:center;color:var(--muted);font-size:12px;">Chưa có task pending nào trong ngăn xếp.</div>`
+        return
+      }
+
+      pending.forEach((t, idx) => {
+        const row = document.createElement('div')
+        row.className = `task-stack-item ${idx === 0 ? 'is-top' : ''}`
+        row.innerHTML = `
+          <span class="task-stack-num">#${idx + 1}</span>
+          <div class="task-stack-main">
+            <div class="task-stack-row1">
+              <span class="task-code">${escapeHtml(t.code)}</span>
+              <span class="pill task-cat-pill ${catBadgeClass(t.category)}">${escapeHtml(t.category || 'New Design')}</span>
+              <span class="task-prio ${escapeHtml(t.priority || 'medium')}">${escapeHtml(t.priority || 'medium')}</span>
+            </div>
+            <div class="task-stack-name" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+            ${t.stackReason ? `<div class="task-stack-reason">↳ ${escapeHtml(t.stackReason)}</div>` : ''}
+          </div>
+          <div class="task-stack-actions">
+            <button type="button" class="icon-btn" data-sact="up" title="Đẩy lên trước" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button type="button" class="icon-btn" data-sact="down" title="Đẩy xuống sau" ${idx === pending.length - 1 ? 'disabled' : ''}>↓</button>
+            <button type="button" class="btn-xs btn-primary" data-sact="start" style="height:26px;padding:0 9px;">▶</button>
+          </div>
+        `
+        row.addEventListener('click', async (e) => {
+          const btn = e.target.closest('[data-sact]')
+          const sact = btn?.dataset?.sact
+          if (!sact) return
+          if (sact === 'start') {
+            setTaskStackDrawerOpen(false)
+            pickAndStartTask(t, true)
+            return
+          }
+          const ids = pending.map((x) => x.id)
+          const swapIdx = sact === 'up' ? idx - 1 : idx + 1
+          if (swapIdx < 0 || swapIdx >= ids.length) return
+          ;[ids[idx], ids[swapIdx]] = [ids[swapIdx], ids[idx]]
+          const doneIds = (tasks || []).filter((x) => x.status === 'done').map((x) => x.id)
+          const res = await apiJson('/api/tasks/reorder', {
+            method: 'POST',
+            body: JSON.stringify({ orderedIds: [...ids, ...doneIds] })
+          })
+          if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
+        })
+        listEl.appendChild(row)
+      })
+    }
+
+    function renderTaskStackChat() {
+      const logEl = $('taskStackChatLog')
+      if (!logEl) return
+      const msgs = state.taskStackChat || []
+      if (!msgs.length) {
+        logEl.style.display = 'none'
+        logEl.innerHTML = ''
+        return
+      }
+      logEl.style.display = 'flex'
+      logEl.innerHTML = msgs.map((m) => m.role === 'user'
+        ? `<div class="task-stack-msg user">${escapeHtml(m.text)}</div>`
+        : `<div class="task-stack-msg ai"><div class="task-stack-msg-tag">✦ SCALVIS</div>${escapeHtml(m.text)}</div>`
+      ).join('')
+      logEl.scrollTop = logEl.scrollHeight
+    }
+
+    async function optimizeTaskStackWithAi(instruction = '', mode = '') {
+      const btn = $('btnOptimizeTaskStack')
+      const topBtn = $('btnOptimizeTaskStackTop')
+      const sendBtn = $('btnSendTaskStackChat')
+      const inputEl = $('taskStackChatInput')
+      const cleanInstruction = String(instruction || '').trim()
+      const resolvedMode = mode || (cleanInstruction ? 'chat' : 'optimize')
+      if (cleanInstruction) {
+        state.taskStackChat.push({ role: 'user', text: cleanInstruction })
+        renderTaskStackChat()
+        if (inputEl) inputEl.value = ''
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang xử lý...' }
+      if (topBtn) { topBtn.disabled = true; topBtn.textContent = 'Đang xử lý...' }
+      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '...' }
+      setTaskJobRunning(true, resolvedMode === 'chat' ? `AI đang trả lời: ${cleanInstruction}` : 'AI đang đọc toàn bộ list task từ A-Z để tối ưu thứ tự (tránh conflict & thiếu code main)...')
+      try {
+        const res = await apiJson('/api/tasks/optimize-order', {
+          method: 'POST',
+          body: JSON.stringify({
+            model: $('modelSelect')?.value || '',
+            mode: resolvedMode,
+            instruction: cleanInstruction,
+            chatHistory: state.taskStackChat.slice(-8)
+          })
+        })
+        if (res.store && res.reordered !== false) {
+          state.tasksStore = res.store
+          renderTasksBoard()
+          setTaskStackDrawerOpen(true)
+        }
+        if (cleanInstruction || res.reply) {
+          state.taskStackChat.push({ role: 'ai', text: res.reply || res.summary || 'Đã xử lý yêu cầu.' })
+          renderTaskStackChat()
+        }
+      } catch (err) {
+        if (cleanInstruction) {
+          state.taskStackChat.push({ role: 'ai', text: `Lỗi: ${err.message || 'Không thể xử lý yêu cầu.'}` })
+          renderTaskStackChat()
+        } else {
+          alert(err.message || 'Không thể tối ưu thứ tự task.')
+        }
+      } finally {
+        setTaskJobRunning(false)
+        const sparkle = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.8L18.5 9.5l-4.7 1.7L12 16l-1.8-4.8L5.5 9.5l4.7-1.7L12 3z" /></svg>`
+        if (btn) { btn.disabled = false; btn.innerHTML = `${sparkle} AI Sắp Xếp A→Z` }
+        if (topBtn) { topBtn.disabled = false; topBtn.innerHTML = `${sparkle} Sắp xếp A→Z` }
+        if (sendBtn) {
+          sendBtn.disabled = false
+          sendBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>`
+        }
+      }
+    }
+
+    document.querySelectorAll('#taskStackChips [data-stack-prompt]').forEach((chip) => {
+      chip.onclick = () => optimizeTaskStackWithAi(chip.dataset.stackPrompt, chip.dataset.stackMode || 'chat')
+    })
+
+    $('btnOptimizeTaskStack').onclick = () => optimizeTaskStackWithAi('', 'optimize')
+    $('btnOptimizeTaskStackTop').onclick = () => optimizeTaskStackWithAi('', 'optimize')
+    $('btnSendTaskStackChat').onclick = () => {
+      const val = $('taskStackChatInput')?.value || ''
+      if (val.trim()) optimizeTaskStackWithAi(val, 'chat')
+    }
+    $('taskStackChatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        const val = $('taskStackChatInput')?.value || ''
+        if (val.trim()) optimizeTaskStackWithAi(val, 'chat')
+      }
+    })
+    $('btnOpenTaskStack').onclick = () => setTaskStackDrawerOpen(!state.taskStackOpen)
+    $('btnCloseTaskStack').onclick = () => setTaskStackDrawerOpen(false)
+    $('taskStackBackdrop').onclick = () => setTaskStackDrawerOpen(false)
+    function updateRunAllButtonsUi(label = '') {
+      const btn = $('btnRunAllStack')
+      const topBtn = $('btnRunAllStackTop')
+      if (state.stackAutoRunning) {
+        const txt = label || '■ Dừng Auto'
+        if (btn) { btn.textContent = txt; btn.classList.add('btn-danger') }
+        if (topBtn) { topBtn.textContent = txt; topBtn.classList.add('btn-danger') }
+      } else {
+        if (btn) { btn.textContent = '▶ Chạy hết (#1→N)'; btn.classList.remove('btn-danger') }
+        if (topBtn) { topBtn.textContent = '▶ Chạy hết'; topBtn.classList.remove('btn-danger') }
+      }
+    }
+
+    async function runAllTaskStack() {
+      if (state.stackAutoRunning) {
+        state.stackAutoStopRequested = true
+        if (state.runningRunId) stopActiveAgent(state.runningRunId)
+        updateRunAllButtonsUi('Đang dừng...')
+        return
+      }
+      if (state.runningRunId) {
+        alert('SCALVIS đang chạy một tác vụ khác. Vui lòng đợi xong hoặc bấm Stop trước.')
+        return
+      }
+      const queue = (state.tasksStore?.tasks || [])
+        .filter((t) => t.status === 'todo' || t.status === 'in_progress')
+        .sort((a, b) => (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999))
+      if (!queue.length) {
+        alert('Không còn task Todo / In Progress nào trong ngăn xếp.')
+        return
+      }
+
+      state.stackAutoRunning = true
+      state.stackAutoStopRequested = false
+      setTaskStackDrawerOpen(false)
+      switchCenterTab('ai')
+      updateRunAllButtonsUi(`■ Dừng (0/${queue.length})`)
+
+      let completed = 0
+      try {
+        for (let i = 0; i < queue.length; i++) {
+          if (state.stackAutoStopRequested) break
+          const latest = (state.tasksStore?.tasks || []).find((x) => x.id === queue[i].id) || queue[i]
+          if (latest.status === 'testing' || latest.status === 'done') {
+            completed++
+            continue
+          }
+          updateRunAllButtonsUi(`■ Dừng (${i + 1}/${queue.length} · ${latest.code})`)
+          if (latest.status === 'todo') {
+            try {
+              const r = await apiJson(`/api/tasks/${encodeURIComponent(latest.id)}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ status: 'in_progress' })
+              })
+              if (r.store) { state.tasksStore = r.store; renderTasksBoard() }
+            } catch { }
+          }
+
+          const ok = await runAgyPrompt(
+            buildTaskPrompt(latest),
+            `Task · ${latest.code} (${i + 1}/${queue.length})`,
+            null,
+            '',
+            { conversationId: '' }
+          )
+          await loadTasksStore()
+
+          if (!ok || state.stackAutoStopRequested) {
+            appendMessage('ai', 'SCALVIS · Auto Stack', `Đã dừng chạy tự động ngăn xếp tại **${latest.code}** (${completed}/${queue.length} task hoàn tất).`, true)
+            break
+          }
+
+          const after = (state.tasksStore?.tasks || []).find((x) => x.id === latest.id)
+          if (after && (after.status === 'todo' || after.status === 'in_progress')) {
+            try {
+              const r = await apiJson(`/api/tasks/${encodeURIComponent(after.id)}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ status: 'testing' })
+              })
+              if (r.store) { state.tasksStore = r.store; renderTasksBoard() }
+            } catch { }
+          }
+          completed++
+        }
+
+        if (!state.stackAutoStopRequested && completed === queue.length) {
+          appendMessage('ai', 'SCALVIS · Auto Stack', `✅ Đã chạy xong toàn bộ **${completed}/${queue.length}** task theo đúng thứ tự ngăn xếp và chuyển sang trạng thái **Testing**.`, true)
+        }
+      } finally {
+        state.stackAutoRunning = false
+        state.stackAutoStopRequested = false
+        updateRunAllButtonsUi()
+      }
+    }
+
+    $('btnRunAllStack').onclick = runAllTaskStack
+    $('btnRunAllStackTop').onclick = runAllTaskStack
+
+    $('btnStartTopStack').onclick = () => {
+      const pending = (state.tasksStore?.tasks || [])
+        .filter((t) => t.status === 'todo' || t.status === 'in_progress')
+        .sort((a, b) => (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999))
+      if (pending[0]) {
+        setTaskStackDrawerOpen(false)
+        pickAndStartTask(pending[0], true)
+      }
+    }
+
     $('btnStopTaskJob').onclick = () => stopActiveAgent(state.taskJobRunId)
     document.querySelectorAll('#taskFilterGroup [data-tfilter]').forEach((btn) => {
       btn.onclick = () => {
         state.taskFilter = btn.dataset.tfilter
+        renderTasksBoard()
+      }
+    })
+    document.querySelectorAll('#taskCategoryFilterGroup [data-tcfilter]').forEach((btn) => {
+      btn.onclick = () => {
+        state.taskCategoryFilter = btn.dataset.tcfilter
         renderTasksBoard()
       }
     })
@@ -7080,16 +8581,30 @@
       reader.readAsDataURL(file)
     })
     $('btnPreviewReload').onclick = () => checkAndLoadPreview(true)
+    $('btnPreviewClearPort').onclick = clearPreviewPort
+    $('btnPreviewClearPortOffline').onclick = clearPreviewPort
+    $('btnPreviewLogin').onclick = (e) => {
+      e.stopPropagation()
+      const list = $('previewLoginList')
+      list.hidden = !list.hidden
+    }
+    document.addEventListener('click', (e) => {
+      const menu = $('previewLoginMenu')
+      const list = $('previewLoginList')
+      if (menu && list && !menu.contains(e.target)) list.hidden = true
+    })
     $('btnRetryPreview').onclick = () => checkAndLoadPreview(true)
     $('btnPreviewExternal').onclick = () => openExternalUrl($('previewUrlInput').value.trim())
     $('previewUrlInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') checkAndLoadPreview(true)
     })
     $('btnPreviewViewport').onclick = () => {
-      const frame = $('previewFrame')
-      const isMob = frame.classList.toggle('mobile')
+      const isMob = $('previewStage').classList.toggle('mobile')
       $('btnPreviewViewport').textContent = isMob ? 'Mobile 400px' : 'Desktop'
     }
+    $('btnPreviewZoomOut').onclick = () => setPreviewZoom((state.previewZoom || 1) - 0.1)
+    $('btnPreviewZoomIn').onclick = () => setPreviewZoom((state.previewZoom || 1) + 0.1)
+    $('btnPreviewZoomReset').onclick = () => setPreviewZoom(1)
     $('btnStartDevServer').onclick = async () => {
       $('previewStatusText').textContent = 'Starting dev...'
       await apiJson('/api/preview/start', { method: 'POST', body: '{}' })
@@ -7192,6 +8707,7 @@
       if (state.runningRunId) return
       if (!confirm('Xóa toàn bộ hội thoại đã lưu trên máy?')) return
       await apiJson('/api/chat/history', { method: 'DELETE' }).catch(() => { })
+      state.lastRun = null
       clearTimeout(chatSave.timer)
       chatSave.pendingSince = 0
       $('chatInner').querySelectorAll(':scope > .msg-card, :scope > .orbit-live-card').forEach((el) => el.remove())
@@ -7501,7 +9017,7 @@
     $('btnMobileSessions').onclick = () => { closeMobileDrawers(); $('btnConversations').click() }
     $('btnMobileAccounts').onclick = () => { closeMobileDrawers(); openAccountsModal() }
     $('btnAccounts').onclick = openAccountsModal
-    $('btnQuota').onclick = openQuotaModal
+    $('btnQuota').onclick = () => openQuotaModal()
 
     async function refreshAccountsBadge() {
       try {
@@ -7589,7 +9105,10 @@
         { key: 'figma', title: 'Figma', desc: 'Chụp thiết kế để đối chiếu UI với localhost', icon: ICONS.figma, bg: 'linear-gradient(135deg,#1E1E1E,#3F3F46)', url: state.config?.figmaLinks?.[0]?.url || 'https://www.figma.com/' }
       ]
 
-      const agyReady = () => Boolean(state.quota?.ok && state.quota.groups.some((g) => !isGroupBlocked(g)))
+      const agyReady = () => {
+        const q = quotaFor('agy')
+        return Boolean(q?.ok && q.groups.some((g) => !isGroupBlocked(g)))
+      }
 
       const headlessCard = (r) => {
         const ok = view.acc.supported && view.acc.accounts?.[r.key]
@@ -7610,7 +9129,7 @@
       }
 
       const agyCard = () => {
-        const q = state.quota
+        const q = quotaFor('agy')
         const anyBlocked = q?.ok && q.groups.some((g) => isGroupBlocked(g) || g.low)
         const st = !q ? { cls: 'idle', label: 'ĐANG ĐỌC' } : !q.ok ? { cls: 'err', label: 'OFFLINE' } : !agyReady() ? { cls: 'err', label: 'HẾT QUOTA' } : anyBlocked ? { cls: '', label: 'GIỚI HẠN' } : { cls: 'ok', label: 'ONLINE' }
         const minis = q?.ok
@@ -7732,7 +9251,7 @@
         if (qBtn) qBtn.onclick = () => {
           stopPoll()
           closeModal()
-          openQuotaModal()
+          openQuotaModal('agy')
         }
         const saveBtn = $('btnBotSave')
         if (saveBtn) saveBtn.onclick = () => {
@@ -7790,7 +9309,7 @@
       if (modalEl) modalEl.style.maxWidth = '780px'
       state.connRerender = () => { if ($('connWrap')) render() }
       render()
-      refreshQuota(false).then(() => state.connRerender?.())
+      refreshQuota(false, 'agy').then(() => state.connRerender?.())
 
       if (!acc.supported) return
       let prevAccJson = JSON.stringify(acc.accounts || {})

@@ -29,6 +29,7 @@
       "electron-headless.cjs",
       "server.mjs",
       "agy-quota.mjs",
+      "engine-quota.mjs",
       "agent-cli.mjs",
       "discord-media.mjs",
       "chat-memory.mjs",

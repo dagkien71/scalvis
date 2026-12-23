@@ -4,11 +4,14 @@ import path from 'node:path'
 
 export const AGENT_ENGINES = {
   agy: { id: 'agy', label: 'Antigravity (agy)', defaultModel: 'gemini-4-hydrogen-high' },
-  cursor: { id: 'cursor', label: 'Cursor Agent', defaultModel: 'auto' }
+  cursor: { id: 'cursor', label: 'Cursor Agent', defaultModel: 'auto' },
+  opencode: { id: 'opencode', label: 'OpenCode', defaultModel: 'auto' }
 }
 
 export function normalizeEngine(value) {
-  return value === 'cursor' ? 'cursor' : 'agy'
+  if (value === 'cursor') return 'cursor'
+  if (value === 'opencode') return 'opencode'
+  return 'agy'
 }
 
 const VERSION_DIR_RE = /^\d{4}\.\d{1,2}\.\d{1,2}(-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$/
@@ -209,4 +212,243 @@ export function createCursorTranslator() {
     }
     return out
   }
+}
+
+// OpenCode V2 ships a real platform binary, installed by `npm i -g @opencode/cli` into
+// <prefix>/node_modules/@opencode/cli/bin/opencode.exe (npm's global shims in <prefix> are .cmd/.ps1).
+export function resolveOpencodeCli(configured = '', { env = process.env, platform = process.platform } = {}) {
+  const isWin = platform === 'win32'
+  const exeName = isWin ? 'opencode.exe' : 'opencode'
+  const isExe = (p) => {
+    try {
+      const st = fs.statSync(p)
+      return st.isFile() && st.size > 0 && path.basename(p).toLowerCase() === exeName
+    } catch { return false }
+  }
+  const fromDir = (dir) => {
+    if (!dir) return ''
+    const tries = [
+      path.join(dir, exeName),
+      path.join(dir, 'bin', exeName),
+      path.join(dir, 'node_modules', '@opencode', 'cli', 'bin', exeName),
+      path.join(dir, 'node_modules', 'opencode-ai', 'bin', exeName)
+    ]
+    return tries.find(isExe) || ''
+  }
+  const result = (exe, source) => ({ exe, path: exe, version: opencodeVersion(exe), source })
+
+  if (configured) {
+    let st = null
+    try { st = fs.statSync(configured) } catch { }
+    if (st?.isFile()) {
+      if (isExe(configured)) return result(configured, 'configured')
+      // npm .cmd/.ps1 shim or any other launcher next to the package: resolve the real binary beside it.
+      const found = fromDir(path.dirname(configured))
+      return found ? result(found, 'configured') : null
+    }
+    if (st?.isDirectory()) {
+      const found = fromDir(configured)
+      return found ? result(found, 'configured') : null
+    }
+    return null
+  }
+
+  const roots = []
+  if (env.APPDATA) roots.push(path.join(env.APPDATA, 'npm'))
+  if (env.npm_config_prefix) roots.push(env.npm_config_prefix)
+  if (env.LOCALAPPDATA) {
+    roots.push(path.join(env.LOCALAPPDATA, 'Programs', 'opencode'))
+    roots.push(path.join(env.LOCALAPPDATA, 'opencode'))
+    roots.push(path.join(env.LOCALAPPDATA, 'npm'))
+  }
+  const home = env.USERPROFILE || env.HOME
+  if (home) {
+    roots.push(path.join(home, '.opencode', 'bin'))
+    roots.push(path.join(home, '.opencode'))
+    roots.push(path.join(home, '.local', 'bin'))
+    roots.push(path.join(home, 'AppData', 'Roaming', 'npm'))
+  }
+  for (const root of roots) {
+    const found = fromDir(root)
+    if (found) return result(found, 'default')
+  }
+  const rawPath = env.PATH || env.Path || ''
+  for (const dir of String(rawPath).split(path.delimiter)) {
+    if (!dir) continue
+    const p = path.join(dir, exeName)
+    if (isExe(p)) return result(p, 'path')
+  }
+  return null
+}
+
+function opencodeVersion(exe) {
+  const dirs = [path.dirname(path.dirname(exe)), path.dirname(exe)]
+  for (const dir of dirs) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+      if (pkg && typeof pkg.version === 'string' && /opencode/i.test(String(pkg.name || ''))) return pkg.version
+    } catch { }
+  }
+  return ''
+}
+
+// https://opencode.ai/docs/cli/#run — flags: --format json, --model provider/model, --session <id>, --agent <name>, --auto.
+// The prompt goes over stdin (no argv) to stay clear of the Windows 32k command-line cap.
+export function buildOpencodeArgs({ model, mode = 'auto', allowTools = true, conversationId = '', prompt = '', standalone = false, promptViaStdin = true } = {}) {
+  const args = ['run', '--format', 'json']
+  if (standalone) args.push('--standalone')
+  if (model && model !== 'auto') args.push('--model', model)
+  if (conversationId) args.push('--session', conversationId)
+  if (mode === 'plan' || !allowTools) args.push('--agent', 'plan')
+  args.push('--auto')
+  if (!promptViaStdin) args.push(String(prompt || ''))
+  return args
+}
+
+export function buildOpencodeEnv(baseEnv = process.env) {
+  return { ...baseEnv }
+}
+
+// `opencode models` prints one `provider/model` per line.
+export function parseOpencodeModels(stdout) {
+  const seen = new Set()
+  const models = []
+  for (const raw of String(stdout || '').split(/\r?\n/)) {
+    const line = raw.replace(/[\u200b-\u200d\ufeff]/g, '').trim()
+    if (!line || !/^[A-Za-z0-9][\w.-]*\/[\w./:@+-]+$/.test(line)) continue
+    if (seen.has(line)) continue
+    seen.add(line)
+    models.push({ id: line, label: line })
+  }
+  return models
+}
+
+export function curateOpencodeModels(models, { keep = [], limit = 150 } = {}) {
+  const out = models.slice(0, limit)
+  for (const id of keep) {
+    if (id && id !== 'auto' && !out.some((m) => m.id === id)) {
+      const found = models.find((m) => m.id === id)
+      if (found) out.push(found)
+    }
+  }
+  return out
+}
+
+// Translates `opencode run --format json` NDJSON (one `{ type, timestamp, sessionID, ... }` per line)
+// into the agy event shape the rest of SCALVIS already understands. Call the returned `finish(code)`
+// after the process closes: OpenCode emits no final result event, it just exits.
+export function createOpencodeTranslator() {
+  let sessionId = ''
+  let nextStep = 1
+  let replyStep = null
+  let thinkStep = null
+  let allText = ''
+  let initSent = false
+  let errorText = ''
+  const startedAt = Date.now()
+  let finished = false
+  const tokens = { input: 0, output: 0, reasoning: 0, cacheRead: 0, cacheWrite: 0 }
+  const toolSteps = new Map()
+
+  const step = (patch) => ({ event: 'step_update', conversation_id: sessionId, step_update: patch })
+  const closeOpen = (out) => {
+    if (thinkStep !== null) {
+      out.push(step({ step_index: thinkStep, step_type: 'thinking', state: 'DONE' }))
+      thinkStep = null
+    }
+    if (replyStep !== null) {
+      out.push(step({ step_index: replyStep, step_type: 'agent_response', state: 'DONE' }))
+      replyStep = null
+    }
+  }
+  const addTokens = (t) => {
+    if (!t || typeof t !== 'object') return
+    tokens.input += Number(t.input || 0)
+    tokens.output += Number(t.output || 0)
+    tokens.reasoning += Number(t.reasoning || 0)
+    tokens.cacheRead += Number(t.cache?.read ?? t.cacheRead ?? 0)
+    tokens.cacheWrite += Number(t.cache?.write ?? t.cacheWrite ?? 0)
+  }
+
+  const translate = (ev) => {
+    const out = []
+    if (!ev || typeof ev !== 'object') return out
+    if (ev.sessionID) sessionId = String(ev.sessionID)
+    if (sessionId && !initSent) {
+      initSent = true
+      out.push({ event: 'init', conversation_id: sessionId })
+    }
+    const part = ev.part && typeof ev.part === 'object' ? ev.part : {}
+    if (ev.type === 'text') {
+      // text parts are already deltas (OpenCode prints text.slice(previous.length)).
+      const delta = String(part.text || '')
+      if (!delta) return out
+      if (thinkStep !== null) {
+        out.push(step({ step_index: thinkStep, step_type: 'thinking', state: 'DONE' }))
+        thinkStep = null
+      }
+      if (replyStep === null) replyStep = nextStep++
+      allText += delta
+      out.push(step({ step_index: replyStep, step_type: 'agent_response', state: 'ACTIVE', text_delta: delta }))
+    } else if (ev.type === 'reasoning') {
+      if (thinkStep === null) {
+        thinkStep = nextStep++
+        out.push(step({ step_index: thinkStep, step_type: 'thinking', state: 'ACTIVE' }))
+      }
+    } else if (ev.type === 'tool_use') {
+      closeOpen(out)
+      const id = String(part.id || part.partID || `t${nextStep}`)
+      const name = String(part.tool || 'tool')
+      const input = part.state?.input && typeof part.state.input === 'object' ? part.state.input : {}
+      let idx = toolSteps.get(id)
+      if (idx === undefined) {
+        idx = nextStep++
+        toolSteps.set(id, idx)
+      }
+      const failed = part.state?.status === 'error'
+      const start = Number(part.state?.time?.start)
+      const end = Number(part.state?.time?.end)
+      out.push(step({
+        step_index: idx,
+        step_type: 'tool',
+        state: failed ? 'ERROR' : 'DONE',
+        tool_name: name,
+        tool_info: { parameters: input },
+        duration_seconds: start && end ? Math.max(0, (end - start) / 1000) : undefined
+      }))
+    } else if (ev.type === 'step_finish') {
+      addTokens(part.tokens)
+      closeOpen(out)
+    } else if (ev.type === 'error') {
+      const message = ev.error?.message || (typeof ev.error === 'string' ? ev.error : '')
+      if (message) errorText = errorText ? `${errorText}\n${message}` : String(message)
+    }
+    return out
+  }
+
+  translate.finish = (code = 0) => {
+    const out = []
+    if (finished) return out
+    finished = true
+    closeOpen(out)
+    const failed = Boolean(errorText) || (Number.isFinite(Number(code)) && Number(code) !== 0)
+    const total = tokens.input + tokens.output + tokens.reasoning + tokens.cacheRead + tokens.cacheWrite
+    out.push({
+      event: 'result',
+      conversation_id: sessionId,
+      result: {
+        status: failed ? 'ERROR' : 'SUCCESS',
+        response: allText.trim() ? allText : '',
+        error: failed ? (errorText || `OpenCode exited with code ${code}`) : undefined,
+        duration_seconds: (Date.now() - startedAt) / 1000,
+        usage: {
+          total_tokens: total,
+          thinking_tokens: tokens.reasoning
+        }
+      }
+    })
+    return out
+  }
+
+  return translate
 }
