@@ -7785,6 +7785,151 @@
       padding-top: 6px;
       border-top: 1px dashed #E2E8F0;
     }
+
+    /* === Clean Apple / Linear Settings Modal === */
+    .modal-head h3, #modalTitle {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif !important;
+      font-size: 16.5px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.01em !important;
+      color: #0F172A !important;
+    }
+    .set-shell {
+      display: grid;
+      grid-template-columns: 186px minmax(0, 1fr);
+      gap: 20px;
+      min-height: 410px;
+    }
+    @media (max-width: 720px) {
+      .set-shell { grid-template-columns: 1fr; gap: 14px; }
+    }
+    .set-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      align-self: stretch;
+    }
+    .set-nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 9px 11px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #475569;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .set-nav-btn:hover { background: #EEF2FF; color: #1E293B; }
+    .set-nav-btn.active {
+      background: #FFFFFF;
+      color: var(--brand);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+    .set-nav-foot {
+      margin-top: auto;
+      padding: 10px 8px 4px;
+      border-top: 1px solid #E2E8F0;
+      font-size: 11.5px;
+      color: #64748B;
+      line-height: 1.45;
+    }
+    .set-content {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .set-panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .set-panel.active { display: flex; }
+    .set-panel-head {
+      padding-bottom: 10px;
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .set-panel-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .set-panel-desc {
+      font-size: 13px;
+      color: #64748B;
+      margin-top: 2px;
+    }
+    .set-card-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      background: #FAFBFD;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+    }
+    .set-shell .field label {
+      font-size: 12.5px !important;
+      font-weight: 600 !important;
+      color: #334155 !important;
+      margin-bottom: 5px !important;
+      display: block;
+    }
+    .set-shell input[type="text"],
+    .set-shell input[type="url"],
+    .set-shell input[type="number"] {
+      height: 36px !important;
+      padding: 0 11px !important;
+      font-size: 13.5px !important;
+      border-radius: 9px !important;
+      border: 1px solid #CBD5E1 !important;
+      background: #FFFFFF !important;
+      color: #0F172A !important;
+    }
+    .set-shell input:focus {
+      border-color: var(--brand) !important;
+      box-shadow: 0 0 0 3px rgba(54, 73, 155, 0.10) !important;
+      outline: none !important;
+    }
+    .set-shell .set-toggles {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 8px !important;
+    }
+    .set-shell .set-toggle {
+      padding: 9px 12px !important;
+      border-radius: 10px !important;
+      border: 1px solid #E2E8F0 !important;
+      background: #FFFFFF !important;
+      font-size: 13.5px !important;
+      font-weight: 500 !important;
+      color: #1E293B !important;
+    }
+    .set-shell .engine-grid {
+      display: grid !important;
+      grid-template-columns: 1fr 1fr !important;
+      gap: 10px !important;
+    }
+    .set-shell .engine-card {
+      padding: 11px 12px !important;
+      border-radius: 11px !important;
+      border: 1.5px solid #E2E8F0 !important;
+      background: #FFFFFF !important;
+    }
+    .set-shell .engine-card.active {
+      border-color: var(--brand) !important;
+      background: #F5F7FF !important;
+      box-shadow: 0 4px 12px rgba(54, 73, 155, 0.10) !important;
+    }
     .task-list-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
     .task-list-title {
       font-size: 14px;
@@ -8031,7 +8176,7 @@
       </button>
 
       <div class="titlebar-right">
-        <div class="autopilot-split">
+        <div class="autopilot-split" style="display:none;">
           <button class="btn-xs btn-autopilot" id="btnAutopilot"
             title="Launch autonomous A→Z flow with on-screen AI cursor">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -10696,92 +10841,124 @@
           <span class="conn-icon" style="background:${bg};">${icon}</span>
           <span class="engine-meta"><span class="engine-name">${name}</span><span class="engine-sub" id="engSub_${id}">Đang kiểm tra…</span></span>
         </label>`
+      const sIco = (d) => `<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
       openModal(
-        'Settings',
+        'Cài đặt SCALVIS',
         `
-          <div class="conn-hero">
-            <div style="position:relative;z-index:1;">
-              <div class="conn-hero-title">SYSTEM CONFIG</div>
-              <div class="conn-hero-sub" id="setHeroSub">${escapeHtml((cfg.workspacePath || 'Chưa chọn workspace').split(/[/\\]/).pop())} · ${escapeHtml(engineLabel(prevEngine))}</div>
-            </div>
-            <div class="conn-hero-score" id="setHeroEngine" style="font-size:15px;">${prevEngine === 'cursor' ? 'CURSOR' : prevEngine === 'opencode' ? 'OPENCODE' : prevEngine === 'codex' ? 'CODEX' : 'AGY'}</div>
-          </div>
+          <div class="set-shell">
+            <nav class="set-nav" id="settingsNav">
+              <button type="button" class="set-nav-btn active" data-spanel="engine">${sIco('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>')} Agent Engine</button>
+              <button type="button" class="set-nav-btn" data-spanel="workspace">${sIco('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>')} Workspace</button>
+              <button type="button" class="set-nav-btn" data-spanel="deploy">${sIco('<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>')} Git &amp; Deploy</button>
+              <button type="button" class="set-nav-btn" data-spanel="update">${sIco('<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>')} Cập nhật App</button>
+              <div class="set-nav-foot">
+                <div style="font-weight:700;color:#0F172A;" id="setHeroEngine">${prevEngine === 'cursor' ? 'Cursor Agent' : prevEngine === 'opencode' ? 'OpenCode' : prevEngine === 'codex' ? 'Codex CLI' : 'Antigravity'}</div>
+                <div id="setHeroSub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml((cfg.workspacePath || 'Chưa chọn workspace').split(/[/\\]/).pop())}</div>
+              </div>
+            </nav>
 
-          <div class="set-cols">
-            <div style="display:flex;flex-direction:column;gap:12px;">
-              <div class="set-sec" style="margin-top:0;">
-                <div class="set-sec-head">AGENT ENGINE</div>
+            <div class="set-content">
+              <!-- Panel 1: Agent Engine -->
+              <div class="set-panel active" data-spanel-body="engine">
+                <div class="set-panel-head">
+                  <div class="set-panel-title">Agent Engine</div>
+                  <div class="set-panel-desc">Chọn CLI AI chính để thực thi lệnh cho PM, BA, DEV, QA &amp; OPS.</div>
+                </div>
                 <div class="engine-grid">
-                  ${engineCard('agy', 'AG', 'linear-gradient(135deg,#4285F4,#9B72CB)', 'Antigravity')}
+                  ${engineCard('agy', 'AG', 'linear-gradient(135deg,#4285F4,#7C3AED)', 'Antigravity')}
                   ${engineCard('cursor', 'CU', 'linear-gradient(135deg,#0F172A,#475569)', 'Cursor Agent')}
                   ${engineCard('opencode', 'OC', 'linear-gradient(135deg,#0EA5E9,#0F172A)', 'OpenCode')}
                   ${engineCard('codex', 'CX', 'linear-gradient(135deg,#10A37F,#064E3B)', 'Codex CLI')}
                 </div>
-                <div class="field" id="sAgyWrap" style="margin-top:8px;${prevEngine === 'agy' ? '' : 'display:none;'}">
-                  <input id="sAgy" type="text" value="${escapeHtml(cfg.agyExePath || '')}" placeholder="agy.exe — để trống để tự dò ~/.gemini/bin/agy.exe" />
-                </div>
-                <div class="field" id="sCursorWrap" style="margin-top:8px;${prevEngine === 'cursor' ? '' : 'display:none;'}">
-                  <input id="sCursor" type="text" value="${escapeHtml(cfg.cursorAgentPath || '')}" placeholder="Thư mục cursor-agent — để trống để tự dò %LOCALAPPDATA%\\cursor-agent" />
-                </div>
-                <div class="field" id="sOpencodeWrap" style="margin-top:8px;${prevEngine === 'opencode' ? '' : 'display:none;'}">
-                  <input id="sOpencode" type="text" value="${escapeHtml(cfg.opencodeCliPath || '')}" placeholder="opencode.exe — để trống để tự dò %APPDATA%\\npm\\node_modules\\@opencode\\cli\\bin\\opencode.exe" />
-                </div>
-                <div class="field" id="sCodexWrap" style="margin-top:8px;${prevEngine === 'codex' ? '' : 'display:none;'}">
-                  <input id="sCodex" type="text" value="${escapeHtml(cfg.codexCliPath || '')}" placeholder="codex.exe — để trống để tự dò @openai/codex hoặc PATH" />
-                </div>
-              </div>
-
-              <div class="set-sec" style="margin-top:0;">
-                <div class="set-sec-head">WORKSPACE</div>
-                <div class="field">
-                  <div class="set-inline">
-                    <input id="sRepo" type="text" value="${escapeHtml(cfg.workspacePath || '')}" placeholder="Thư mục project (git)…" />
-                    <button type="button" class="btn-xs" id="btnPickRepo">Chọn…</button>
+                <div class="set-card-group">
+                  <div class="field" id="sAgyWrap" style="margin:0;${prevEngine === 'agy' ? '' : 'display:none;'}">
+                    <label>Đường dẫn Antigravity CLI</label>
+                    <input id="sAgy" type="text" value="${escapeHtml(cfg.agyExePath || '')}" placeholder="Để trống để tự dò ~/.gemini/bin/agy" />
+                  </div>
+                  <div class="field" id="sCursorWrap" style="margin:0;${prevEngine === 'cursor' ? '' : 'display:none;'}">
+                    <label>Đường dẫn Cursor Agent</label>
+                    <input id="sCursor" type="text" value="${escapeHtml(cfg.cursorAgentPath || '')}" placeholder="Để trống để tự dò cursor-agent" />
+                  </div>
+                  <div class="field" id="sOpencodeWrap" style="margin:0;${prevEngine === 'opencode' ? '' : 'display:none;'}">
+                    <label>Đường dẫn OpenCode CLI</label>
+                    <input id="sOpencode" type="text" value="${escapeHtml(cfg.opencodeCliPath || '')}" placeholder="Để trống để tự dò @opencode/cli" />
+                  </div>
+                  <div class="field" id="sCodexWrap" style="margin:0;${prevEngine === 'codex' ? '' : 'display:none;'}">
+                    <label>Đường dẫn Codex CLI</label>
+                    <input id="sCodex" type="text" value="${escapeHtml(cfg.codexCliPath || '')}" placeholder="Để trống để tự dò @openai/codex" />
+                  </div>
+                  <div class="set-toggles">
+                    ${toggle('sAutoSwitchCli', cfg.autoSwitchCli !== false, 'Tự động chuyển CLI (Agy ↔ Cursor ↔ OpenCode ↔ Codex) khi hết token')}
                   </div>
                 </div>
-                <div class="field" title="Tên/handle của bạn trên Discord, cách nhau dấu phẩy.">
-                  <label>Tôi là (tên trên Discord)</label>
-                  <input id="sIdentity" type="text" value="${escapeHtml(cfg.myIdentity || 'Kien, Kiên')}" placeholder="Kien, Kiên" />
+              </div>
+
+              <!-- Panel 2: Workspace -->
+              <div class="set-panel" data-spanel-body="workspace">
+                <div class="set-panel-head">
+                  <div class="set-panel-title">Workspace &amp; Phiên làm việc</div>
+                  <div class="set-panel-desc">Thư mục Git dự án, định danh Discord và giới hạn thời gian chạy AI.</div>
                 </div>
-                <div class="set-grid">
-                  <div class="field"><label>Localhost</label><input id="sLocal" type="url" value="${escapeHtml(cfg.localhostUrl || 'http://localhost:3000')}" /></div>
-                  <div class="field"><label>Timeout (p)</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(cfg.agentTimeoutMinutes ?? 30))}" /></div>
-                  <div class="field"><label>Cache (p)</label><input id="sCooldown" type="number" min="0" max="240" value="${escapeHtml(String(cfg.fastScanCooldownMinutes ?? 10))}" /></div>
+                <div class="set-card-group">
+                  <div class="field" style="margin:0;">
+                    <label>Thư mục dự án (Git Repository)</label>
+                    <div class="set-inline">
+                      <input id="sRepo" type="text" value="${escapeHtml(cfg.workspacePath || '')}" placeholder="Chọn thư mục project (git)…" />
+                      <button type="button" class="btn-xs" id="btnPickRepo" style="height:36px;padding:0 14px;">Chọn…</button>
+                    </div>
+                  </div>
+                  <div class="field" style="margin:0;" title="Tên/handle của bạn trên Discord, cách nhau dấu phẩy.">
+                    <label>Tên định danh của bạn trên Discord</label>
+                    <input id="sIdentity" type="text" value="${escapeHtml(cfg.myIdentity || 'Kien, Kiên')}" placeholder="Kien, Kiên" />
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label>Localhost Preview URL</label>
+                    <input id="sLocal" type="url" value="${escapeHtml(cfg.localhostUrl || 'http://localhost:3000')}" />
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="field" style="margin:0;"><label>Timeout Agent (phút)</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(cfg.agentTimeoutMinutes ?? 30))}" /></div>
+                    <div class="field" style="margin:0;"><label>Cache quét nhanh (phút)</label><input id="sCooldown" type="number" min="0" max="240" value="${escapeHtml(String(cfg.fastScanCooldownMinutes ?? 10))}" /></div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div style="display:flex;flex-direction:column;gap:12px;">
-              <div class="set-sec" style="margin-top:0;">
-                <div class="set-sec-head">AUTO-PILOT <button type="button" class="set-link" id="btnOpenApFromSettings">Tùy chỉnh A→Z →</button></div>
+              <!-- Panel 3: Git & Deploy -->
+              <div class="set-panel" data-spanel-body="deploy">
+                <div class="set-panel-head">
+                  <div class="set-panel-title">Git, Auto Ship &amp; Staging</div>
+                  <div class="set-panel-desc">Quy tắc kiểm tra code, đẩy nhánh develop và xác nhận trên Staging.</div>
+                </div>
                 <div class="set-toggles">
-                  ${toggle('sVerifyTask', ap.verifyAfterTask, 'Verify tsc + ESLint')}
-                  ${toggle('sConfirmPush', ap.confirmBeforePush, 'Xác nhận trước push')}
-                  ${toggle('sAutoPush', cfg.autoPilotGitPush !== false, 'Tự push + develop')}
-                  ${toggle('sAutoLaunch', cfg.autoPilotOnLaunch, 'Chạy A→Z khi mở app')}
-                  ${toggle('sAutoSwitchCli', cfg.autoSwitchCli !== false, 'Auto-Switch CLI (Agy ↔ Cursor ↔ OpenCode ↔ Codex) khi hết token')}
+                  ${toggle('sVerifyTask', ap.verifyAfterTask, 'Tự chạy Verify tsc + ESLint sau mỗi task')}
+                  ${toggle('sConfirmPush', ap.confirmBeforePush, 'Hỏi xác nhận trước khi git push')}
+                  ${toggle('sAutoPush', cfg.autoPilotGitPush !== false, 'Tự đẩy nhánh &amp; đồng bộ develop')}
+                  ${toggle('sAutoShipCheckMain', Boolean(cfg.autoShipCheckMain), 'Kiểm tra test-merge-main trước khi Auto Ship')}
+                  <input id="sAutoLaunch" type="checkbox" style="display:none;" />
+                </div>
+                <div class="set-card-group">
+                  <div class="field" style="margin:0;"><label>Channel #scalably-deployment URL</label><input id="sDeployChannel" type="url" value="${escapeHtml(cfg.deployChannelUrl || '')}" placeholder="https://discord.com/channels/..." /></div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="field" style="margin:0;"><label>Chờ trigger build (phút)</label><input id="sDeployWait" type="number" min="10" max="60" value="${Number(cfg.deployWaitMinutes || 12)}" /></div>
+                    <div class="field" style="margin:0;"><label>Auto Ship (số task PASS)</label><input id="sAutoShipBatchSize" type="number" min="1" max="20" value="${Number(cfg.autoShipBatchSize || 3)}" /></div>
+                  </div>
+                  <div class="field" style="margin:0;"><label>Staging Base URL</label><input id="sStagingBase" type="url" value="${escapeHtml(cfg.stagingBaseUrl || 'https://test-membership.scalably.com')}" /></div>
                 </div>
               </div>
 
-              <div class="set-sec" style="margin-top:0;">
-                <div class="set-sec-head">DEPLOY &amp; STAGING</div>
-                <div class="field"><label>Channel #scalably-deployment URL</label><input id="sDeployChannel" type="url" value="${escapeHtml(cfg.deployChannelUrl || '')}" placeholder="https://discord.com/channels/..." /></div>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;">
-                  <div class="field"><label>Chờ trigger build (phút)</label><input id="sDeployWait" type="number" min="10" max="60" value="${Number(cfg.deployWaitMinutes || 12)}" /></div>
-                  <div class="field"><label>Auto Ship (số task PASS)</label><input id="sAutoShipBatchSize" type="number" min="1" max="20" value="${Number(cfg.autoShipBatchSize || 3)}" /></div>
+              <!-- Panel 4: App Updates -->
+              <div class="set-panel" data-spanel-body="update">
+                <div class="set-panel-head">
+                  <div class="set-panel-title">Cập nhật ứng dụng</div>
+                  <div class="set-panel-desc">Kiểm tra phiên bản source mới và tự build bản cài đặt desktop.</div>
                 </div>
-                <div class="field"><label>Staging Base URL</label><input id="sStagingBase" type="url" value="${escapeHtml(cfg.stagingBaseUrl || 'https://test-membership.scalably.com')}" /></div>
-                <label class="chk-row" style="margin-top:6px;"><input id="sAutoShipCheckMain" type="checkbox" ${cfg.autoShipCheckMain ? 'checked' : ''} /><span>Kiểm tra <code>test-merge-main</code> trước khi Auto Ship (tắt để đẩy thẳng lên <code>develop</code>)</span></label>
-              </div>
-
-              <div class="set-sec" style="margin-top:0;">
-                <div class="set-sec-head">CẬP NHẬT APP</div>
-                <input id="sUpdateDir" type="hidden" value="${escapeHtml(cfg.updateDistDir || '')}" />
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                  <div class="conn-desc" id="updInfo" style="margin:0;flex:1;min-width:160px;">Đang kiểm tra bản mới…</div>
-                  <button type="button" class="btn-xs btn-primary" id="btnSelfBuildInstall" style="height:32px;padding:0 14px;flex-shrink:0;">🔨 Build &amp; Cập nhật</button>
+                <div class="set-card-group">
+                  <input id="sUpdateDir" type="hidden" value="${escapeHtml(cfg.updateDistDir || '')}" />
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                    <div class="conn-desc" id="updInfo" style="margin:0;flex:1;min-width:160px;font-size:13.5px;color:#334155;">Đang kiểm tra bản mới…</div>
+                    <button type="button" class="btn-xs btn-primary" id="btnSelfBuildInstall" style="height:34px;padding:0 16px;flex-shrink:0;">Build &amp; Cập nhật</button>
+                  </div>
+                  <pre id="selfBuildLog" style="display:none;margin-top:6px;max-height:140px;overflow:auto;background:#0F172A;color:#E2E8F0;padding:10px 12px;border-radius:10px;font-size:12px;white-space:pre-wrap;"></pre>
                 </div>
-                <pre id="selfBuildLog" style="display:none;margin-top:8px;max-height:110px;overflow:auto;background:#0F172A;color:#E2E8F0;padding:8px 10px;border-radius:9px;font-size:11px;white-space:pre-wrap;"></pre>
               </div>
             </div>
           </div>
@@ -10852,6 +11029,13 @@
         if (info.codex) fill('codex', info.codex.available, `● sẵn sàng${info.codex.version ? ` · ${info.codex.version}` : ''}`, 'chưa cài @openai/codex')
       }).catch(() => { })
       setTimeout(() => {
+        document.querySelectorAll('#settingsNav [data-spanel]').forEach((navBtn) => {
+          navBtn.onclick = () => {
+            const target = navBtn.dataset.spanel
+            document.querySelectorAll('#settingsNav [data-spanel]').forEach((b) => b.classList.toggle('active', b.dataset.spanel === target))
+            document.querySelectorAll('[data-spanel-body]').forEach((p) => p.classList.toggle('active', p.dataset.spanelBody === target))
+          }
+        })
         const btn = $('btnPickRepo')
         if (btn) {
           btn.onclick = async () => {
@@ -17114,7 +17298,6 @@
         { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>', label: 'Mở phòng Ops · Staging & Deploy', tag: 'Role', run: () => document.getElementById('tabOpsView')?.click() },
         { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>', label: 'Mở bảng Tasks', tag: 'Tasks', run: () => document.getElementById('tabTasksView')?.click() },
         { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>', label: 'Mở danh sách Chờ xác nhận', tag: 'View', run: () => document.getElementById('tabEscalationsView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', label: 'Chạy / Dừng Auto-Pilot A→Z', tag: 'Auto', run: () => document.getElementById('btnAutopilot')?.click() },
         { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>', label: 'Bật / Tắt Focus Mode (ẩn 2 thanh bên)', tag: 'View', run: () => document.getElementById('btnToggleSidebars')?.click() },
         { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>', label: 'Đóng / Mở thanh Git & Deploy', tag: 'Git', run: () => document.getElementById('btnToggleRightPanel')?.click() },
         { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: 'Mở Connections (Discord / MD / Figma)', tag: 'Modal', run: () => document.getElementById('btnAccounts')?.click() },
