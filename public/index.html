@@ -51,7 +51,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
       font-size: 14.5px;
       line-height: 1.55;
       color: var(--text);
@@ -2767,8 +2767,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      animation: hqFloat 4.4s ease-in-out infinite;
       cursor: pointer;
+    }
+    .hq-orb-pod.is-auto .hq-big-orb,
+    .hq-orb-pod.is-working .hq-big-orb,
+    .hq-orb-pod.is-pm .hq-big-orb {
+      animation: hqFloat 4.4s ease-in-out infinite;
     }
 
     .hq-big-orb:hover img {
@@ -2841,13 +2845,17 @@
     .hq-orb-pod.is-qa .hq-big-orb { animation-delay: 1.0s; }
     .hq-orb-pod.is-ops .hq-big-orb { animation-delay: 1.5s; }
 
+    /* Crisp HQ AI Orb Rings driven by continuous rAF inertia physics (zero glow, zero jerk) */
     .hq-big-orb::before {
       content: '';
       position: absolute;
       inset: -6px;
       border-radius: 50%;
-      border: 2px dashed rgba(99, 102, 241, 0.32);
-      animation: spin 16s linear infinite;
+      border: 2px dashed rgba(99, 102, 241, 0.34);
+      transform: rotate(var(--orb-r1, 0deg));
+      will-change: transform;
+      transition: border-color 0.25s ease, opacity 0.25s ease;
+      pointer-events: none;
     }
 
     .hq-big-orb::after {
@@ -2858,19 +2866,28 @@
       border: 2px solid transparent;
       border-top-color: #38BDF8;
       border-bottom-color: #6366F1;
-      opacity: 0.72;
-      animation: hqRingReverse 8s linear infinite;
+      opacity: 0.62;
+      transform: rotate(var(--orb-r2, 0deg));
+      will-change: transform;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
     }
 
-    .hq-orb-pod.is-ba .hq-big-orb::before { border-color: rgba(245, 158, 11, 0.35); }
+    .hq-orb-pod.is-ba .hq-big-orb::before { border-color: rgba(245, 158, 11, 0.38); }
     .hq-orb-pod.is-ba .hq-big-orb::after { border-top-color: #F59E0B; border-bottom-color: #FBBF24; }
-    .hq-orb-pod.is-qa .hq-big-orb::before { border-color: rgba(6, 182, 212, 0.35); }
+    .hq-orb-pod.is-qa .hq-big-orb::before { border-color: rgba(6, 182, 212, 0.38); }
     .hq-orb-pod.is-qa .hq-big-orb::after { border-top-color: #06B6D4; border-bottom-color: #10B981; }
-    .hq-orb-pod.is-ops .hq-big-orb::before { border-color: rgba(249, 115, 22, 0.38); }
+    .hq-orb-pod.is-ops .hq-big-orb::before { border-color: rgba(249, 115, 22, 0.42); }
     .hq-orb-pod.is-ops .hq-big-orb::after { border-top-color: #F97316; border-bottom-color: #FB7185; }
 
-    .hq-orb-pod.is-working .hq-big-orb::before { animation-duration: 2.2s; border-style: solid; border-color: transparent; border-left-color: #38BDF8; border-right-color: #6366F1; }
-    .hq-orb-pod.is-working .hq-big-orb::after { animation-duration: 1.4s; opacity: 1; }
+    .hq-orb-pod.is-auto .hq-big-orb::before,
+    .hq-orb-pod.is-working .hq-big-orb::before {
+      opacity: 0.92;
+    }
+    .hq-orb-pod.is-auto .hq-big-orb::after,
+    .hq-orb-pod.is-working .hq-big-orb::after {
+      opacity: 0.95;
+    }
 
     .hq-big-orb img {
       width: 104px;
@@ -3762,83 +3779,70 @@
 
     .ai-orb-ring {
       position: relative;
-      width: 112px;
-      height: 112px;
+      width: 132px;
+      height: 132px;
       display: grid;
       place-items: center;
       cursor: pointer;
       transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
+    /* Tactical HUD Radar — Outer slow-rotating dial */
     .ai-orb-ring::before {
       content: '';
       position: absolute;
-      inset: 4px;
-      border-radius: 32px;
-      background: conic-gradient(from 0deg, rgba(14, 165, 233, 0.55), rgba(54, 73, 155, 0.14), rgba(124, 58, 237, 0.45), rgba(14, 165, 233, 0.55));
-      filter: blur(9px);
-      opacity: 0.72;
-      animation: orbSpin 7.5s linear infinite;
-    }
-
-    .ai-orb-ring::after {
-      content: '';
-      position: absolute;
       inset: 2px;
-      border-radius: 28px;
-      border: 1.5px dashed rgba(14, 165, 233, 0.52);
-      animation: orbSpin 15s linear infinite reverse;
-    }
-
-    .ai-orb-wave {
-      position: absolute;
-      inset: 10px;
-      border-radius: 24px;
-      border: 1.5px solid rgba(56, 189, 248, 0.45);
-      animation: orbRadarWave 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(54, 73, 155, 0.34);
+      animation: orbSpin 18s linear infinite;
       pointer-events: none;
     }
 
-    @keyframes orbRadarWave {
-      0% {
-        transform: scale(0.86);
-        opacity: 0.75;
-      }
+    /* Tactical HUD Radar — Synced cyan/indigo conic sweep */
+    .ai-orb-ring::after {
+      content: '';
+      position: absolute;
+      inset: 12px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, rgba(14, 165, 233, 0.36) 0deg, rgba(99, 102, 241, 0.09) 70deg, transparent 112deg);
+      animation: orbSpin 2.2s linear infinite;
+      pointer-events: none;
+    }
 
-      100% {
-        transform: scale(1.42);
-        opacity: 0;
-      }
+    /* Tactical HUD Radar — Crisp leading radar arc */
+    .ai-orb-wave {
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      border: 2.5px solid transparent;
+      border-top-color: #0EA5E9;
+      border-right-color: #6366F1;
+      animation: orbSpin 2.2s linear infinite;
+      pointer-events: none;
+      z-index: 2;
     }
 
     .ai-orb-frame {
       position: relative;
-      z-index: 1;
-      width: 72px;
-      height: 72px;
-      border-radius: 18px;
+      z-index: 5;
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
       overflow: hidden;
-      background: #FFFFFF;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      box-shadow: 0 10px 28px rgba(54, 73, 155, 0.22), 0 0 18px rgba(14, 165, 233, 0.2);
-      animation: orbFloat 3s ease-in-out infinite;
+      background: transparent;
+      border: none;
+      box-shadow: 0 12px 28px rgba(23, 21, 71, 0.26);
     }
 
     .ai-orb-frame img {
       display: block;
       width: 100%;
       height: 100%;
-      border-radius: 16px;
+      border-radius: inherit;
     }
 
     .ai-orb-scan {
-      position: absolute;
-      left: -12%;
-      width: 124%;
-      height: 16px;
-      background: linear-gradient(180deg, transparent, rgba(14, 165, 233, 0.38) 50%, rgba(255, 255, 255, 0.75) 56%, transparent);
-      animation: orbScanBeam 2.4s ease-in-out infinite;
-      pointer-events: none;
+      display: none;
     }
 
     @keyframes orbFloat {
@@ -3911,48 +3915,37 @@
 
     .portal-stage {
       position: relative;
-      width: 176px;
-      height: 176px;
+      width: 184px;
+      height: 184px;
       display: grid;
       place-items: center;
     }
 
     .portal-stage .ai-orb-ring {
-      width: 158px;
-      height: 158px;
+      width: 176px;
+      height: 176px;
+    }
+
+    .portal-stage .ai-orb-ring::before {
+      inset: 4px;
+    }
+
+    .portal-stage .ai-orb-ring::after {
+      inset: 14px;
+    }
+
+    .portal-stage .ai-orb-wave {
+      inset: 12px;
     }
 
     .portal-stage .ai-orb-frame {
       width: 96px;
       height: 96px;
-      border-radius: 24px;
+      border-radius: 23px;
     }
 
     .portal-sonar {
-      position: absolute;
-      width: 120px;
-      height: 120px;
-      border-radius: 999px;
-      border: 1.5px solid rgba(14, 165, 233, 0.46);
-      animation: portalSonar 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-      pointer-events: none;
-    }
-
-    .portal-sonar.s2 {
-      animation-delay: 1.05s;
-      border-color: rgba(94, 104, 179, 0.34);
-    }
-
-    @keyframes portalSonar {
-      0% {
-        transform: scale(0.82);
-        opacity: 0.85;
-      }
-
-      100% {
-        transform: scale(1.72);
-        opacity: 0;
-      }
+      display: none;
     }
 
     .web-boot-splash.hidden {
@@ -5721,20 +5714,44 @@
       transition: outline-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    /* ---- AI reasoning (thinking) panel ---- */
+    /* ---- Unified AI Execution / Reasoning Panel (All 5 Rooms) ---- */
     .think-panel {
       position: relative;
-      margin: 2px 0 9px;
-      border-radius: 11px;
-      padding: 1px;
-      background: linear-gradient(120deg, rgba(54, 73, 155, 0.35), rgba(14, 165, 233, 0.55), rgba(168, 85, 247, 0.3));
+      margin: 2px 0 6px;
+      padding: 0;
+      min-width: 320px;
+      max-width: 100%;
+      border-radius: 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
       overflow: hidden;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .think-panel.active {
+      background: #F8FAFF;
+      border-color: #C7D2FE;
+    }
+
+    .think-panel.ok {
+      background: #F8FAFC;
+      border-color: #E2E8F0;
+    }
+
+    .think-panel.err {
+      background: #FFFBFB;
+      border-color: #FECACA;
+    }
+
+    .think-panel.quota {
+      background: #FFFDF5;
+      border-color: #FDE68A;
     }
 
     .think-inner {
       position: relative;
-      border-radius: 10px;
-      background: linear-gradient(180deg, #F8FBFF 0%, #FFFFFF 100%);
+      border-radius: 0;
+      background: transparent;
       overflow: hidden;
     }
 
@@ -5742,7 +5759,7 @@
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(90deg, transparent 0%, rgba(14, 165, 233, 0.08) 45%, rgba(14, 165, 233, 0.16) 50%, rgba(14, 165, 233, 0.08) 55%, transparent 100%);
+      background: linear-gradient(90deg, transparent 0%, rgba(59, 130, 246, 0.05) 45%, rgba(59, 130, 246, 0.11) 50%, rgba(59, 130, 246, 0.05) 55%, transparent 100%);
       transform: translateX(-100%);
       animation: thinkScan 2.2s ease-in-out infinite;
       pointer-events: none;
@@ -5757,14 +5774,19 @@
     .think-head {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
       width: 100%;
-      padding: 8px 11px;
-      background: none;
+      padding: 10px 12px;
+      background: transparent;
       border: 0;
       cursor: pointer;
       text-align: left;
       font: inherit;
+      transition: background 0.14s ease;
+    }
+
+    .think-head:hover {
+      background: rgba(15, 23, 42, 0.028);
     }
 
     .think-orb {
@@ -5773,38 +5795,36 @@
       height: 20px;
       flex-shrink: 0;
       border-radius: 50%;
-      background: radial-gradient(circle at 35% 35%, #E0F2FE 0%, #38BDF8 45%, #36499B 100%);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+      border: 2px solid #DBEAFE;
+      border-top-color: #2563EB;
+      background: transparent;
+      box-shadow: none;
+      animation: orbSpin 0.8s linear infinite;
     }
 
     .think-orb::after {
-      content: '';
-      position: absolute;
-      inset: -4px;
-      border-radius: 50%;
-      border: 1.5px solid transparent;
-      border-top-color: #0EA5E9;
-      border-right-color: rgba(168, 85, 247, 0.7);
-      animation: orbSpin 0.9s linear infinite;
-    }
-
-    .think-panel:not(.active) .think-orb::after {
-      animation: none;
-      border-color: rgba(14, 165, 233, 0.25);
+      display: none !important;
     }
 
     .think-panel.ok .think-orb {
-      background: radial-gradient(circle at 35% 35%, #D1FAE5 0%, #34D399 50%, #047857 100%);
-      box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+      border: none;
+      animation: none;
+      box-shadow: none;
+      background: #DCFCE7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23059669' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E") center/12px 12px no-repeat;
     }
 
     .think-panel.err .think-orb {
-      background: radial-gradient(circle at 35% 35%, #FFE4E6 0%, #FB7185 50%, #BE123C 100%);
-      box-shadow: 0 0 8px rgba(244, 63, 94, 0.45);
+      border: none;
+      animation: none;
+      box-shadow: none;
+      background: #FEE2E2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23DC2626' stroke-width='2.3' stroke-linecap='round'%3E%3Cline x1='4.5' y1='4.5' x2='11.5' y2='11.5'/%3E%3Cline x1='11.5' y1='4.5' x2='4.5' y2='11.5'/%3E%3C/svg%3E") center/12px 12px no-repeat;
     }
 
     .think-panel.quota .think-orb {
-      background: radial-gradient(circle at 35% 35%, #FEF3C7 0%, #FBBF24 50%, #B45309 100%);
+      border: none;
+      animation: none;
+      box-shadow: none;
+      background: #FEF3C7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23D97706' stroke-width='2.3' stroke-linecap='round'%3E%3Cline x1='8' y1='4.2' x2='8' y2='8.6'/%3E%3Ccircle cx='8' cy='11.5' r='0.9' fill='%23D97706' stroke='none'/%3E%3C/svg%3E") center/12px 12px no-repeat;
     }
 
     .think-title {
@@ -5812,21 +5832,39 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      line-height: 1.25;
+      gap: 1px;
+      line-height: 1.3;
     }
 
     .think-kicker {
-      font-family: 'Orbitron', 'Space Grotesk', sans-serif;
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.18em;
-      color: #0369A1;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif !important;
+      font-size: 13px !important;
+      font-weight: 650 !important;
+      letter-spacing: -0.01em !important;
+      text-transform: none !important;
+      color: #0F172A;
+    }
+
+    .think-panel.active .think-kicker {
+      color: #1D4ED8;
+    }
+
+    .think-panel.ok .think-kicker {
+      color: #0F172A;
+    }
+
+    .think-panel.err .think-kicker {
+      color: #B91C1C;
+    }
+
+    .think-panel.quota .think-kicker {
+      color: #B45309;
     }
 
     .think-now {
       font-size: 12px;
-      color: var(--text);
-      font-weight: 500;
+      color: #64748B;
+      font-weight: 450;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
@@ -5837,28 +5875,39 @@
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      color: var(--muted);
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #64748B;
     }
 
     .think-stat {
       padding: 2px 7px;
       border-radius: 6px;
-      background: rgba(54, 73, 155, 0.06);
-      border: 1px solid rgba(54, 73, 155, 0.1);
+      background: #F1F5F9;
+      border: none;
+      color: #475569;
+      font-weight: 500;
       white-space: nowrap;
     }
 
     .think-stat.timer {
-      color: #0369A1;
-      background: rgba(14, 165, 233, 0.08);
-      border-color: rgba(14, 165, 233, 0.2);
+      color: #475569;
+      background: #F1F5F9;
+    }
+
+    .think-panel.active .think-stat.timer {
+      color: #1D4ED8;
+      background: #EFF6FF;
     }
 
     .think-chev {
-      color: var(--muted);
-      transition: transform 0.18s ease;
+      color: #94A3B8;
+      flex-shrink: 0;
+      transition: transform 0.18s ease, color 0.14s ease;
+    }
+
+    .think-head:hover .think-chev {
+      color: #475569;
     }
 
     .think-panel.open .think-chev {
@@ -5868,8 +5917,10 @@
     .think-steps {
       display: none;
       flex-direction: column;
-      gap: 1px;
-      padding: 0 11px 9px 20px;
+      gap: 2px;
+      padding: 8px 12px 10px 20px;
+      border-top: 1px solid #E2E8F0;
+      background: #FFFFFF;
       max-height: 260px;
       overflow-y: auto;
     }
@@ -5884,7 +5935,7 @@
       align-items: center;
       gap: 9px;
       padding: 4px 0 4px 14px;
-      font-size: 11.5px;
+      font-size: 12px;
       color: #334155;
     }
 
@@ -5895,7 +5946,7 @@
       top: 0;
       bottom: 0;
       width: 1px;
-      background: linear-gradient(180deg, rgba(14, 165, 233, 0.35), rgba(54, 73, 155, 0.15));
+      background: #E2E8F0;
     }
 
     .think-step::after {
@@ -5916,22 +5967,22 @@
     }
 
     .think-step.active::after {
-      background: #0EA5E9;
-      box-shadow: 0 0 0 2px #FFFFFF, 0 0 10px #38BDF8;
+      background: #2563EB;
+      box-shadow: 0 0 0 2px #FFFFFF, 0 0 8px rgba(37, 99, 235, 0.45);
       animation: aiDotBlink 0.9s ease-in-out infinite;
     }
 
     .think-step.error::after {
-      background: #F43F5E;
+      background: #DC2626;
     }
 
     .think-step-icon {
       flex-shrink: 0;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      color: #5E68B3;
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #64748B;
       min-width: 44px;
     }
 
@@ -5941,43 +5992,58 @@
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
+      color: #1E293B;
     }
 
     .think-step-label code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      color: var(--brand);
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #36499B;
+      background: #F1F5F9;
+      padding: 1px 5px;
+      border-radius: 4px;
     }
 
     .think-step-meta {
       flex-shrink: 0;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      color: var(--muted);
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      color: #94A3B8;
     }
 
     .think-note {
-      margin: 0 11px 9px;
-      padding: 7px 9px;
-      border-radius: 8px;
-      font-size: 11.5px;
+      margin: 0;
+      padding: 9px 12px;
+      border: none;
+      border-top: 1px solid #FECACA;
+      border-radius: 0;
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 12px;
       line-height: 1.5;
-      background: var(--rose-bg);
-      color: #9F1239;
-      border: 1px solid rgba(244, 63, 94, 0.2);
+      background: #FEF2F2;
+      color: #991B1B;
+      word-break: break-word;
     }
 
     .think-note.quota {
-      background: var(--amber-bg);
+      border-top-color: #FDE68A;
+      background: #FFFBEB;
       color: #92400E;
-      border-color: rgba(217, 119, 6, 0.25);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
+    }
+
+    .think-note.continue-note {
+      border-top-color: #E2E8F0;
+      background: #F8FAFC;
+      color: #334155;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif;
     }
 
     .think-note-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-top: 6px;
+      margin-top: 8px;
     }
 
     /* ---- Engine quota / usage ---- */
@@ -7083,12 +7149,12 @@
       font-size: 14.5px !important;
       line-height: 1.6 !important;
     }
-    #streamBox .msg-card *,
-    #pmStreamBox .msg-card *,
-    #baStreamBox .msg-card *,
-    #qaStreamBox .msg-card *,
-    #opsStreamBox .msg-card * {
-      color: inherit;
+    #streamBox .msg-card .msg-body,
+    #pmStreamBox .msg-card .msg-body,
+    #baStreamBox .msg-card .msg-body,
+    #qaStreamBox .msg-card .msg-body,
+    #opsStreamBox .msg-card .msg-body {
+      color: #0F172A;
     }
     #streamBox .msg-card.msg-user,
     #pmStreamBox .msg-card.pm-msg-user,
@@ -7115,23 +7181,105 @@
     #baStreamBox .msg-card.ba-msg-user .msg-body,
     #qaStreamBox .msg-card.qa-msg-user .msg-body,
     #opsStreamBox .msg-card.ops-msg-user .msg-body,
-    #streamBox .msg-card.msg-user .msg-status,
-    #pmStreamBox .msg-card.pm-msg-user .msg-status,
-    #baStreamBox .msg-card.ba-msg-user .msg-status,
-    #qaStreamBox .msg-card.qa-msg-user .msg-status,
-    #opsStreamBox .msg-card.ops-msg-user .msg-status {
+    #pmStreamBox .msg-card.msg-user .msg-body,
+    #baStreamBox .msg-card.msg-user .msg-body,
+    #qaStreamBox .msg-card.msg-user .msg-body,
+    #opsStreamBox .msg-card.msg-user .msg-body {
       color: #0F172A !important;
     }
+    /* Unified Card Header (Dev / PM / BA / QA / Ops) */
     #streamBox .msg-card .msg-meta,
     #pmStreamBox .msg-card .msg-meta,
     #baStreamBox .msg-card .msg-meta,
     #qaStreamBox .msg-card .msg-meta,
-    #opsStreamBox .msg-card .msg-meta {
+    #opsStreamBox .msg-card .msg-meta,
+    #streamBox .msg-card .msg-head,
+    #pmStreamBox .msg-card .msg-head,
+    #baStreamBox .msg-card .msg-head,
+    #qaStreamBox .msg-card .msg-head,
+    #opsStreamBox .msg-card .msg-head {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      margin-bottom: 8px !important;
+      min-height: 22px;
       font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif !important;
-      font-size: 12.5px !important;
+      font-size: 13px !important;
       font-weight: 700 !important;
-      color: #36499B !important;
-      margin-bottom: 5px !important;
+      color: #1E293B !important;
+    }
+    #streamBox .msg-card .qa-actor-badge,
+    #pmStreamBox .msg-card .qa-actor-badge,
+    #baStreamBox .msg-card .qa-actor-badge,
+    #qaStreamBox .msg-card .qa-actor-badge,
+    #opsStreamBox .msg-card .qa-actor-badge {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 7px !important;
+      padding: 0 !important;
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      font-size: 13px !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.01em !important;
+      line-height: 1.3 !important;
+      color: #1E293B !important;
+    }
+    #streamBox .msg-card .qa-actor-badge.is-qa,
+    #qaStreamBox .msg-card .qa-actor-badge.is-qa { color: #0E7490 !important; }
+    #streamBox .msg-card .qa-actor-badge.is-dev,
+    #qaStreamBox .msg-card .qa-actor-badge.is-dev { color: #1D4ED8 !important; }
+    #pmStreamBox .msg-card .qa-actor-badge.is-pm { color: #4338CA !important; }
+    #baStreamBox .msg-card .qa-actor-badge.is-ba { color: #B45309 !important; }
+    #opsStreamBox .msg-card .qa-actor-badge.is-ops { color: #C2410C !important; }
+    #qaStreamBox .msg-card .qa-actor-badge.is-handoff { color: #4F46E5 !important; }
+    #streamBox .msg-card .qa-actor-badge.is-user,
+    #pmStreamBox .msg-card .qa-actor-badge.is-user,
+    #baStreamBox .msg-card .qa-actor-badge.is-user,
+    #qaStreamBox .msg-card .qa-actor-badge.is-user,
+    #opsStreamBox .msg-card .qa-actor-badge.is-user { color: #334155 !important; }
+    #streamBox .msg-card .msg-status,
+    #pmStreamBox .msg-card .msg-status,
+    #baStreamBox .msg-card .msg-status,
+    #qaStreamBox .msg-card .msg-status,
+    #opsStreamBox .msg-card .msg-status {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px !important;
+      font-weight: 650 !important;
+      letter-spacing: 0.03em;
+      background: #F1F5F9;
+      color: #475569 !important;
+      border: 1px solid #E2E8F0;
+      flex-shrink: 0;
+      line-height: 1.3;
+    }
+    .msg-card .msg-status:empty {
+      display: none !important;
+    }
+    .msg-card:has(.think-panel.err) .msg-status {
+      background: #FEF2F2 !important;
+      color: #DC2626 !important;
+      border-color: #FECACA !important;
+    }
+    .msg-card:has(.think-panel.ok) .msg-status {
+      background: #ECFDF5 !important;
+      color: #059669 !important;
+      border-color: #A7F3D0 !important;
+    }
+    .msg-card:has(.think-panel.active) .msg-status {
+      background: #EFF6FF !important;
+      color: #2563EB !important;
+      border-color: #BFDBFE !important;
+    }
+    .msg-card:has(.think-panel.quota) .msg-status {
+      background: #FFFBEB !important;
+      color: #D97706 !important;
+      border-color: #FDE68A !important;
     }
     #streamBox .msg-card pre,
     #pmStreamBox .msg-card pre,
@@ -7380,6 +7528,673 @@
     }
 
     /* === Sleek Stacked Sidebar Footer (Connections · Memory · Sessions) === */
+    /* === Collapsible Left Sidebar Rail (Icon + Ultra-Short Labels for MD & Figma) === */
+    @media (min-width: 961px) {
+      body.left-sidebar-collapsed:not(.focus-hide-sidebars) .workspace-split {
+        grid-template-columns: 76px minmax(0, 1fr) 334px !important;
+      }
+      body.left-sidebar-collapsed.right-inspector-collapsed:not(.focus-hide-sidebars) .workspace-split {
+        grid-template-columns: 76px minmax(0, 1fr) !important;
+      }
+    }
+    .sidebar {
+      transition: padding 0.16s ease;
+    }
+    .sidebar-head-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .sidebar-collapse-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #64748B;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .sidebar-collapse-btn:hover {
+      background: #EEF2FF;
+      color: #36499B;
+      border-color: #CBD8F6;
+    }
+    .nav-short-label {
+      display: none;
+    }
+
+    body.left-sidebar-collapsed #leftSidebar {
+      padding: 10px 6px !important;
+      gap: 10px !important;
+      align-items: center;
+      overflow-x: hidden;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-section {
+      width: 100%;
+      align-items: center;
+      gap: 4px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #E8EDF5;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-section:last-of-type {
+      border-bottom: none;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-header {
+      width: 100%;
+      justify-content: center;
+      padding: 0 0 2px;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-label,
+    body.left-sidebar-collapsed #leftSidebar #btnAddContact,
+    body.left-sidebar-collapsed #leftSidebar #btnAddMd,
+    body.left-sidebar-collapsed #leftSidebar #btnAddFigma {
+      display: none !important;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-section:not(:first-child) .nav-header {
+      display: none !important;
+    }
+    body.left-sidebar-collapsed #leftSidebar .sidebar-collapse-btn {
+      width: 34px;
+      height: 28px;
+      background: #F8FAFC;
+      border-color: #E2E8F0;
+      color: #334155;
+    }
+    body.left-sidebar-collapsed #leftSidebar .sidebar-collapse-btn svg {
+      transform: rotate(180deg);
+    }
+    body.left-sidebar-collapsed #contactsGrid,
+    body.left-sidebar-collapsed #mdList,
+    body.left-sidebar-collapsed #figmaList {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-item {
+      width: 62px;
+      padding: 6px 2px !important;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 3px;
+      border-radius: 10px;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-text,
+    body.left-sidebar-collapsed #leftSidebar .nav-actions {
+      display: none !important;
+    }
+    body.left-sidebar-collapsed #contactsGrid .nav-item {
+      width: 48px;
+      padding: 4px !important;
+    }
+    body.left-sidebar-collapsed #contactsGrid .avatar-wrap {
+      position: relative;
+    }
+    body.left-sidebar-collapsed #mdList .nav-short-label,
+    body.left-sidebar-collapsed #figmaList .nav-short-label {
+      display: block !important;
+      max-width: 60px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: #475569;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.01em;
+    }
+    body.left-sidebar-collapsed #leftSidebar .nav-item:hover .nav-short-label {
+      color: #0F172A;
+    }
+    body.left-sidebar-collapsed #leftSidebar .sidebar-utility-foot {
+      width: 100%;
+      align-items: center;
+      padding-top: 8px;
+      gap: 4px;
+    }
+    body.left-sidebar-collapsed #leftSidebar .sidebar-foot-row {
+      position: relative;
+      width: 42px;
+      height: 36px;
+      padding: 0 !important;
+      justify-content: center !important;
+      border-radius: 10px;
+    }
+    body.left-sidebar-collapsed #leftSidebar .sidebar-foot-left span,
+    body.left-sidebar-collapsed #leftSidebar .sidebar-foot-row > span:not(.sidebar-foot-left):not(.dot):not(.sidebar-foot-badge) {
+      display: none !important;
+    }
+    body.left-sidebar-collapsed #leftSidebar .sidebar-foot-row .dot {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+    }
+    body.left-sidebar-collapsed #leftSidebar .sidebar-foot-row .sidebar-foot-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      font-size: 9px;
+      padding: 0 4px;
+      min-width: 15px;
+      height: 15px;
+      line-height: 15px;
+    }
+
+    /* Unified Stop button in composer .prompt-row across all 5 AI chat rooms */
+    .btn-chat-stop {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 15px;
+      border-radius: 10px;
+      border: 1px solid #FECACA;
+      background: #FEF2F2;
+      color: #DC2626;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    .btn-chat-stop:hover {
+      background: #FEE2E2;
+      border-color: #FCA5A5;
+      color: #B91C1C;
+    }
+    .btn-chat-stop:active {
+      transform: scale(0.97);
+    }
+
+    /* Compact VI | EN Language Switcher */
+    .lang-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #F1F5F9;
+      height: 28px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: #64748B;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 0 7px;
+      height: 22px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .lang-btn:hover {
+      color: #0F172A;
+    }
+    .lang-btn.active {
+      background: #FFFFFF;
+      color: #36499B;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    /* === Editorial Chat Markdown Vertical Rhythm (All 5 Rooms) === */
+    .msg-card .msg-body {
+      line-height: 1.62;
+    }
+    .msg-card .msg-body > :first-child {
+      margin-top: 0 !important;
+    }
+    .msg-card .msg-body > :last-child {
+      margin-bottom: 0 !important;
+    }
+    .msg-card .msg-body .md-p {
+      margin: 0 0 10px;
+      line-height: 1.62;
+    }
+    .msg-card .msg-body .md-h2 {
+      margin: 16px 0 8px;
+      font-size: 15.5px;
+      font-weight: 750;
+      color: #0F172A;
+      line-height: 1.35;
+    }
+    .msg-card .msg-body .md-h3 {
+      margin: 14px 0 6px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #1E293B;
+      line-height: 1.4;
+    }
+    .msg-card .msg-body .md-list {
+      margin: 8px 0 12px;
+      padding-left: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .msg-card .msg-body .md-list li {
+      line-height: 1.58;
+      padding-left: 2px;
+    }
+    .msg-card .msg-body .md-list li::marker {
+      color: #64748B;
+      font-weight: 600;
+    }
+    .msg-card .msg-body .md-quote {
+      margin: 10px 0;
+      padding: 6px 12px;
+      border-left: 3px solid #94A3B8;
+      background: rgba(148, 163, 184, 0.08);
+      border-radius: 0 8px 8px 0;
+      color: #334155;
+    }
+    .msg-card .msg-body .md-hr {
+      border: 0;
+      border-top: 1px solid #E2E8F0;
+      margin: 12px 0;
+    }
+    .msg-card .msg-body code {
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 0.88em;
+      padding: 1.5px 5.5px;
+      border-radius: 5px;
+      background: rgba(54, 73, 155, 0.09);
+      color: #1E293B;
+    }
+    .msg-card .msg-body pre {
+      margin: 10px 0 !important;
+    }
+    .msg-card .msg-body pre code {
+      background: transparent;
+      padding: 0;
+      font-size: inherit;
+    }
+    .msg-card .msg-body .md-table-wrap {
+      margin: 10px 0;
+    }
+    .msg-card .msg-body .md-details {
+      margin-top: 10px;
+    }
+
+    /* === PM Ready-for-PR Approval Cards === */
+    .pm-approval-host {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 20px 2px;
+      background: #FAFBFD;
+      flex-shrink: 0;
+    }
+    .pm-approval-host.has-items {
+      display: flex;
+    }
+    .pm-approval-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pm-approval-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pm-approval-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .pm-approval-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #F59E0B;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
+      flex-shrink: 0;
+    }
+    .pm-approval-route {
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748B;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .pm-approval-desc {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #475569;
+    }
+    .pm-approval-desc code {
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: #EEF2FF;
+      color: #36499B;
+      font-weight: 600;
+    }
+    .pm-approval-tasks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .pm-approval-chip {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #334155;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
+      padding: 2px 8px;
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pm-approval-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .pm-approval-btn-primary {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: none;
+      background: #4F46E5;
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.14s ease, transform 0.1s ease;
+    }
+    .pm-approval-btn-primary:hover { background: #4338CA; }
+    .pm-approval-btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .pm-approval-btn-ghost {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #475569;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .pm-approval-btn-ghost:hover { background: #F8FAFC; color: #0F172A; }
+    .pm-approval-err {
+      font-size: 12px;
+      color: #B91C1C;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+
+    /* === Tasks Filter Bar: Mẫu 1 (Linear Underline Tabs) + Mẫu 5 (Mini Segmented Type Switch) === */
+    .tasks-filter-row.is-m15 {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 12px !important;
+      padding: 0 16px !important;
+      background: #FFFFFF !important;
+      border-bottom: 1px solid #E5EAF3 !important;
+      min-height: 42px;
+      flex-wrap: wrap;
+    }
+    #taskFilterGroup.is-m1-tabs {
+      display: flex !important;
+      align-items: center !important;
+      gap: 2px !important;
+      background: transparent !important;
+      border: none !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    #taskFilterGroup.is-m1-tabs::-webkit-scrollbar { display: none; }
+    #taskFilterGroup.is-m1-tabs .filter-pill {
+      position: relative;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      padding: 10px 10px !important;
+      font-size: 13px !important;
+      font-weight: 500 !important;
+      color: #64748B !important;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: color 0.14s ease;
+    }
+    #taskFilterGroup.is-m1-tabs .filter-pill:hover {
+      color: #0F172A !important;
+    }
+    #taskFilterGroup.is-m1-tabs .filter-pill.active {
+      color: #0F172A !important;
+      font-weight: 700 !important;
+    }
+    #taskFilterGroup.is-m1-tabs .filter-pill.active::after {
+      content: '';
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: #36499B;
+    }
+    .tf-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .tf-dot.d-all { background: #36499B; }
+    .tf-dot.d-todo { background: #94A3B8; }
+    .tf-dot.d-in_progress { background: #2563EB; }
+    .tf-dot.d-testing { background: #06B6D4; }
+    .tf-dot.d-blocked { background: #EF4444; }
+    .tf-dot.d-staging_verified { background: #8B5CF6; }
+    .tf-dot.d-done { background: #10B981; }
+    .tf-cnt {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94A3B8;
+      background: #F1F5F9;
+      padding: 1px 6px;
+      border-radius: 99px;
+      line-height: 1.35;
+    }
+    #taskFilterGroup.is-m1-tabs .filter-pill.active .tf-cnt {
+      background: #EEF2FF;
+      color: #36499B;
+    }
+
+    #taskCategoryFilterGroup.is-m5-seg {
+      display: inline-flex !important;
+      align-items: center !important;
+      background: #F1F5F9 !important;
+      border: 1px solid #E5EAF3 !important;
+      padding: 3px !important;
+      border-radius: 9px !important;
+      gap: 2px !important;
+      flex-shrink: 0;
+      margin: 5px 0;
+    }
+    #taskCategoryFilterGroup.is-m5-seg .filter-pill {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 4px 10px !important;
+      border-radius: 6.5px !important;
+      font-size: 12px !important;
+      font-weight: 600 !important;
+      color: #64748B !important;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+    #taskCategoryFilterGroup.is-m5-seg .filter-pill:hover {
+      color: #0F172A !important;
+    }
+    #taskCategoryFilterGroup.is-m5-seg .filter-pill.active {
+      background: #FFFFFF !important;
+      color: #0F172A !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.09) !important;
+    }
+
+    /* === Multi-PR Smart Collapsible Tray (>= 2 approvals) === */
+    .pm-approval-tray {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 13px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .pm-tray-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #FAFBFD;
+      cursor: pointer;
+      user-select: none;
+    }
+    .pm-tray-head:hover { background: #F4F7FC; }
+    .pm-tray-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .pm-tray-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .pm-tray-pill {
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 650;
+      color: #36499B;
+      background: #EEF2FF;
+      border-radius: 6px;
+      padding: 1px 7px;
+    }
+    .pm-tray-toggle {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748B;
+      background: transparent;
+      border: none;
+      padding: 2px 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .pm-tray-list {
+      border-top: 1px solid #EEF2F6;
+      max-height: 188px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .pm-approval-tray.is-collapsed .pm-tray-list {
+      display: none;
+    }
+    .pm-tray-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 9px 14px;
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .pm-tray-row:last-child { border-bottom: none; }
+    .pm-tray-row-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pm-tray-row-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+      cursor: pointer;
+    }
+    .pm-tray-row-code {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+      white-space: nowrap;
+    }
+    .pm-tray-row-br {
+      font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      color: #36499B;
+      background: #EEF2FF;
+      padding: 1px 7px;
+      border-radius: 5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 220px;
+    }
+    .pm-tray-row-cnt {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #059669;
+      white-space: nowrap;
+    }
+    .pm-tray-row-detail {
+      display: none;
+      padding-left: 14px;
+    }
+    .pm-tray-row.is-open .pm-tray-row-detail {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
     .sidebar-utility-foot {
       margin-top: auto;
       padding-top: 10px;
@@ -7615,6 +8430,22 @@
       background: #FFFBEB;
       color: #B45309;
       border: 1px solid #FDE68A;
+    }
+    .task-react-chip.is-btn.is-reacted {
+      background: #FEF3C7;
+      border-color: #FCD34D;
+    }
+    .task-react-chip.is-btn:not(.is-reacted) {
+      background: #FFFFFF;
+      border-color: #CBD5E1;
+      opacity: 0.72;
+      filter: grayscale(0.45);
+    }
+    .task-react-chip.is-btn:not(.is-reacted):hover {
+      opacity: 1;
+      filter: none;
+      background: #FFFBEB;
+      border-color: #F59E0B;
     }
     .task-react-chip.is-btn { cursor: pointer; }
     .task-react-chip.is-btn:hover { background: #FEF3C7; border-color: #F59E0B; }
@@ -7886,7 +8717,8 @@
     }
     .set-shell input[type="text"],
     .set-shell input[type="url"],
-    .set-shell input[type="number"] {
+    .set-shell input[type="number"],
+    .set-shell input[type="time"] {
       height: 36px !important;
       padding: 0 11px !important;
       font-size: 13.5px !important;
@@ -8124,13 +8956,10 @@
       <path d="M964 596 H992 A4 4 0 0 0 996 592 V564" stroke="#0EA5E9" stroke-width="2.5" stroke-linecap="round" />
     </svg>
     <div class="portal-stage">
-      <div class="portal-sonar"></div>
-      <div class="portal-sonar s2"></div>
       <div class="ai-orb-ring">
         <div class="ai-orb-wave"></div>
         <div class="ai-orb-frame">
           <img src="/icons/icon-256.png" width="96" height="96" alt="SCALVIS" />
-          <div class="ai-orb-scan"></div>
         </div>
       </div>
     </div>
@@ -8179,6 +9008,10 @@
         <button class="btn-xs quota-chip" id="btnQuota" title="Hạn mức / sử dụng của engine đang chọn">
           <span id="quotaChipBody" class="quota-mini">Quota…</span>
         </button>
+        <div class="lang-switch" id="langSwitch" title="Chuyển ngôn ngữ / Switch Language (VI / EN)">
+          <button type="button" class="lang-btn active" data-lang="vi">VI</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
         <div class="header-icon-dock">
           <button class="btn-xs" id="btnToggleSidebars" title="Ẩn/Hiện 2 thanh bên (Focus Mode)">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -8235,12 +9068,22 @@
               </svg>
               Discord Team
             </span>
-            <button class="icon-btn" id="btnAddContact" title="Add Contact">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                stroke-linecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
+            <span class="sidebar-head-actions">
+              <button class="icon-btn" id="btnAddContact" title="Add Contact">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+              <button type="button" class="sidebar-collapse-btn" id="btnCollapseLeftSidebar" title="Thu gọn / Mở rộng sidebar">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3" />
+                  <line x1="9" y1="3" x2="9" y2="21" />
+                  <polyline points="15 9 12 12 15 15" />
+                </svg>
+              </button>
+            </span>
           </div>
           <div id="contactsGrid"></div>
         </div>
@@ -8586,11 +9429,7 @@
               </span>
               <textarea id="promptInput" placeholder="Ask SCALVIS anything..."></textarea>
               <button class="btn-ai-send" id="btnSendPrompt" title="Gửi lệnh cho SCALVIS DEV (Enter)">Gửi Dev</button>
-              <button class="btn-danger" id="btnStopAgy" style="height:36px;display:none;" title="Stop">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                  <rect x="6" y="6" width="12" height="12" rx="2" />
-                </svg>
-              </button>
+              <button class="btn-chat-stop" id="btnStopAgy" type="button" title="Dừng SCALVIS DEV"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
             </div>
           </div>
         </div>
@@ -8638,65 +9477,48 @@
               </button>
               <div class="tasks-tools-wrap">
                 <button type="button" class="btn-xs" id="btnTasksMoreTools" style="height:30px;padding:0 9px;font-weight:800;"
-                  title="Ngăn xếp, Deploy → 😇, Extract + Figma, Quick Split, Sắp xếp A→Z, Xóa task">
+                  title="Ngăn xếp &amp; Xóa Tasks">
                   ⋯
                 </button>
-                <div class="tasks-tools-popover" id="tasksToolsPopover">
-                  <div style="display:flex;gap:6px;">
-                    <button class="btn-xs" id="btnOpenTaskStack" style="height:30px;flex:1;justify-content:center;"
-                      title="Mở ngăn xếp thứ tự thực thi Task">
-                      Ngăn xếp (<span id="taskStackBtnCount">0</span>)
-                    </button>
-                    <button type="button" class="btn-xs btn-soft-brand" id="btnDeployNotifyAll" style="height:30px;flex:1;justify-content:center;"
-                      title="Theo dõi #scalably-deployment, kiểm tra test-membership rồi thả 😇 vào Discord">
-                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg> Deploy &amp; Notify
-                    </button>
-                  </div>
-                  <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.04em;border-top:1px solid #F1F5F9;padding-top:8px;">Tách &amp; sắp xếp Task</div>
-                  <div style="display:flex;flex-direction:column;gap:6px;">
-                    <select id="taskMdSelect" title="Select MD spec source" style="width:100%;"></select>
-                    <select id="taskFigmaSelect" title="Select Figma design link" style="width:100%;"></select>
-                  </div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn-ai-send btn-xs" id="btnDecomposeTasks" style="height:30px;padding:0 11px;flex:1;"
-                      title="Use AI + Browser to break down MD tasks and capture Figma screenshots">
-                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg> Extract + Figma
-                    </button>
-                    <button class="btn-xs btn-soft-brand" id="btnQuickSplitTasks" style="height:30px;"
-                      title="Instant split from local .md file or pasted Markdown">
-                      Quick Split
-                    </button>
-                  </div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid #F1F5F9;padding-top:8px;">
-                    <button class="btn-ai-send btn-xs" id="btnOptimizeTaskStackTop" style="height:30px;padding:0 10px;flex:1;"
-                      title="Nhờ AI đọc toàn bộ list task từ A-Z để sắp xếp thứ tự làm tối ưu">
-                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg> Sắp xếp A→Z
-                    </button>
-                    <button class="btn-xs btn-danger" id="btnClearTasks" style="height:30px;" title="Xóa danh sách task">
-                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> Xóa Tasks
-                    </button>
+                <div class="tasks-tools-popover" id="tasksToolsPopover" style="width:214px;gap:6px;">
+                  <button class="btn-xs" id="btnOpenTaskStack" style="height:32px;width:100%;justify-content:flex-start;padding:0 10px;gap:7px;"
+                    title="Mở ngăn xếp thứ tự thực thi Task">
+                    <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    <span>Ngăn xếp (<span id="taskStackBtnCount">0</span>)</span>
+                  </button>
+                  <button class="btn-xs btn-danger" id="btnClearTasks" style="height:32px;width:100%;justify-content:flex-start;padding:0 10px;gap:7px;" title="Xóa danh sách task">
+                    <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                    <span>Xóa Tasks</span>
+                  </button>
+                  <div hidden aria-hidden="true">
+                    <button type="button" id="btnDeployNotifyAll"></button>
+                    <select id="taskMdSelect"></select>
+                    <select id="taskFigmaSelect"></select>
+                    <button type="button" id="btnDecomposeTasks"></button>
+                    <button type="button" id="btnQuickSplitTasks"></button>
+                    <button type="button" id="btnOptimizeTaskStackTop"></button>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="tasks-filter-row" style="padding:6px 14px;border-bottom:1px solid var(--line);background:#FAFBFD;">
-            <div class="tasks-filter-tabs" id="taskFilterGroup" style="flex-wrap:wrap;">
-              <button class="filter-pill active" data-tfilter="all">All (0)</button>
-              <button class="filter-pill" data-tfilter="todo">Todo (0)</button>
-              <button class="filter-pill" data-tfilter="in_progress">Active (0)</button>
-              <button class="filter-pill" data-tfilter="testing">Testing (0)</button>
-              <button class="filter-pill" data-tfilter="blocked">Blocked (0)</button>
-              <button class="filter-pill" data-tfilter="staging_verified">Staging OK (0)</button>
-              <button class="filter-pill" data-tfilter="done">Done (0)</button>
+          <div class="tasks-filter-row is-m15">
+            <div class="tasks-filter-tabs is-m1-tabs" id="taskFilterGroup">
+              <button class="filter-pill active" data-tfilter="all"><span class="tf-dot d-all"></span>All <span class="tf-cnt">0</span></button>
+              <button class="filter-pill" data-tfilter="todo"><span class="tf-dot d-todo"></span>Todo <span class="tf-cnt">0</span></button>
+              <button class="filter-pill" data-tfilter="in_progress"><span class="tf-dot d-in_progress"></span>Active <span class="tf-cnt">0</span></button>
+              <button class="filter-pill" data-tfilter="testing"><span class="tf-dot d-testing"></span>Testing <span class="tf-cnt">0</span></button>
+              <button class="filter-pill" data-tfilter="blocked"><span class="tf-dot d-blocked"></span>Blocked <span class="tf-cnt">0</span></button>
+              <button class="filter-pill" data-tfilter="staging_verified"><span class="tf-dot d-staging_verified"></span>Staging OK <span class="tf-cnt">0</span></button>
+              <button class="filter-pill" data-tfilter="done"><span class="tf-dot d-done"></span>Done <span class="tf-cnt">0</span></button>
             </div>
-            <div class="tasks-filter-tabs" id="taskCategoryFilterGroup" style="flex-wrap:wrap;">
-              <button class="filter-pill active" data-tcfilter="all">All Types</button>
-              <button class="filter-pill" data-tcfilter="New Design">New Design (0)</button>
-              <button class="filter-pill" data-tcfilter="Bug UI">Bug UI (0)</button>
-              <button class="filter-pill" data-tcfilter="Bug Logic">Bug Logic (0)</button>
-              <button class="filter-pill" data-tcfilter="Bug API">Bug API (0)</button>
+            <div class="tasks-filter-tabs is-m5-seg" id="taskCategoryFilterGroup">
+              <button class="filter-pill active" data-tcfilter="all">All</button>
+              <button class="filter-pill" data-tcfilter="New Design">Design</button>
+              <button class="filter-pill" data-tcfilter="Bug UI">UI</button>
+              <button class="filter-pill" data-tcfilter="Bug Logic">Logic</button>
+              <button class="filter-pill" data-tcfilter="Bug API">API</button>
             </div>
           </div>
 
@@ -8795,7 +9617,6 @@
               <button type="button" class="btn-ai-send btn-pm-send btn-xs" id="btnPmOrchestrate" style="height:29px;padding:0 12px;">
                 <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Điều phối team ngay
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnPmStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop PM</button>
               <button type="button" class="btn-xs" id="btnPmReset" style="height:29px;">Reset PM</button>
             </div>
           </div>
@@ -8806,6 +9627,7 @@
             <button type="button" class="pm-kpi-pill warn" data-pm-jump="escalations"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Chờ duyệt: <span id="pmKpiEsc">0</span></button>
             <button type="button" class="pm-kpi-pill ok" data-pm-jump="done"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Done: <span id="pmKpiDone">0</span></button>
           </div>
+          <div class="pm-approval-host" id="pmPrApprovalHost"></div>
           <div class="qa-stream" id="pmStreamBox">
             <div class="empty-state" id="pmEmptyState">
               <img class="dept-hero-avatar" src="/avatars/scalvis-pm.jpg" alt="SCALVIS PM" />
@@ -8827,6 +9649,7 @@
                 <span class="prompt-ai-lead" style="color:#7C3AED;" aria-hidden="true"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20l-2-10-4.5 4L12 5l-3.5 7L4 8l-2 10z"/></svg></span>
                 <textarea id="pmPromptInput" placeholder="Ra lệnh cho SCALVIS PM (VD: quản lý team làm nốt các việc còn lại, báo cái nào đang bị block...)"></textarea>
                 <button class="btn-ai-send btn-pm-send" id="btnPmSend" type="button">Giao PM</button>
+                <button class="btn-chat-stop" id="btnPmStop" type="button" title="Dừng SCALVIS PM"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
             </div>
           </div>
@@ -8853,7 +9676,6 @@
               <button type="button" class="btn-ai-send btn-ba-send btn-xs" id="btnBaScanAll" style="height:29px;padding:0 11px;">
                 <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> Quét 4 kênh ngay
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnBaStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop BA</button>
               <button type="button" class="btn-xs" id="btnBaReset" style="height:29px;">Reset BA</button>
             </div>
           </div>
@@ -8879,6 +9701,7 @@
                 </span>
                 <textarea id="baPromptInput" placeholder="Nhắn trực tiếp cho SCALVIS BA (VD: đọc tin mới của anh Tâm và phân task...)"></textarea>
                 <button class="btn-ai-send btn-ba-send" id="btnBaSend" type="button">Triage</button>
+                <button class="btn-chat-stop" id="btnBaStop" type="button" title="Dừng SCALVIS BA"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
             </div>
           </div>
@@ -8931,7 +9754,6 @@
               <button type="button" class="btn-ai-send btn-qa-send btn-xs" id="btnQaVerifyAll" style="height:29px;padding:0 11px;">
                 <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> Verify All
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnQaStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
               <button type="button" class="btn-xs" id="btnQaReset" style="height:29px;" title="Reset QA Context">Reset</button>
             </div>
           </div>
@@ -8955,55 +9777,54 @@
                 </span>
                 <textarea id="qaPromptInput" placeholder="Hỏi hoặc yêu cầu QA Agent kiểm tra task Testing (tách riêng context với SCALVIS Dev)..."></textarea>
                 <button class="btn-ai-send btn-qa-send" id="btnQaSend" type="button">Verify</button>
+                <button class="btn-chat-stop" id="btnQaStop" type="button" title="Dừng SCALVIS QA"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
             </div>
           </div>
         </div>
 
         <div class="qa-pane" id="opsPane">
-          <div class="qa-toolbar" style="background:linear-gradient(90deg,#FFF7ED,#FFEDD5);border-bottom-color:#FED7AA;">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
-              <div class="dept-toolbar-identity">
-                <img class="dept-toolbar-avatar" src="/avatars/scalvis-ops.svg" alt="SCALVIS OPS" />
-                <div>
-                  <div style="font-size:12.5px;font-weight:700;color:#C2410C;">SCALVIS OPS · Release &amp; Staging Verifier</div>
-                  <div style="font-size:11px;color:var(--muted);">Phòng Ops · Trực #scalably-deployment, verify từng task trên test-membership, lục tin Discord &amp; thả 😇 → Done</div>
-                </div>
+          <div class="dev-toolbar" id="opsToolbar">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <img class="dept-toolbar-avatar" src="/avatars/scalvis-ops.svg" alt="SCALVIS OPS" />
+              <div style="min-width:0;">
+                <div style="font-size:13.5px;font-weight:700;color:#C2410C;">SCALVIS OPS · Release &amp; Staging</div>
+                <div style="font-size:12px;color:var(--muted);">Verify thay đổi trên test-membership &amp; kiểm tra thả icon Discord → Done</div>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-              <label class="dept-auto-pill is-ops active" id="lblOpsAutoWatch" title="Bật AUTO: cứ thấy deploy develop xong là SCALVIS OPS tự verify từng task trên test-membership, lục tin Discord & thả 😇 → Done">
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <label class="dept-auto-pill is-ops active" id="lblOpsAutoWatch">
                 <input type="checkbox" id="chkOpsAutoWatch" checked />
                 <span class="auto-switch" aria-hidden="true"></span>
                 <span>AUTO</span>
               </label>
-              <div style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #FDBA74;border-radius:999px;padding:2px 8px;height:29px;font-size:11px;color:#9A3412;" title="Khung giờ được phép tự động thả icon 😇 trên Discord (ngoài giờ này OPS sẽ tự chặn không thả để tránh làm phiền)">
-                <span>⏰ 😇</span>
-                <input type="time" id="opsReactStart" value="09:00" style="border:none;outline:none;background:transparent;font-size:11px;font-weight:700;color:#C2410C;width:62px;padding:0;" />
-                <span>–</span>
-                <input type="time" id="opsReactEnd" value="18:29" style="border:none;outline:none;background:transparent;font-size:11px;font-weight:700;color:#C2410C;width:62px;padding:0;" />
-              </div>
-              <button type="button" class="btn-ai-send btn-ops-send btn-xs" id="btnOpsVerifyAll" style="height:29px;padding:0 11px;">
+              <input type="hidden" id="opsReactStart" value="09:00" />
+              <input type="hidden" id="opsReactEnd" value="18:29" />
+              <button type="button" class="btn-xs btn-primary" id="btnOpsVerifyAll" style="height:30px;padding:0 12px;gap:6px;">
                 <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg> Check Staging
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnOpsStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
-              <button type="button" class="btn-xs" id="btnOpsReset" style="height:29px;" title="Reset Ops Context">Reset</button>
+              <button type="button" class="icon-btn" id="btnOpsReset" style="width:30px;height:30px;border:1px solid var(--line);background:#FFFFFF;" title="Làm mới phiên Ops">
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              </button>
             </div>
           </div>
           <div class="qa-stream" id="opsStreamBox">
             <div class="empty-state" id="opsEmptyState">
               <img class="dept-hero-avatar" src="/avatars/scalvis-ops.svg" alt="SCALVIS OPS" />
               <div class="empty-title" style="font-size:18px;color:#C2410C;">SCALVIS OPS</div>
-              <div class="ai-status-chip" style="background:#FFF7ED;color:#C2410C;border-color:#FDBA74;"><span class="dot" style="background:#EA580C;"></span>PHÒNG OPS · STAGING VERIFIER &amp; DISCORD 😇</div>
-              <div class="empty-sub">Tự động chờ <strong>#scalably-deployment</strong> build xong → kiểm tra từng task trực tiếp trên <strong>test-membership.scalably.com</strong> → lục đúng tin nhắn Discord &amp; thả <strong>😇</strong> → chuyển <strong>Done</strong>.</div>
+              <div class="ai-status-chip" style="background:#FFF7ED;color:#C2410C;border-color:#FDBA74;"><span class="dot" style="background:#EA580C;"></span>PHÒNG OPS · STAGING &amp; DISCORD VERIFIER</div>
+              <div class="empty-sub">Kiểm tra từng task trực tiếp trên <strong>test-membership.scalably.com</strong> → đối chiếu link Discord &amp; xác nhận thả icon → chốt <strong>Done</strong>.</div>
             </div>
           </div>
           <div class="composer-dock" style="display:block;">
-            <div class="composer-box qa-composer-box" style="border-color:#FDBA74;">
+            <div class="composer-box ops-composer-box">
               <div class="prompt-row">
-                <span class="prompt-ai-lead" style="color:#EA580C;" aria-hidden="true">🚀</span>
-                <textarea id="opsPromptInput" placeholder="Ra lệnh cho SCALVIS OPS (ví dụ: check test-membership và thả 😇 cho toàn bộ task đã deploy)..."></textarea>
+                <span class="prompt-ai-lead" style="color:#EA580C;" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
+                </span>
+                <textarea id="opsPromptInput" placeholder="Ra lệnh cho SCALVIS OPS (VD: check test-membership và kiểm tra thả icon Discord cho task này)..."></textarea>
                 <button class="btn-ai-send btn-ops-send" id="btnOpsSend" type="button">Chạy Ops</button>
+                <button class="btn-chat-stop" id="btnOpsStop" type="button" title="Dừng SCALVIS OPS"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
             </div>
           </div>
@@ -9348,6 +10169,28 @@
 
     const $ = (id) => document.getElementById(id)
 
+    /* === SCALVIS Multi-Language (VI / EN) — preserves technical/domain terms in English === */
+    function getUiLang() {
+      try { return localStorage.getItem('scalvis_lang') === 'en' ? 'en' : 'vi' } catch { return 'vi' }
+    }
+    function tr(vi, en) {
+      return getUiLang() === 'en' ? en : vi
+    }
+    function setTextKeepIcons(el, label) {
+      if (!el) return
+      let textNode = null
+      for (const n of el.childNodes) {
+        if (n.nodeType === 3 && n.textContent.trim()) { textNode = n; break }
+      }
+      if (textNode) {
+        textNode.textContent = (el.querySelector('svg') ? ' ' : '') + label
+      } else if (!el.children.length) {
+        el.textContent = label
+      } else {
+        el.appendChild(document.createTextNode(' ' + label))
+      }
+    }
+
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -9396,27 +10239,111 @@
       return out.join('\n')
     }
 
-    function formatMarkdownBlock(raw) {
-      let s = escapeHtml(raw)
-      const codeBlocks = []
-      s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
-        const idx = codeBlocks.length
-        codeBlocks.push(`<pre><code>${code}</code></pre>`)
-        return `\x00CODEBLOCK_${idx}\x00`
-      })
-      s = renderMarkdownTables(s)
+    function formatInlineMd(line) {
+      let s = line
       s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>')
       s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
       s = s.replace(/!\[([^\]\n]*)\]\((?:https?:\/\/(?:127\.0\.0\.1|localhost):\d+)?(\/api\/(?:media\/discord|tasks\/shots|chat-images)\/[\w.%-]+(?:\?[\w=&;.-]*)?)\)/g,
         '<img class="chat-img" src="$2" alt="$1" title="$1" loading="lazy" />')
       s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
       s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>')
-      s = s.replace(/^### (.+)$/gm, '<strong style="color:#36499B;font-size:13.5px;">$1</strong>')
-      s = s.replace(/^## (.+)$/gm, '<strong style="color:#36499B;font-size:14.5px;">$1</strong>')
-      s = s.replace(/\n/g, '<br />')
-      s = s.replace(/<br \/>(<div class="md-table-wrap">)/g, '$1').replace(/(<\/div>)<br \/>/g, '$1')
-      s = s.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_, idx) => codeBlocks[Number(idx)] || '')
       return s
+    }
+
+    function formatMarkdownBlock(raw) {
+      let s = escapeHtml(String(raw || '').replace(/\r\n/g, '\n'))
+      const blocks = []
+      const stash = (html) => {
+        const idx = blocks.length
+        blocks.push(html)
+        return `\n\x00BLOCK_${idx}\x00\n`
+      }
+      s = s.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => stash(`<pre><code>${code}</code></pre>`))
+      s = renderMarkdownTables(s)
+      s = s.replace(/<div class="md-table-wrap">[\s\S]*?<\/div>/g, (m) => stash(m))
+
+      const lines = s.split('\n')
+      const out = []
+      let para = []
+      let listType = ''
+      let listItems = []
+      let quoteLines = []
+
+      const flushPara = () => {
+        if (!para.length) return
+        out.push(`<p class="md-p">${para.map(formatInlineMd).join('<br />')}</p>`)
+        para = []
+      }
+      const flushList = () => {
+        if (!listItems.length) return
+        const tag = listType === 'ol' ? 'ol' : 'ul'
+        out.push(`<${tag} class="md-list">${listItems.map((it) => `<li>${formatInlineMd(it)}</li>`).join('')}</${tag}>`)
+        listItems = []
+        listType = ''
+      }
+      const flushQuote = () => {
+        if (!quoteLines.length) return
+        out.push(`<blockquote class="md-quote">${quoteLines.map(formatInlineMd).join('<br />')}</blockquote>`)
+        quoteLines = []
+      }
+      const flushAll = () => { flushPara(); flushList(); flushQuote() }
+
+      for (const line of lines) {
+        const trimmed = line.trim()
+        const blkMatch = trimmed.match(/^\x00BLOCK_(\d+)\x00$/)
+        if (blkMatch) {
+          flushAll()
+          out.push(blocks[Number(blkMatch[1])] || '')
+          continue
+        }
+        if (!trimmed) {
+          flushAll()
+          continue
+        }
+        if (/^---+$/.test(trimmed)) {
+          flushAll()
+          out.push('<hr class="md-hr" />')
+          continue
+        }
+        const h2 = trimmed.match(/^##\s+(.+)$/)
+        if (h2) {
+          flushAll()
+          out.push(`<div class="md-h2">${formatInlineMd(h2[1])}</div>`)
+          continue
+        }
+        const h3 = trimmed.match(/^###\s+(.+)$/)
+        if (h3) {
+          flushAll()
+          out.push(`<div class="md-h3">${formatInlineMd(h3[1])}</div>`)
+          continue
+        }
+        const ul = line.match(/^\s*[-*•]\s+(.+)$/)
+        if (ul) {
+          flushPara(); flushQuote()
+          if (listType && listType !== 'ul') flushList()
+          listType = 'ul'
+          listItems.push(ul[1])
+          continue
+        }
+        const ol = line.match(/^\s*\d+\.\s+(.+)$/)
+        if (ol) {
+          flushPara(); flushQuote()
+          if (listType && listType !== 'ol') flushList()
+          listType = 'ol'
+          listItems.push(ol[1])
+          continue
+        }
+        const qt = trimmed.match(/^&gt;\s?(.*)$/)
+        if (qt) {
+          flushPara(); flushList()
+          quoteLines.push(qt[1])
+          continue
+        }
+        flushList(); flushQuote()
+        para.push(trimmed)
+      }
+      flushAll()
+      return out.join('')
     }
 
     function formatMarkdown(raw) {
@@ -9498,6 +10425,7 @@
 
     function setRunningUi(running) {
       $('btnSendPrompt').disabled = running
+      $('btnSendPrompt').style.display = running ? 'none' : ''
       $('btnStopAgy').style.display = running ? 'inline-flex' : 'none'
       const pill = $('aiStatePill')
       pill.className = running ? 'pill pill-amber' : 'pill pill-green'
@@ -9725,9 +10653,10 @@
             p.classList.add('err', 'interrupted')
             const kicker = p.querySelector('.think-kicker')
             const now = p.querySelector('.think-now')
-            if (kicker) kicker.textContent = 'INTERRUPTED'
+            if (kicker) kicker.textContent = 'Bị gián đoạn'
             if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
+          normalizeLegacyThinkPanels(inner)
           inner.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
           inner.querySelectorAll('.think-note-actions, .continue-note').forEach((el) => el.remove())
           scrollChatToBottom($('streamBox'))
@@ -10216,6 +11145,76 @@
       return n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : String(n)
     }
 
+    function normalizeLegacyThinkPanels(container) {
+      if (!container) return
+      const isEn = getUiLang() === 'en'
+      const map = {
+        'NEURAL REASONING': isEn ? 'Processing…' : 'Đang xử lý…',
+        'ĐANG XỬ LÝ…': isEn ? 'Processing…' : 'Đang xử lý…',
+        'PROCESSING…': isEn ? 'Processing…' : 'Đang xử lý…',
+        'REASONING COMPLETE': isEn ? 'Completed' : 'Hoàn tất',
+        'HOÀN TẤT': isEn ? 'Completed' : 'Hoàn tất',
+        'COMPLETED': isEn ? 'Completed' : 'Hoàn tất',
+        'QUOTA LIMIT': isEn ? 'Model Quota Limit' : 'Hết hạn mức model',
+        'HẾT HẠN MỨC MODEL': isEn ? 'Model Quota Limit' : 'Hết hạn mức model',
+        'MODEL QUOTA LIMIT': isEn ? 'Model Quota Limit' : 'Hết hạn mức model',
+        'STOPPED': isEn ? 'Stopped' : 'Đã dừng',
+        'ĐÃ DỪNG': isEn ? 'Stopped' : 'Đã dừng',
+        'RUN FAILED': isEn ? 'Run Failed' : 'Chạy thất bại',
+        'CHẠY THẤT BẠI': isEn ? 'Run Failed' : 'Chạy thất bại',
+        'INTERRUPTED': isEn ? 'Interrupted' : 'Bị gián đoạn',
+        'BỊ GIÁN ĐOẠN': isEn ? 'Interrupted' : 'Bị gián đoạn'
+      }
+      container.querySelectorAll('.msg-card .msg-body').forEach((b) => {
+        const rawTxt = (b.textContent || '').trim()
+        const mQa = rawTxt.match(/^Verify nghiêm ngặt task\s+([^:]+):\s*(.+?)\.\s*Đã có \[BACKEND PRE-CHECK\]/i)
+        if (mQa) {
+          b.innerHTML = formatMarkdown([
+            `Verify **${mQa[1].trim()}**: ${mQa[2].trim()}`,
+            '- **Phạm vi:** 5-Gate (`tsc`, `git diff`, Discord / MD / Figma, logic & i18n)',
+            '- **Kết quả:** Tự chốt `QA PASS` hoặc ghi rõ lỗi cần Dev sửa'
+          ].join('\n'))
+          return
+        }
+        const mOps = rawTxt.match(/^Kiểm tra nhanh task\s+\*?\*?([^:*]+):\s*(.+?)\*?\*?\s*\[id:/i)
+        if (mOps) {
+          const mUrl = rawTxt.match(/Link Discord hiện có:\s*(https?:\/\/\S+)/i)
+          const mStg = rawTxt.match(/Môi trường test:\s*(https?:\/\/\S+)/i)
+          b.innerHTML = formatMarkdown([
+            `Kiểm tra **${mOps[1].trim()}**: ${mOps[2].trim()}`,
+            `- **Discord:** ${mUrl ? `Vào link ${mUrl[1]} kiểm tra đã thả icon 😇 chưa` : 'Tìm tin nhắn giao task & kiểm tra đã thả icon 😇 chưa'}`,
+            `- **Staging:** Kiểm tra thay đổi đã lên \`${mStg ? mStg[1] : 'test-membership'}\` chưa`
+          ].join('\n'))
+          return
+        }
+        if (!b.querySelector('p, ul, ol, strong, pre, code, h1, h2, h3, details') && /\*\*[^*]+\*\*|\n[-*]\s|\n\d+\.\s/.test(rawTxt)) {
+          b.innerHTML = formatMarkdown(rawTxt)
+        }
+      })
+      container.querySelectorAll('.think-panel').forEach((p) => {
+        const k = p.querySelector('.think-kicker')
+        if (k) {
+          const t = k.textContent.trim().toUpperCase()
+          if (map[t]) k.textContent = map[t]
+        }
+        const n = p.querySelector('.think-now')
+        if (n) {
+          const cur = n.textContent.trim()
+          if (/^(Dừng sau 0 bước|Dừng khi kiểm tra|Stopped at check)/i.test(cur)) {
+            n.textContent = isEn ? 'Stopped at check' : 'Dừng khi kiểm tra'
+          } else if (/^Dừng sau (\d+) bước/i.test(cur)) {
+            const num = cur.match(/\d+/)[0]
+            n.textContent = isEn ? `Stopped after ${num} steps` : `Dừng sau ${num} bước`
+          } else if (/^Stopped after (\d+) steps/i.test(cur)) {
+            const num = cur.match(/\d+/)[0]
+            n.textContent = isEn ? `Stopped after ${num} steps` : `Dừng sau ${num} bước`
+          } else if (/ · chi tiết bên dưới$/i.test(cur)) {
+            n.textContent = cur.replace(/ · chi tiết bên dưới$/i, '')
+          }
+        }
+      })
+    }
+
     // Live reasoning timeline for one agy run, driven by stream-json step_update events.
     function createThinkPanel(aiMsg) {
       const panel = document.createElement('div')
@@ -10225,8 +11224,8 @@
           <button type="button" class="think-head">
             <span class="think-orb"></span>
             <span class="think-title">
-              <span class="think-kicker">NEURAL REASONING</span>
-              <span class="think-now">Đang nạp ngữ cảnh workspace…</span>
+              <span class="think-kicker">${tr('Đang xử lý…', 'Processing…')}</span>
+              <span class="think-now">${tr('Đang nạp ngữ cảnh Workspace…', 'Loading Workspace context…')}</span>
             </span>
             <span class="think-stats">
               <span class="think-stat tokens" hidden></span>
@@ -10325,13 +11324,13 @@
               row.children[2].textContent = ''
             }
           }
-          els.kicker.textContent = ok ? 'REASONING COMPLETE' : quota ? 'QUOTA LIMIT' : stopped ? 'STOPPED' : 'RUN FAILED'
+          els.kicker.textContent = ok ? tr('Hoàn tất', 'Completed') : quota ? tr('Hết hạn mức model', 'Model Quota Limit') : stopped ? tr('Đã dừng', 'Stopped') : tr('Chạy thất bại', 'Run Failed')
           const hasNote = !ok && Boolean(error || actions.length)
           els.now.textContent = ok
-            ? `Hoàn tất · ${steps.size} bước${usage.thinking ? ` · ${formatTokens(usage.thinking)} token suy luận` : ''}`
-            : quota ? 'Đã dừng trước khi gặp lỗi 429 · chọn model khác bên dưới'
-              : hasNote ? `Dừng sau ${steps.size} bước · chi tiết bên dưới`
-                : (stopped ? 'Đã dừng theo yêu cầu.' : 'Agent kết thúc với lỗi.')
+            ? `${steps.size} ${tr('bước', 'steps')}${usage.thinking ? ` · ${formatTokens(usage.thinking)} ${tr('token suy luận', 'thinking tokens')}` : ''}`
+            : quota ? tr('Đã dừng trước lỗi 429 · chọn model khác bên dưới', 'Stopped before 429 error · pick another model below')
+              : hasNote ? (steps.size > 0 ? tr(`Dừng sau ${steps.size} bước`, `Stopped after ${steps.size} steps`) : tr('Dừng khi kiểm tra', 'Stopped at check'))
+                : (stopped ? tr('Đã dừng theo yêu cầu', 'Stopped by user') : tr('Agent kết thúc với lỗi', 'Agent exited with error'))
           if (hasNote) {
             const note = document.createElement('div')
             note.className = `think-note ${quota ? 'quota' : ''}`
@@ -10643,6 +11642,35 @@
         })
     }
 
+    function shortResourceLabel(title, kind = '') {
+      const raw = String(title || '').trim()
+      if (!raw) return kind ? kind.toUpperCase() : 'Link'
+      // Feature-coded docs: "FEAT-004-01 Task Spec" -> "004-01", "FEAT-004 BA Spec (v15)" -> "004 BA"
+      const mFeatSub = raw.match(/FEAT-(\d+-\d+)/i)
+      if (mFeatSub) return mFeatSub[1]
+      const mFeat = raw.match(/FEAT-(\d+)\s+([A-Za-z0-9]+)/i)
+      if (mFeat) {
+        const tag = mFeat[2]
+        return /^task$/i.test(tag) ? `F-${mFeat[1]}` : `${mFeat[1]} ${tag.slice(0, 4)}`
+      }
+      // Strip common long prefixes like "ScalablyMembership", "Scalably-OS", "MD Workspace"
+      let cleaned = raw
+        .replace(/^MD\s+Workspace\s+/i, '')
+        .replace(/^Scalably[-\s]*OS\s+/i, 'OS ')
+        .replace(/^Scalably[-\s]*Membership\s*/i, '')
+        .replace(/^Scalably[-\s]*/i, '')
+        .replace(/[()]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (!cleaned) cleaned = raw
+      const parts = cleaned.split(' ')
+      if (parts[0].length >= 7) return parts[0].slice(0, 9)
+      if (parts.length >= 2 && (parts[0].length + parts[1].length + 1) <= 10) {
+        return `${parts[0]} ${parts[1]}`
+      }
+      return parts[0].slice(0, 9)
+    }
+
     function renderResourceList(containerId, items, kind) {
       const el = $(containerId)
       if (!el) return
@@ -10651,12 +11679,14 @@
         const plat = detectPlatform(item.url, kind)
         const cacheKey = `${kind}:${item.id || item.title}`
         const cached = state.knowledge?.resources?.[cacheKey]
+        const shortLbl = shortResourceLabel(item.title, kind)
         const row = document.createElement('div')
         row.className = 'nav-item'
         row.title = [item.title, item.subtitle, item.url, cached ? `Cached ${formatTimeAgo(cached.lastReadAt)}` : ''].filter(Boolean).join('\n')
         const subParts = [item.subtitle, cached ? `Cached · ${formatTimeAgo(cached.lastReadAt)}` : ''].filter(Boolean)
         row.innerHTML = `
           <span class="res-badge ${plat.key}">${plat.icon}</span>
+          <span class="nav-short-label">${escapeHtml(shortLbl)}</span>
           <div class="nav-text">
             <span class="nav-title clamp-2">${escapeHtml(item.title)}${cached ? ' <span style="color:#059669;font-size:10px;" title="Cached">●</span>' : ''}</span>
             ${subParts.length ? `<span class="nav-sub">${escapeHtml(subParts.join(' · '))}</span>` : ''}
@@ -10817,14 +11847,14 @@
         </label>`
       const sIco = (d) => `<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
       openModal(
-        'Cài đặt SCALVIS',
+        tr('Cài đặt SCALVIS', 'SCALVIS Settings'),
         `
           <div class="set-shell">
             <nav class="set-nav" id="settingsNav">
               <button type="button" class="set-nav-btn active" data-spanel="engine">${sIco('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>')} Agent Engine</button>
               <button type="button" class="set-nav-btn" data-spanel="workspace">${sIco('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>')} Workspace</button>
               <button type="button" class="set-nav-btn" data-spanel="deploy">${sIco('<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>')} Git &amp; Deploy</button>
-              <button type="button" class="set-nav-btn" data-spanel="update">${sIco('<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>')} Cập nhật App</button>
+              <button type="button" class="set-nav-btn" data-spanel="update">${sIco('<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>')} ${tr('Cập nhật App', 'App Updates')}</button>
               <div class="set-nav-foot">
                 <div style="font-weight:700;color:#0F172A;" id="setHeroEngine">${prevEngine === 'cursor' ? 'Cursor Agent' : prevEngine === 'opencode' ? 'OpenCode' : prevEngine === 'codex' ? 'Codex CLI' : 'Antigravity'}</div>
                 <div id="setHeroSub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml((cfg.workspacePath || 'Chưa chọn workspace').split(/[/\\]/).pop())}</div>
@@ -10836,7 +11866,7 @@
               <div class="set-panel active" data-spanel-body="engine">
                 <div class="set-panel-head">
                   <div class="set-panel-title">Agent Engine</div>
-                  <div class="set-panel-desc">Chọn CLI AI chính để thực thi lệnh cho PM, BA, DEV, QA &amp; OPS.</div>
+                  <div class="set-panel-desc">${tr('Chọn AI CLI chính để thực thi lệnh cho PM, BA, DEV, QA &amp; OPS.', 'Select primary AI CLI to run PM, BA, DEV, QA &amp; OPS agents.')}</div>
                 </div>
                 <div class="engine-grid">
                   ${engineCard('agy', 'AG', 'linear-gradient(135deg,#4285F4,#7C3AED)', 'Antigravity')}
@@ -10846,23 +11876,23 @@
                 </div>
                 <div class="set-card-group">
                   <div class="field" id="sAgyWrap" style="margin:0;${prevEngine === 'agy' ? '' : 'display:none;'}">
-                    <label>Đường dẫn Antigravity CLI</label>
-                    <input id="sAgy" type="text" value="${escapeHtml(cfg.agyExePath || '')}" placeholder="Để trống để tự dò ~/.gemini/bin/agy" />
+                    <label>${tr('Đường dẫn Antigravity CLI', 'Antigravity CLI Path')}</label>
+                    <input id="sAgy" type="text" value="${escapeHtml(cfg.agyExePath || '')}" placeholder="${tr('Để trống để tự dò ~/.gemini/bin/agy', 'Leave empty to auto-detect ~/.gemini/bin/agy')}" />
                   </div>
                   <div class="field" id="sCursorWrap" style="margin:0;${prevEngine === 'cursor' ? '' : 'display:none;'}">
-                    <label>Đường dẫn Cursor Agent</label>
-                    <input id="sCursor" type="text" value="${escapeHtml(cfg.cursorAgentPath || '')}" placeholder="Để trống để tự dò cursor-agent" />
+                    <label>${tr('Đường dẫn Cursor Agent', 'Cursor Agent Path')}</label>
+                    <input id="sCursor" type="text" value="${escapeHtml(cfg.cursorAgentPath || '')}" placeholder="${tr('Để trống để tự dò cursor-agent', 'Leave empty to auto-detect cursor-agent')}" />
                   </div>
                   <div class="field" id="sOpencodeWrap" style="margin:0;${prevEngine === 'opencode' ? '' : 'display:none;'}">
-                    <label>Đường dẫn OpenCode CLI</label>
-                    <input id="sOpencode" type="text" value="${escapeHtml(cfg.opencodeCliPath || '')}" placeholder="Để trống để tự dò @opencode/cli" />
+                    <label>${tr('Đường dẫn OpenCode CLI', 'OpenCode CLI Path')}</label>
+                    <input id="sOpencode" type="text" value="${escapeHtml(cfg.opencodeCliPath || '')}" placeholder="${tr('Để trống để tự dò @opencode/cli', 'Leave empty to auto-detect @opencode/cli')}" />
                   </div>
                   <div class="field" id="sCodexWrap" style="margin:0;${prevEngine === 'codex' ? '' : 'display:none;'}">
-                    <label>Đường dẫn Codex CLI</label>
-                    <input id="sCodex" type="text" value="${escapeHtml(cfg.codexCliPath || '')}" placeholder="Để trống để tự dò @openai/codex" />
+                    <label>${tr('Đường dẫn Codex CLI', 'Codex CLI Path')}</label>
+                    <input id="sCodex" type="text" value="${escapeHtml(cfg.codexCliPath || '')}" placeholder="${tr('Để trống để tự dò @openai/codex', 'Leave empty to auto-detect @openai/codex')}" />
                   </div>
                   <div class="set-toggles">
-                    ${toggle('sAutoSwitchCli', cfg.autoSwitchCli !== false, 'Tự động chuyển CLI (Agy ↔ Cursor ↔ OpenCode ↔ Codex) khi hết token')}
+                    ${toggle('sAutoSwitchCli', cfg.autoSwitchCli !== false, tr('Tự động chuyển CLI (Agy ↔ Cursor ↔ OpenCode ↔ Codex) khi hết token', 'Auto-switch CLI (Agy ↔ Cursor ↔ OpenCode ↔ Codex) when out of tokens'))}
                   </div>
                 </div>
               </div>
@@ -10870,19 +11900,26 @@
               <!-- Panel 2: Workspace -->
               <div class="set-panel" data-spanel-body="workspace">
                 <div class="set-panel-head">
-                  <div class="set-panel-title">Workspace &amp; Phiên làm việc</div>
-                  <div class="set-panel-desc">Thư mục Git dự án, định danh Discord và giới hạn thời gian chạy AI.</div>
+                  <div class="set-panel-title">${tr('Workspace &amp; Phiên làm việc', 'Workspace &amp; Session')}</div>
+                  <div class="set-panel-desc">${tr('Thư mục Git dự án, ngôn ngữ giao diện, định danh Discord và Timeout AI.', 'Git repository path, UI language, Discord identity, and Agent timeout.')}</div>
                 </div>
                 <div class="set-card-group">
                   <div class="field" style="margin:0;">
-                    <label>Thư mục dự án (Git Repository)</label>
+                    <label>${tr('Ngôn ngữ giao diện', 'Interface Language')}</label>
+                    <select id="sUiLang" style="height:36px;padding:0 11px;font-size:13.5px;border-radius:9px;border:1px solid #CBD5E1;background:#FFFFFF;color:#0F172A;width:100%;">
+                      <option value="vi" ${getUiLang() === 'vi' ? 'selected' : ''}>Tiếng Việt (giữ thuật ngữ chuyên ngành)</option>
+                      <option value="en" ${getUiLang() === 'en' ? 'selected' : ''}>English</option>
+                    </select>
+                  </div>
+                  <div class="field" style="margin:0;">
+                    <label>${tr('Thư mục dự án (Git Repository)', 'Project Directory (Git Repository)')}</label>
                     <div class="set-inline">
-                      <input id="sRepo" type="text" value="${escapeHtml(cfg.workspacePath || '')}" placeholder="Chọn thư mục project (git)…" />
-                      <button type="button" class="btn-xs" id="btnPickRepo" style="height:36px;padding:0 14px;">Chọn…</button>
+                      <input id="sRepo" type="text" value="${escapeHtml(cfg.workspacePath || '')}" placeholder="${tr('Chọn thư mục Git…', 'Select Git directory…')}" />
+                      <button type="button" class="btn-xs" id="btnPickRepo" style="height:36px;padding:0 14px;">${tr('Chọn…', 'Browse…')}</button>
                     </div>
                   </div>
-                  <div class="field" style="margin:0;" title="Tên/handle của bạn trên Discord, cách nhau dấu phẩy.">
-                    <label>Tên định danh của bạn trên Discord</label>
+                  <div class="field" style="margin:0;" title="${tr('Tên/handle của bạn trên Discord, cách nhau dấu phẩy.', 'Your Discord display names/handles, comma-separated.')}">
+                    <label>${tr('Tên định danh trên Discord', 'Discord Identity')}</label>
                     <input id="sIdentity" type="text" value="${escapeHtml(cfg.myIdentity || 'Kien, Kiên')}" placeholder="Kien, Kiên" />
                   </div>
                   <div class="field" style="margin:0;">
@@ -10890,8 +11927,8 @@
                     <input id="sLocal" type="url" value="${escapeHtml(cfg.localhostUrl || 'http://localhost:3000')}" />
                   </div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                    <div class="field" style="margin:0;"><label>Timeout Agent (phút)</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(cfg.agentTimeoutMinutes ?? 30))}" /></div>
-                    <div class="field" style="margin:0;"><label>Cache quét nhanh (phút)</label><input id="sCooldown" type="number" min="0" max="240" value="${escapeHtml(String(cfg.fastScanCooldownMinutes ?? 10))}" /></div>
+                    <div class="field" style="margin:0;"><label>${tr('Agent Timeout (phút)', 'Agent Timeout (min)')}</label><input id="sAgentTimeout" type="number" min="1" max="240" value="${escapeHtml(String(cfg.agentTimeoutMinutes ?? 30))}" /></div>
+                    <div class="field" style="margin:0;"><label>${tr('Fast Scan Cache (phút)', 'Fast Scan Cache (min)')}</label><input id="sCooldown" type="number" min="0" max="240" value="${escapeHtml(String(cfg.fastScanCooldownMinutes ?? 10))}" /></div>
                   </div>
                 </div>
               </div>
@@ -10900,36 +11937,40 @@
               <div class="set-panel" data-spanel-body="deploy">
                 <div class="set-panel-head">
                   <div class="set-panel-title">Git, Auto Ship &amp; Staging</div>
-                  <div class="set-panel-desc">Quy tắc kiểm tra code, đẩy nhánh develop và xác nhận trên Staging.</div>
+                  <div class="set-panel-desc">${tr('Quy tắc verify code, push nhánh develop và xác nhận trên Staging.', 'Code verification rules, develop push policy, and Staging checks.')}</div>
                 </div>
                 <div class="set-toggles">
-                  ${toggle('sVerifyTask', ap.verifyAfterTask, 'Tự chạy Verify tsc + ESLint sau mỗi task')}
-                  ${toggle('sConfirmPush', ap.confirmBeforePush, 'Hỏi xác nhận trước khi git push')}
-                  ${toggle('sAutoPush', cfg.autoPilotGitPush !== false, 'Tự đẩy nhánh &amp; đồng bộ develop')}
-                  ${toggle('sAutoShipCheckMain', Boolean(cfg.autoShipCheckMain), 'Kiểm tra test-merge-main trước khi Auto Ship')}
+                  ${toggle('sVerifyTask', ap.verifyAfterTask, tr('Tự chạy Verify tsc + ESLint sau mỗi task', 'Run tsc + ESLint verify after each task'))}
+                  ${toggle('sConfirmPush', ap.confirmBeforePush, tr('Hỏi xác nhận trước khi git push', 'Confirm before git push'))}
+                  ${toggle('sAutoPush', cfg.autoPilotGitPush !== false, tr('Tự push nhánh &amp; đồng bộ develop', 'Auto push branch &amp; sync develop'))}
+                  ${toggle('sAutoShipCheckMain', Boolean(cfg.autoShipCheckMain), tr('Kiểm tra test-merge-main trước khi Auto Ship', 'Run test-merge-main check before Auto Ship'))}
                   <input id="sAutoLaunch" type="checkbox" style="display:none;" />
                 </div>
                 <div class="set-card-group">
                   <div class="field" style="margin:0;"><label>Channel #scalably-deployment URL</label><input id="sDeployChannel" type="url" value="${escapeHtml(cfg.deployChannelUrl || '')}" placeholder="https://discord.com/channels/..." /></div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                    <div class="field" style="margin:0;"><label>Chờ trigger build (phút)</label><input id="sDeployWait" type="number" min="10" max="60" value="${Number(cfg.deployWaitMinutes || 12)}" /></div>
-                    <div class="field" style="margin:0;"><label>Auto Ship (số task PASS)</label><input id="sAutoShipBatchSize" type="number" min="1" max="20" value="${Number(cfg.autoShipBatchSize || 3)}" /></div>
+                    <div class="field" style="margin:0;"><label>${tr('Chờ trigger build (phút)', 'Build trigger wait (min)')}</label><input id="sDeployWait" type="number" min="10" max="60" value="${Number(cfg.deployWaitMinutes || 12)}" /></div>
+                    <div class="field" style="margin:0;"><label>${tr('Auto Ship (số task PASS)', 'Auto Ship (QA PASS batch)')}</label><input id="sAutoShipBatchSize" type="number" min="1" max="20" value="${Number(cfg.autoShipBatchSize || 3)}" /></div>
                   </div>
                   <div class="field" style="margin:0;"><label>Staging Base URL</label><input id="sStagingBase" type="url" value="${escapeHtml(cfg.stagingBaseUrl || 'https://test-membership.scalably.com')}" /></div>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="field" style="margin:0;"><label>${tr('Giờ thả icon Discord (Bắt đầu)', 'Discord React Hours (Start)')}</label><input id="sOpsReactStart" type="time" value="${escapeHtml(cfg.opsReactStart || '09:00')}" /></div>
+                    <div class="field" style="margin:0;"><label>${tr('Giờ thả icon Discord (Kết thúc)', 'Discord React Hours (End)')}</label><input id="sOpsReactEnd" type="time" value="${escapeHtml(cfg.opsReactEnd || '18:29')}" /></div>
+                  </div>
                 </div>
               </div>
 
               <!-- Panel 4: App Updates -->
               <div class="set-panel" data-spanel-body="update">
                 <div class="set-panel-head">
-                  <div class="set-panel-title">Cập nhật ứng dụng</div>
-                  <div class="set-panel-desc">Kiểm tra phiên bản source mới và tự build bản cài đặt desktop.</div>
+                  <div class="set-panel-title">${tr('Cập nhật ứng dụng', 'App Updates')}</div>
+                  <div class="set-panel-desc">${tr('Kiểm tra phiên bản source mới và tự build bản cài đặt desktop.', 'Check for newer source versions and build desktop installer.')}</div>
                 </div>
                 <div class="set-card-group">
                   <input id="sUpdateDir" type="hidden" value="${escapeHtml(cfg.updateDistDir || '')}" />
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                    <div class="conn-desc" id="updInfo" style="margin:0;flex:1;min-width:160px;font-size:13.5px;color:#334155;">Đang kiểm tra bản mới…</div>
-                    <button type="button" class="btn-xs btn-primary" id="btnSelfBuildInstall" style="height:34px;padding:0 16px;flex-shrink:0;">Build &amp; Cập nhật</button>
+                    <div class="conn-desc" id="updInfo" style="margin:0;flex:1;min-width:160px;font-size:13.5px;color:#334155;">${tr('Đang kiểm tra bản mới…', 'Checking for updates…')}</div>
+                    <button type="button" class="btn-xs btn-primary" id="btnSelfBuildInstall" style="height:34px;padding:0 16px;flex-shrink:0;">${tr('Build &amp; Cập nhật', 'Build &amp; Update')}</button>
                   </div>
                   <pre id="selfBuildLog" style="display:none;margin-top:6px;max-height:140px;overflow:auto;background:#0F172A;color:#E2E8F0;padding:10px 12px;border-radius:10px;font-size:12px;white-space:pre-wrap;"></pre>
                 </div>
@@ -10960,6 +12001,8 @@
             autoShipBatchSize: Math.max(1, Math.min(20, Number($('sAutoShipBatchSize')?.value || 3))),
               autoShipCheckMain: Boolean($('sAutoShipCheckMain')?.checked),
               stagingBaseUrl: $('sStagingBase').value.trim() || 'https://test-membership.scalably.com',
+              opsReactStart: $('sOpsReactStart')?.value || cfg.opsReactStart || '09:00',
+              opsReactEnd: $('sOpsReactEnd')?.value || cfg.opsReactEnd || '18:29',
               updateDistDir: $('sUpdateDir').value.trim(),
               autoPilot: {
                 ...(state.config.autoPilot || {}),
@@ -10971,6 +12014,9 @@
           })
           $('workspaceLabel').textContent = (state.config.workspacePath || 'No Repo').split(/[/\\]/).pop()
           $('workspaceLabel').title = state.config.workspacePath || ''
+          if ($('sUiLang')?.value && typeof applyUiLanguage === 'function') applyUiLanguage($('sUiLang').value)
+          if (typeof syncOpsReactWindowInputs === 'function') syncOpsReactWindowInputs()
+          if (typeof syncHqPanel === 'function') syncHqPanel()
           refreshGitStatus()
           if (activeEngine() !== prevEngine) onEngineChanged()
         }
@@ -10997,10 +12043,10 @@
           el.textContent = avail ? okText : errText
           el.title = info[id]?.path || ''
         }
-        fill('agy', info.agy.available, '● sẵn sàng · có quota', 'không tìm thấy agy.exe')
-        fill('cursor', info.cursor.available, `● sẵn sàng · ${info.cursor.version.split('-')[0]}`, 'chưa cài cursor-agent')
-        if (info.opencode) fill('opencode', info.opencode.available, `● sẵn sàng${info.opencode.version ? ` · ${info.opencode.version}` : ''}`, 'chưa cài @opencode/cli')
-        if (info.codex) fill('codex', info.codex.available, `● sẵn sàng${info.codex.version ? ` · ${info.codex.version}` : ''}`, 'chưa cài @openai/codex')
+        fill('agy', info.agy.available, tr('● sẵn sàng · có quota', '● ready · quota ok'), tr('không tìm thấy agy CLI', 'agy CLI not found'))
+        fill('cursor', info.cursor.available, `● ${tr('sẵn sàng', 'ready')} · ${info.cursor.version.split('-')[0]}`, tr('chưa cài cursor-agent', 'cursor-agent not installed'))
+        if (info.opencode) fill('opencode', info.opencode.available, `● ${tr('sẵn sàng', 'ready')}${info.opencode.version ? ` · ${info.opencode.version}` : ''}`, tr('chưa cài @opencode/cli', '@opencode/cli not installed'))
+        if (info.codex) fill('codex', info.codex.available, `● ${tr('sẵn sàng', 'ready')}${info.codex.version ? ` · ${info.codex.version}` : ''}`, tr('chưa cài @openai/codex', '@openai/codex not installed'))
       }).catch(() => { })
       setTimeout(() => {
         document.querySelectorAll('#settingsNav [data-spanel]').forEach((navBtn) => {
@@ -11819,7 +12865,42 @@
       return parts.filter(Boolean).join('\n\n')
     }
 
+    async function ensureTaskGitBranch(task) {
+      const targetBr = String(task?.branchName || '').trim()
+      if (!targetBr || /^(main|master|develop|HEAD)$/i.test(targetBr)) return { ok: true, skipped: true }
+      if (!state.git?.branch) {
+        try { await refreshGitStatus() } catch { }
+      }
+      const curBr = String(state.git?.branch || '').trim()
+      if (!curBr || curBr === 'No Repo' || curBr === targetBr) return { ok: true, branch: targetBr }
+      try {
+        const res = await fetch('/api/git/prepare-branch', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify({ branch: targetBr })
+        })
+        const data = await res.json().catch(() => ({}))
+        if (res.status === 409 && data.dirty) {
+          const list = (data.dirtyFiles || []).slice(0, 8).map((f) => `• ${f}`).join('\n')
+          alert(tr(
+            `Không thể tự chuyển từ nhánh "${curBr}" sang "${targetBr}" vì đang có ${data.dirtyFiles?.length || ''} file sửa dở chưa commit:\n\n${list}\n\nHãy commit hoặc stash trên nhánh "${curBr}" trước để tránh lẫn code giữa 2 nhánh.`,
+            `Cannot switch from "${curBr}" to "${targetBr}" because there are uncommitted changes:\n\n${list}\n\nCommit or stash changes on "${curBr}" first to prevent mixing branches.`
+          ))
+          return { ok: false, dirty: true }
+        }
+        if (data.ok) {
+          await refreshGitStatus()
+          return { ok: true, switched: true, branch: data.branch || targetBr }
+        }
+      } catch { }
+      return { ok: true }
+    }
+
     async function pickAndStartTask(task, sendImmediately = true, customExtra = '', modeOverride = '') {
+      if (sendImmediately) {
+        const brCheck = await ensureTaskGitBranch(task)
+        if (!brCheck.ok) return false
+      }
       // Auto-reset Dev context when switching to a different task to prevent token snowballing across tasks
       if (task?.id && state.lastDevTaskId !== task.id) {
         state.lastDevTaskId = task.id
@@ -11843,7 +12924,12 @@
       }
       switchCenterTab('ai')
       if (sendImmediately) {
-        runAgyPrompt(prompt, `Task · ${task.code}`, null, modeOverride)
+        const devDisplay = [
+          `Thực hiện **${task.code || task.id}**: ${task.title}`,
+          task.branchName ? `- **Branch:** \`${task.branchName}\`${task.featureCode ? ` (${task.featureCode})` : ''}` : '',
+          task.description ? `- **Mô tả:** ${task.description}` : ''
+        ].filter(Boolean).join('\n')
+        runAgyPrompt(prompt, `Task · ${task.code}`, null, modeOverride, { displayPrompt: devDisplay })
       } else {
         $('promptInput').value = prompt
         $('promptInput').focus()
@@ -12262,8 +13348,9 @@
       if (tabBadge) tabBadge.textContent = String(counts.todo + counts.in_progress + counts.testing + counts.staging_verified)
       const qaBadge = $('qaTabCount')
       if (qaBadge) qaBadge.textContent = String(tasks.filter((t) => t.status === 'testing' && t.qaVerdict !== 'pass').length)
+      const readyPrCount = typeof renderPmPrApprovals === 'function' ? renderPmPrApprovals() : 0
       const pmBadge = $('pmTabCount')
-      if (pmBadge) pmBadge.textContent = String(tasks.filter((t) => t.status !== 'done' && t.status !== 'blocked').length)
+      if (pmBadge) pmBadge.textContent = String(tasks.filter((t) => t.status !== 'done' && t.status !== 'blocked').length + readyPrCount)
       const opsBadge = $('opsTabCount')
       if (opsBadge) opsBadge.textContent = String(tasks.filter((t) => (t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done') && t.qaVerdict === 'pass' && !t.discordReacted).length)
       scheduleAutoDepartmentWorkers()
@@ -12278,7 +13365,7 @@
     document.querySelectorAll('#taskFilterGroup [data-tfilter]').forEach((btn) => {
         const key = btn.dataset.tfilter
         const labels = { all: 'All', todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
-        btn.textContent = `${labels[key]} (${counts[key] || 0})`
+        btn.innerHTML = `<span class="tf-dot d-${key}"></span>${labels[key]} <span class="tf-cnt">${counts[key] || 0}</span>`
         btn.classList.toggle('active', state.taskFilter === key)
       })
 
@@ -12287,14 +13374,12 @@
         if (key === 'all') return true
         return cat.toLowerCase() === key.toLowerCase()
       }
+      const shortCatLabels = { all: 'All', 'New Design': 'Design', 'Bug UI': 'UI', 'Bug Logic': 'Logic', 'Bug API': 'API' }
       document.querySelectorAll('#taskCategoryFilterGroup [data-tcfilter]').forEach((btn) => {
         const key = btn.dataset.tcfilter
-        if (key === 'all') {
-          btn.textContent = `All Types (${tasks.length})`
-        } else {
-          const n = tasks.filter((t) => catMatch(t, key)).length
-          btn.textContent = `${key} (${n})`
-        }
+        const n = key === 'all' ? tasks.length : tasks.filter((t) => catMatch(t, key)).length
+        btn.textContent = shortCatLabels[key] || key
+        btn.title = `${key === 'all' ? 'All Types' : key} (${n})`
         btn.classList.toggle('active', state.taskCategoryFilter === key)
       })
 
@@ -12326,7 +13411,7 @@
       if (fBtnLbl) {
         if (selFeat) fBtnLbl.textContent = `🌿 ${selFeat.featureCode} (${selFeat.open}/${selFeat.total})`
         else if (state.taskFeatureFilter === '__unassigned__') fBtnLbl.textContent = `Khác (${unassignedOpen}/${unassignedTotal})`
-        else fBtnLbl.textContent = `📋 Tất cả (${totalOpen}/${tasks.length})`
+        else fBtnLbl.textContent = `${tr('Tất cả', 'All')} (${totalOpen}/${tasks.length})`
       }
       const brTag = $('selectedFeatureBranchTag')
       if (brTag) {
@@ -12486,13 +13571,13 @@
         const haloSvg = '<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="4.2" rx="6.5" ry="2" stroke="#38BDF8" stroke-width="2"/><circle cx="12" cy="14" r="7.5" fill="#FDE68A" stroke="#D97706" stroke-width="1.6"/><circle cx="9.5" cy="12.8" r="1" fill="#92400E"/><circle cx="14.5" cy="12.8" r="1" fill="#92400E"/><path d="M9.2 16.2c.8 1.1 1.8 1.6 2.8 1.6s2-.5 2.8-1.6" stroke="#92400E" stroke-width="1.6" stroke-linecap="round"/></svg>'
         const branchSvg = '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>'
         const reactHtml = t.discordReacted
-          ? `<span class="task-react-chip" style="padding:2px 6px;" title="Đã thả 😇 trên Discord">${haloSvg}</span>`
-          : (t.qaVerdict === 'pass'
-            ? `<button type="button" class="task-react-chip is-btn" data-act="deploy-notify" title="Verify staging &amp; thả 😇 vào Discord">${haloSvg} Thả</button>`
+          ? `<button type="button" class="task-react-chip is-btn is-reacted" data-act="ops-check-discord" style="padding:2px 6px;" title="Kêu AI Ops vào link Discord kiểm tra lại đã thả icon chưa &amp; kiểm tra thay đổi trên môi trường test">${haloSvg}</button>`
+          : ((t.qaVerdict === 'pass' || t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done' || t.discordUrl)
+            ? `<button type="button" class="task-react-chip is-btn" data-act="ops-check-discord" style="padding:2px 7px;" title="Kêu AI Ops vào link Discord kiểm tra thả icon chưa &amp; kiểm tra thay đổi đã lên môi trường test chưa">${haloSvg}</button>`
             : '')
         const primaryBtnHtml = t.status === 'testing'
           ? `<button type="button" class="btn-ai-send btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="qa-verify">✓ QA Verify</button>`
-          : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="pick">${ICONS.play} ${t.status === 'in_progress' ? 'Tiếp tục' : t.status === 'done' ? 'Chạy lại' : 'Bắt đầu'}</button>`
+          : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="pick">${ICONS.play} ${t.status === 'in_progress' ? tr('Tiếp tục', 'Continue') : t.status === 'done' ? tr('Chạy lại', 'Re-run') : tr('Bắt đầu', 'Start')}</button>`
 
         if (viewMode === 'list') {
           const criteriaHtml = (t.acceptanceCriteria || []).map((c) => `<li>${escapeHtml(c)}</li>`).join('')
@@ -12530,17 +13615,17 @@
             <div class="task-list-detail">
               <div class="task-list-detail-grid">
                 <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px;">
-                  <div><strong style="color:#0F172A;">Mô tả:</strong> ${escapeHtml(t.description || 'Chưa có mô tả chi tiết.')}</div>
-                  ${criteriaHtml ? `<div><strong style="color:#0F172A;">Tiêu chí nghiệm thu:</strong><ul class="task-criteria" style="margin:4px 0 0 18px;">${criteriaHtml}</ul></div>` : ''}
+                  <div><strong style="color:#0F172A;">${tr('Mô tả:', 'Description:')}</strong> ${escapeHtml(t.description || tr('Chưa có mô tả chi tiết.', 'No description yet.'))}</div>
+                  ${criteriaHtml ? `<div><strong style="color:#0F172A;">${tr('Tiêu chí nghiệm thu:', 'Acceptance Criteria:')}</strong><ul class="task-criteria" style="margin:4px 0 0 18px;">${criteriaHtml}</ul></div>` : ''}
                   ${filesHtml ? `<div class="task-files">${filesHtml}</div>` : ''}
-                  ${t.qaNotes ? `<div style="border-left:3px solid #CBD5E1;padding-left:10px;color:#475569;"><strong style="color:#0F172A;">Ghi chú QA:</strong> ${escapeHtml(t.qaNotes)}</div>` : ''}
+                  ${t.qaNotes ? `<div style="border-left:3px solid #CBD5E1;padding-left:10px;color:#475569;"><strong style="color:#0F172A;">${tr('Ghi chú QA:', 'QA Notes:')}</strong> ${escapeHtml(t.qaNotes)}</div>` : ''}
                 </div>
-                ${t.screenshotUrl ? `<img class="task-list-detail-thumb" data-act="zoom" src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" title="Bấm để phóng to" />` : ''}
+                ${t.screenshotUrl ? `<img class="task-list-detail-thumb" data-act="zoom" src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" title="${tr('Bấm để phóng to', 'Click to zoom')}" />` : ''}
               </div>
               <div class="task-list-detail-actions">
-                <button type="button" class="btn-xs" data-act="paste-img">${ICONS.image} Dán / Đính ảnh (⌘V)</button>
-                <button type="button" class="btn-xs" data-act="to-prompt">→ Đưa vào Chat Dev</button>
-                <button type="button" class="btn-xs" data-act="open-discord">${ICONS.discordLg} ${t.discordUrl ? 'Mở Discord' : 'Gắn link Discord'}</button>
+                <button type="button" class="btn-xs" data-act="paste-img">${ICONS.image} ${tr('Dán / Đính ảnh (⌘V)', 'Paste / Attach Image (⌘V)')}</button>
+                <button type="button" class="btn-xs" data-act="to-prompt">→ ${tr('Đưa vào Chat Dev', 'Send to Dev Chat')}</button>
+                <button type="button" class="btn-xs" data-act="open-discord">${ICONS.discordLg} ${t.discordUrl ? tr('Mở Discord', 'Open Discord') : tr('Gắn link Discord', 'Link Discord')}</button>
                 ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local">${ICONS.external} Local :3000</button>` : ''}
                 ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging">${ICONS.external} Staging</button>` : ''}
               </div>
@@ -12665,8 +13750,11 @@
             openExternalUrl(t.localhostTestUrl)
           } else if (act === 'open-staging' && t.stagingTestUrl) {
             openExternalUrl(t.stagingTestUrl)
+          } else if (act === 'ops-check-discord') {
+            e.stopPropagation()
+            checkTaskDiscordAndStagingWithOps(t)
           } else if (act === 'deploy-notify') {
-            runDeployWatchAndNotify([t.id])
+            checkTaskDiscordAndStagingWithOps(t)
           } else if (act === 'zoom-compare') {
             openScreenshotLightbox(t, 'compare')
           } else if (act === 'pick') {
@@ -12853,7 +13941,8 @@
             { id: 'MOCK-3', code: 'TASK-03', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFEFF%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23EEF2FF%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%230891B2%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%230891B2%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3EmacOS%20DMG%20Flow%3C/text%3E%3C/svg%3E', title: 'Kiểm tra luồng Auto-Pilot A→Z trên macOS DMG', status: 'testing', progress: 85, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', qaNotes: 'QA PASS 5/5 gates — sẵn sàng deploy & thả 😇 Discord.', category: 'Bug Logic', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Chạy thử quy trình BA → Dev → QA → Ops trên bản build arm64.' },
             { id: 'MOCK-4', code: 'TASK-04', title: 'Đồng bộ webhook Discord #scalably-deployment', status: 'testing', progress: 70, qaVerdict: 'fail', qaNotes: 'QA FAIL: thiếu xử lý timeout khi mất mạng tạm thời.', category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Xác thực tin nhắn deploy thành công và tự động thả react.' },
             { id: 'MOCK-5', code: 'TASK-05', title: 'Chờ xác nhận release v1.0.3 lên GitHub Releases', status: 'staging_verified', progress: 95, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Đã verify bản build local trên Apple Silicon.' },
-            { id: 'MOCK-6', code: 'TASK-06', title: 'Chờ anh Tâm cấp tài khoản test-membership Staging', status: 'blocked', progress: 20, category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Đang bị block do chưa có tài khoản test-membership trong Connections.' }
+            { id: 'MOCK-6', code: 'TASK-06', title: 'Chờ anh Tâm cấp tài khoản test-membership Staging', status: 'blocked', progress: 20, category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Đang bị block do chưa có tài khoản test-membership trong Connections.' },
+            { id: 'MOCK-7', code: 'TASK-07', title: 'Fix lệch padding header & thiếu icon i18n (chị Vân báo)', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'HOTFIX', branchName: 'fix/hotfix-ui', description: 'Bug vặt chị Vân báo trên Discord, gom vào nhánh HOTFIX riêng tách từ main.' }
           ]
         }
         renderTasksBoard()
@@ -13015,6 +14104,12 @@
       renderQuotaChip()
       refreshQuota(false)
       setInterval(() => { if (!state.runningRunId) refreshQuota(false) }, 120000)
+      window.addEventListener('focus', () => { refreshGitStatus().catch(() => { }) })
+      setInterval(() => {
+        if (state.runningRunId || state.pmRunningRunId || state.qaRunningRunId || state.opsRunningRunId) {
+          refreshGitStatus().catch(() => { })
+        }
+      }, 8000)
       ensureDiscordEvents()
 
       if (location.hash === '#settings') {
@@ -13337,16 +14432,16 @@
           <button type="button" class="hq-stat-pill" onclick="openHqHologram('qa')">QA <strong style="color:#0891B2;">${nTestQa}</strong></button>
           <button type="button" class="hq-stat-pill" onclick="openHqHologram('ops')">Ops <strong style="color:#EA580C;">${nWaitOps}</strong></button>
           <button type="button" class="hq-stat-pill" onclick="switchCenterTab('tasks')">Done <strong style="color:#059669;">${nDone}</strong></button>
-          ${nEsc > 0 ? `<button type="button" class="hq-stat-pill is-alert" onclick="switchCenterTab('escalations')">Chờ <strong>${nEsc}</strong></button>` : ''}
+          ${nEsc > 0 ? `<button type="button" class="hq-stat-pill is-alert" onclick="switchCenterTab('escalations')">${tr('Chờ', 'Pending')} <strong>${nEsc}</strong></button>` : ''}
         `
       }
 
       const contactsCount = (state.config?.contacts || []).length
       const branch = state.git?.branch || 'n/a'
-      if ($('hqMetaBa')) $('hqMetaBa').innerHTML = `<span class="hq-mini-badge">💬 ${contactsCount} kênh</span><span class="hq-mini-badge">📋 ${tasks.length} tasks</span>`
-      if ($('hqMetaDev')) $('hqMetaDev').innerHTML = `<span class="hq-mini-badge">🌿 ${escapeHtml(branch)}</span><span class="hq-mini-badge">⚡ ${nTodo + nActive} việc</span>`
-      if ($('hqMetaQa')) $('hqMetaQa').innerHTML = `<span class="hq-mini-badge">🛡 ${nTestQa} chờ</span><span class="hq-mini-badge">✓ ${tasks.filter((t) => t.qaVerdict === 'pass').length} PASS</span>`
-      if ($('hqMetaOps')) $('hqMetaOps').innerHTML = `<span class="hq-mini-badge">🚀 ${nWaitOps} chờ</span><span class="hq-mini-badge">⏰ ${opsStart}–${opsEnd}</span>`
+      if ($('hqMetaBa')) $('hqMetaBa').innerHTML = `<span class="hq-mini-badge">${contactsCount} ${tr('kênh', 'channels')}</span><span class="hq-mini-badge">${tasks.length} tasks</span>`
+      if ($('hqMetaDev')) $('hqMetaDev').innerHTML = `<span class="hq-mini-badge">${escapeHtml(branch)}</span><span class="hq-mini-badge">${nTodo + nActive} ${tr('việc', 'active')}</span>`
+      if ($('hqMetaQa')) $('hqMetaQa').innerHTML = `<span class="hq-mini-badge">${nTestQa} ${tr('chờ', 'pending')}</span><span class="hq-mini-badge">✓ ${tasks.filter((t) => t.qaVerdict === 'pass').length} PASS</span>`
+      if ($('hqMetaOps')) $('hqMetaOps').innerHTML = `<span class="hq-mini-badge">${nWaitOps} ${tr('chờ', 'pending')}</span><span class="hq-mini-badge">${opsStart}–${opsEnd}</span>`
       renderHoloChatBody()
     }
 
@@ -13362,20 +14457,112 @@
     }
     if (localStorage.getItem('scalvis_hide_sidebars') === '1') setSidebarsHidden(true)
     // Default right Git & Deploy panel to collapsed for a cleaner workspace unless user explicitly opened it.
+    function setLeftSidebarCollapsed(collapsed) {
+      document.body.classList.toggle('left-sidebar-collapsed', Boolean(collapsed))
+      const btn = $('btnCollapseLeftSidebar')
+      if (btn) btn.title = collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'
+      try { localStorage.setItem('scalvis_left_collapsed', collapsed ? '1' : '0') } catch { }
+    }
+    const savedLeftPref = localStorage.getItem('scalvis_left_collapsed')
+    setLeftSidebarCollapsed(savedLeftPref === '1')
+    $('btnCollapseLeftSidebar')?.addEventListener('click', (e) => {
+      e.stopPropagation()
+      setLeftSidebarCollapsed(!document.body.classList.contains('left-sidebar-collapsed'))
+    })
     const savedRightPref = localStorage.getItem('scalvis_right_collapsed')
     setRightPanelCollapsed(savedRightPref === null ? true : savedRightPref === '1')
     $('btnToggleSidebars').onclick = () => setSidebarsHidden(!document.body.classList.contains('focus-hide-sidebars'))
     $('btnHqToggleSidebars').onclick = () => setSidebarsHidden(!document.body.classList.contains('focus-hide-sidebars'))
     if ($('btnToggleRightPanel')) $('btnToggleRightPanel').onclick = () => setRightPanelCollapsed(!document.body.classList.contains('right-inspector-collapsed'))
     if ($('btnCloseRightInspector')) $('btnCloseRightInspector').onclick = () => setRightPanelCollapsed(true)
+    const hqOrbPhysics = new Map()
+    let hqOrbRafId = 0
+    let hqOrbLastTs = 0
+
+    function getHqOrbState(orbEl) {
+      let st = hqOrbPhysics.get(orbEl)
+      if (!st) {
+        st = { el: orbEl, a1: 0, a2: 0, v1: 0, v2: 0 }
+        hqOrbPhysics.set(orbEl, st)
+      }
+      return st
+    }
+
+    function stepHqOrbPhysics(ts) {
+      if (!hqOrbLastTs) hqOrbLastTs = ts
+      const dt = Math.min(0.05, Math.max(0.001, (ts - hqOrbLastTs) / 1000))
+      hqOrbLastTs = ts
+      let anyActive = false
+      const orbs = document.querySelectorAll('#hqPane .hq-big-orb')
+      const damp = 1 - Math.exp(-dt * 2.15)
+
+      orbs.forEach((orbEl) => {
+        const st = getHqOrbState(orbEl)
+        const pod = orbEl.closest('.hq-orb-pod')
+        const isWorking = Boolean(pod?.classList.contains('is-working'))
+        const isAuto = Boolean(pod?.classList.contains('is-auto'))
+        const isPm = Boolean(pod?.classList.contains('is-pm'))
+        const t1 = isWorking ? 56 : (isAuto || (isPm && isWorking)) ? 22 : 0
+        const t2 = isWorking ? -84 : (isAuto || (isPm && isWorking)) ? -34 : 0
+
+        st.v1 += (t1 - st.v1) * damp
+        st.v2 += (t2 - st.v2) * damp
+        if (t1 === 0 && Math.abs(st.v1) < 0.08) st.v1 = 0
+        if (t2 === 0 && Math.abs(st.v2) < 0.08) st.v2 = 0
+
+        if (st.v1 !== 0 || st.v2 !== 0) {
+          st.a1 = (st.a1 + st.v1 * dt) % 360
+          st.a2 = (st.a2 + st.v2 * dt) % 360
+          orbEl.style.setProperty('--orb-r1', st.a1.toFixed(2) + 'deg')
+          orbEl.style.setProperty('--orb-r2', st.a2.toFixed(2) + 'deg')
+          anyActive = true
+        } else if (t1 !== 0 || t2 !== 0) {
+          anyActive = true
+        }
+      })
+
+      if (anyActive) {
+        hqOrbRafId = requestAnimationFrame(stepHqOrbPhysics)
+      } else {
+        hqOrbRafId = 0
+        hqOrbLastTs = 0
+      }
+    }
+
+    function ensureHqOrbLoop() {
+      if (!hqOrbRafId) {
+        hqOrbLastTs = 0
+        hqOrbRafId = requestAnimationFrame(stepHqOrbPhysics)
+      }
+    }
+
+    function triggerOrbIgnition(orbEl) {
+      if (!orbEl) return
+      const st = getHqOrbState(orbEl)
+      st.v1 = 780
+      st.v2 = -1020
+      ensureHqOrbLoop()
+    }
+
+    // Kick off smooth physics loop if any orb starts active
+    setTimeout(ensureHqOrbLoop, 120)
+
+    // PM orb click spins smoothly & settles cleanly
+    document.querySelector('#hqCardPm .hq-big-orb')?.addEventListener('click', (e) => {
+      triggerOrbIgnition(e.currentTarget)
+    })
+
     document.querySelectorAll('[data-toggle-auto]').forEach((orb) => {
       orb.addEventListener('click', (e) => {
         e.stopPropagation()
         const chk = $(orb.dataset.toggleAuto)
         if (!chk) return
-        chk.checked = !chk.checked
+        const turningOn = !chk.checked
+        chk.checked = turningOn
         chk.dispatchEvent(new Event('change'))
         renderHqDashboard()
+        if (turningOn) triggerOrbIgnition(orb)
+        else ensureHqOrbLoop()
       })
     })
     document.querySelectorAll('[data-holo-agent]').forEach((pod) => {
@@ -13499,6 +14686,14 @@
         }
       })
       renderHqDashboard()
+      const orbs = [
+        document.querySelector('#hqCardPm .hq-big-orb'),
+        document.querySelector('#hqCardBa .hq-big-orb'),
+        document.querySelector('#hqCardDev .hq-big-orb'),
+        document.querySelector('#hqCardQa .hq-big-orb'),
+        document.querySelector('#hqCardOps .hq-big-orb')
+      ].filter(Boolean)
+      orbs.forEach((o, i) => setTimeout(() => triggerOrbIgnition(o), i * 85))
     }
 
     function switchCenterTab(mode) {
@@ -13612,7 +14807,7 @@
 
       document.querySelectorAll('#escFilterGroup [data-efilter]').forEach((btn) => {
         const k = btn.dataset.efilter
-        const labels = { pending: 'Chờ xử lý', resolved: 'Đã chốt', all: 'Tất cả' }
+        const labels = { pending: tr('Chờ xử lý', 'Pending'), resolved: tr('Đã chốt', 'Resolved'), all: tr('Tất cả', 'All') }
         const n = k === 'pending' ? pendingCount : k === 'resolved' ? resolvedCount : items.length
         btn.textContent = `${labels[k]} (${n})`
         btn.classList.toggle('active', state.escFilter === k)
@@ -13652,28 +14847,28 @@
             <div class="esc-chat-meta">
               <span class="esc-chat-author"><img src="${rm.avatar}" alt="${rm.label}" /><span>${rm.label}</span></span>
               ${item.taskCode ? `<span class="esc-code-chip">${escapeHtml(item.taskCode)}</span>` : ''}
-              <span>· Hỏi <strong>${escapeHtml(item.askWho || 'dagkien')}</strong></span>
+              <span>· ${tr('Hỏi', 'Ask')} <strong>${escapeHtml(item.askWho || 'dagkien')}</strong></span>
               ${escTimeStr ? `<span>· ${escapeHtml(escTimeStr)}</span>` : ''}
               ${Number(item.repeatCount || 1) > 1 ? `<span>· Lặp ×${Number(item.repeatCount)}</span>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
-              <span class="esc-status-dot ${item.status === 'resolved' ? 'is-done' : 'is-pending'}">${item.status === 'resolved' ? '✓ Đã chốt' : '● Chờ chốt'}</span>
-              ${item.discordUrl ? `<button type="button" class="icon-btn" data-eact="discord" title="Mở tin nhắn Discord">${ICONS.discordLg}</button>` : ''}
-              <button type="button" class="icon-btn" data-eact="delete" title="Xóa">${ICONS.trash}</button>
+              <span class="esc-status-dot ${item.status === 'resolved' ? 'is-done' : 'is-pending'}">${item.status === 'resolved' ? tr('✓ Đã chốt', '✓ Resolved') : tr('● Chờ chốt', '● Pending')}</span>
+              ${item.discordUrl ? `<button type="button" class="icon-btn" data-eact="discord" title="${tr('Mở tin nhắn Discord', 'Open Discord Message')}">${ICONS.discordLg}</button>` : ''}
+              <button type="button" class="icon-btn" data-eact="delete" title="${tr('Xóa', 'Delete')}">${ICONS.trash}</button>
             </div>
           </div>
           ${showTitle ? `<div class="esc-title">${escapeHtml(titleText)}</div>` : ''}
           <div class="esc-body">${formatEscalationRichText(questionText || titleText)}</div>
-          ${item.missingInfo ? `<div><div class="esc-section-label">Cần làm rõ</div><div class="esc-missing">${escapeHtml(item.missingInfo)}</div></div>` : ''}
-          ${opts.length && item.status === 'pending' ? `<div><div class="esc-section-label">Phương án gợi ý</div><div class="esc-options">${opts.map((o) => `<button type="button" class="esc-opt-btn" data-eopt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div></div>` : ''}
-          ${draftText && item.status === 'pending' ? `<div><div class="esc-section-label">Tin nhắn nháp gửi team</div><div class="esc-draft"><div class="esc-draft-text">${escapeHtml(draftText)}</div><button type="button" class="btn-xs" data-eact="copy-draft" style="flex-shrink:0;">Copy</button></div></div>` : ''}
-          ${item.status === 'resolved' && item.answer ? `<div class="esc-missing" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;"><strong>dagkien đã chốt:</strong> ${escapeHtml(item.answer)}</div>` : ''}
+          ${item.missingInfo ? `<div><div class="esc-section-label">${tr('Cần làm rõ', 'Needs Clarification')}</div><div class="esc-missing">${escapeHtml(item.missingInfo)}</div></div>` : ''}
+          ${opts.length && item.status === 'pending' ? `<div><div class="esc-section-label">${tr('Phương án gợi ý', 'Suggested Options')}</div><div class="esc-options">${opts.map((o) => `<button type="button" class="esc-opt-btn" data-eopt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div></div>` : ''}
+          ${draftText && item.status === 'pending' ? `<div><div class="esc-section-label">${tr('Tin nhắn nháp gửi team', 'Draft Message for Team')}</div><div class="esc-draft"><div class="esc-draft-text">${escapeHtml(draftText)}</div><button type="button" class="btn-xs" data-eact="copy-draft" style="flex-shrink:0;">Copy</button></div></div>` : ''}
+          ${item.status === 'resolved' && item.answer ? `<div class="esc-missing" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;"><strong>${tr('Đã chốt:', 'Resolved:')}</strong> ${escapeHtml(item.answer)}</div>` : ''}
           <div class="esc-reply-row">
-            <textarea rows="1" placeholder="Nhập thông tin đã chốt hoặc câu trả lời cho ${rm.label}..." data-einput>${escapeHtml(item.answer || '')}</textarea>
+            <textarea rows="1" placeholder="${tr(`Nhập thông tin đã chốt hoặc câu trả lời cho ${rm.label}...`, `Enter your decision or reply for ${rm.label}...`)}" data-einput>${escapeHtml(item.answer || '')}</textarea>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-xs btn-primary" style="height:36px;" data-eact="resolve-send">Chốt &amp; Gửi ${item.fromRole}</button>
-              ${item.status === 'pending' ? `<button type="button" class="btn-xs" style="height:36px;color:#0369A1;border-color:#BAE6FD;background:#F0F9FF;" data-eact="ai-recheck" title="Cho AI tự đọc lại Discord & trạng thái task xem mục này đã có câu trả lời hoặc đã xong chưa">🔍 AI Check</button>` : ''}
-              <button type="button" class="btn-xs" style="height:36px;" data-eact="toggle">${item.status === 'resolved' ? 'Mở lại' : 'Đã xong'}</button>
+              <button type="button" class="btn-xs btn-primary" style="height:36px;" data-eact="resolve-send">${tr('Chốt &amp; Gửi', 'Resolve &amp; Send')} ${item.fromRole}</button>
+              ${item.status === 'pending' ? `<button type="button" class="btn-xs" style="height:36px;color:#0369A1;border-color:#BAE6FD;background:#F0F9FF;" data-eact="ai-recheck" title="${tr('Cho AI tự đọc lại Discord & trạng thái task xem đã có câu trả lời chưa', 'Let AI check Discord & task status for updates')}">AI Check</button>` : ''}
+              <button type="button" class="btn-xs" style="height:36px;" data-eact="toggle">${item.status === 'resolved' ? tr('Mở lại', 'Reopen') : tr('Đã xong', 'Done')}</button>
             </div>
           </div>
         `
@@ -13854,7 +15049,12 @@
           box.querySelectorAll('.think-panel.active').forEach((p) => {
             p.classList.remove('active')
             p.classList.add('err', 'interrupted')
+            const k = p.querySelector('.think-kicker')
+            const n = p.querySelector('.think-now')
+            if (k) k.textContent = 'Bị gián đoạn'
+            if (n) n.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
+          normalizeLegacyThinkPanels(box)
           box.scrollTop = box.scrollHeight
         }
       } catch { }
@@ -13890,18 +15090,19 @@
 
     function setBaRunningUi(running) {
       $('btnBaSend').disabled = running
+      $('btnBaSend').style.display = running ? 'none' : ''
       $('btnBaScanAll').disabled = running
       $('btnBaStop').style.display = running ? 'inline-flex' : 'none'
       syncLiveAgentIndicators()
     }
 
-    async function runBaPrompt(promptText, label = 'SCALVIS BA') {
+    async function runBaPrompt(promptText, label = 'SCALVIS BA', opts = {}) {
       const prompt = String(promptText || '').trim()
       if (!prompt || state.baRunningRunId) return false
       const runId = `ba_${Date.now()}`
       state.baRunningRunId = runId
       setBaRunningUi(true)
-      appendBaMessage('user', 'TRIGGER', prompt, false)
+      appendBaMessage('user', 'TRIGGER', opts.displayPrompt || prompt, true)
       const baMsg = appendBaMessage('ai', label, '', false)
       const think = createThinkPanel(baMsg)
       saveBaChatNow()
@@ -14046,6 +15247,7 @@
         if (box && h.html && h.html.trim()) {
           if (empty) empty.style.display = 'none'
           box.insertAdjacentHTML('beforeend', h.html)
+          normalizeLegacyThinkPanels(box)
           scrollChatToBottom(box)
         }
       } catch { }
@@ -14053,7 +15255,7 @@
     loadPmHistory()
 
     function setPmRunningUi(running) {
-      if ($('btnPmSend')) $('btnPmSend').disabled = running
+      if ($('btnPmSend')) { $('btnPmSend').disabled = running; $('btnPmSend').style.display = running ? 'none' : '' }
       if ($('btnPmOrchestrate')) $('btnPmOrchestrate').disabled = running
       if ($('btnPmStop')) $('btnPmStop').style.display = running ? 'inline-flex' : 'none'
     }
@@ -14079,13 +15281,13 @@
       scrollChatToBottom(box)
       return { card, bodyEl, statusEl }
     }
-    async function runPmPrompt(promptText, label = 'SCALVIS PM') {
+    async function runPmPrompt(promptText, label = 'SCALVIS PM', opts = {}) {
       const prompt = String(promptText || '').trim()
       if (!prompt || state.pmRunningRunId) return false
       const runId = `pm_${Date.now()}`
       state.pmRunningRunId = runId
       setPmRunningUi(true)
-      appendPmMessage('user', 'YOU → PM', prompt, false)
+      appendPmMessage('user', 'YOU → PM', opts.displayPrompt || prompt, true)
       const pmMsg = appendPmMessage('ai', label, '', false)
       const think = createThinkPanel(pmMsg)
       savePmChatNow()
@@ -14273,9 +15475,10 @@
             p.classList.add('err', 'interrupted')
             const kicker = p.querySelector('.think-kicker')
             const now = p.querySelector('.think-now')
-            if (kicker) kicker.textContent = 'INTERRUPTED'
+            if (kicker) kicker.textContent = 'Bị gián đoạn'
             if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
+          normalizeLegacyThinkPanels(box)
           box.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
           box.scrollTop = box.scrollHeight
         }
@@ -14285,6 +15488,7 @@
 
     function setQaRunningUi(running) {
       $('btnQaSend').disabled = running
+      $('btnQaSend').style.display = running ? 'none' : ''
       $('btnQaVerifyAll').disabled = running
       $('btnQaStop').style.display = running ? 'inline-flex' : 'none'
       syncLiveAgentIndicators()
@@ -14296,7 +15500,7 @@
       const runId = `qa_${Date.now()}`
       state.qaRunningRunId = runId
       setQaRunningUi(true)
-      if (userTag) appendQaMessage(userRole, userTag, displayPrompt || cleanPrompt, Boolean(displayPrompt))
+      if (userTag) appendQaMessage(userRole, userTag, displayPrompt || cleanPrompt, true)
       const qaMsg = appendQaMessage('ai', aiLabel, '', false)
       const think = createThinkPanel(qaMsg)
       saveQaChatNow()
@@ -14353,7 +15557,7 @@
       return { ok: okOut, text: fullText }
     }
 
-    async function runQaPrompt(promptText, label = 'SCALVIS QA', taskId = '') {
+    async function runQaPrompt(promptText, label = 'SCALVIS QA', taskId = '', displayPrompt = '') {
       if (taskId && state.lastQaTaskId !== taskId) {
         state.lastQaTaskId = taskId
         state.qaConversationId = ''
@@ -14361,6 +15565,7 @@
       return runQaStreamEndpoint({
         endpoint: '/api/qa/run',
         prompt: promptText,
+        displayPrompt,
         userTag: 'YOU (QA)',
         aiLabel: label,
         taskId,
@@ -14376,10 +15581,16 @@
         state.lastQaTaskId = task.id
         state.qaConversationId = ''
       }
+      const qaDisplay = [
+        `Verify **${task.code || task.id}**: ${task.title}`,
+        '- **Phạm vi:** 5-Gate (`tsc`, `git diff`, Discord / MD / Figma, logic & i18n)',
+        '- **Kết quả:** Tự chốt `QA PASS` hoặc ghi rõ lỗi cần Dev sửa'
+      ].join('\n')
       const step1 = await runQaPrompt(
         `Verify nghiêm ngặt task ${task.code}: ${task.title}. Đã có [BACKEND PRE-CHECK] (tsc/git/preview) đính kèm nếu có — KHÔNG chạy lại tsc/preview nếu đã có kết quả. Kiểm tra đủ các Gate bắt buộc (Discord/MD/Figma, git diff, logic/i18n). Nếu TẤT CẢ Gate đạt chuẩn và không có lỗi thật, HÃY CHỐT LUÔN qaVerdict="pass" (status="testing", progress=100) qua PATCH /api/tasks/${task.id}. Chỉ ghi [CẦN ĐỐI CHẤT DEV] hoặc FAIL khi có lỗi/nghi vấn thật.`,
         `${tag} · Bước 1: Kiểm tra`,
-        task.id
+        task.id,
+        qaDisplay
       )
       if (!step1.ok || !step1.text) return step1
 
@@ -14546,9 +15757,10 @@
             p.classList.add('err', 'interrupted')
             const k = p.querySelector('.think-kicker')
             const n = p.querySelector('.think-now')
-            if (k) k.textContent = 'INTERRUPTED'
+            if (k) k.textContent = 'Bị gián đoạn'
             if (n) n.textContent = 'Bị ngắt khi đóng hoặc cập nhật app.'
           })
+          normalizeLegacyThinkPanels(box)
           box.querySelectorAll('.msg-status').forEach((s) => { if (s.textContent.trim() === 'RUN') s.textContent = 'STOP' })
           scrollChatToBottom(box)
         }
@@ -14556,7 +15768,7 @@
       opsChatSave.loaded = true
     }
     function setOpsRunningUi(running) {
-      if ($('btnOpsSend')) $('btnOpsSend').disabled = running
+      if ($('btnOpsSend')) { $('btnOpsSend').disabled = running; $('btnOpsSend').style.display = running ? 'none' : '' }
       if ($('btnOpsVerifyAll')) $('btnOpsVerifyAll').disabled = running
       if ($('btnOpsStop')) $('btnOpsStop').style.display = running ? 'inline-flex' : 'none'
       syncLiveAgentIndicators()
@@ -14565,13 +15777,15 @@
       if ($('opsEmptyState')) $('opsEmptyState').hidden = true
       const box = $('opsStreamBox')
       const card = document.createElement('div')
-      card.className = `msg-card ${role === 'user' ? 'msg-user' : 'msg-ai'}`
-      if (role !== 'user') card.style.borderColor = '#FED7AA'
-      const badgeBg = role === 'user' ? 'background:#EA580C;color:#fff;' : 'background:#FFF7ED;color:#C2410C;border:1px solid #FDBA74;'
+      const isUser = role === 'user'
+      card.className = `msg-card ${isUser ? 'msg-user ops-msg-user' : 'msg-ai ops-msg-bot'}`
+      const opsAvatar = isUser
+        ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
+        : '<img class="msg-avatar-mini" src="/avatars/scalvis-ops.svg" alt="SCALVIS OPS" />'
       card.innerHTML = `
-        <div class="msg-meta" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-          <span class="qa-actor-badge" style="${badgeBg}padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;">${escapeHtml(label)}</span>
-          <span class="msg-status" style="font-size:10.5px;font-weight:700;color:var(--muted);"></span>
+        <div class="msg-head">
+          <span class="qa-actor-badge ${isUser ? 'is-user' : 'is-ops'}">${opsAvatar}<span>${escapeHtml(label)}</span></span>
+          <span class="msg-status"></span>
         </div>
         <div class="msg-body"></div>
       `
@@ -14582,7 +15796,7 @@
       box.scrollTop = box.scrollHeight
       return { card, bodyEl, statusEl }
     }
-    async function runOpsPrompt(promptText, label = 'SCALVIS OPS', taskId = '') {
+    async function runOpsPrompt(promptText, label = 'SCALVIS OPS', taskId = '', opts = {}) {
       const cleanPrompt = String(promptText || '').trim()
       if (!cleanPrompt || state.opsRunningRunId) return { ok: false, text: '' }
       if (taskId && state.lastOpsTaskId !== taskId) {
@@ -14592,7 +15806,7 @@
       const runId = `ops_${Date.now()}`
       state.opsRunningRunId = runId
       setOpsRunningUi(true)
-      appendOpsMessage('user', 'YOU (OPS)', cleanPrompt, false)
+      appendOpsMessage('user', 'YOU (OPS)', opts.displayPrompt || cleanPrompt, true)
       const opsMsg = appendOpsMessage('ai', label, '', false)
       const think = createThinkPanel(opsMsg)
       saveOpsChatNow()
@@ -14648,6 +15862,46 @@
         await loadEscalations()
       }
       return { ok: okOut, text: fullText }
+    }
+
+    async function checkTaskDiscordAndStagingWithOps(task) {
+      if (!task) return
+      switchCenterTab('ops')
+      if (state.opsRunningRunId) {
+        appendOpsMessage('ai', 'SCALVIS OPS', 'SCALVIS OPS đang chạy một tác vụ khác. Hãy đợi xong hoặc bấm **Stop** trước khi kiểm tra task mới.', true)
+        return
+      }
+      const stagingBase = state.config?.stagingBaseUrl || 'https://test-membership.scalably.com'
+      const stagingTarget = task.stagingTestUrl || stagingBase
+      const criteria = Array.isArray(task.acceptanceCriteria) && task.acceptanceCriteria.length
+        ? task.acceptanceCriteria.map((c, idx) => `  ${idx + 1}. ${c}`).join('\n')
+        : ''
+      const prompt = [
+        `Kiểm tra nhanh task **${task.code || task.id}: ${task.title}** [id: ${task.id}]:`,
+        task.branchName ? `- Nhánh Git: ${task.branchName}` : '',
+        task.description ? `- Mô tả: ${task.description}` : '',
+        criteria ? `- Tiêu chí nghiệm thu:\n${criteria}` : '',
+        task.discordUrl
+          ? `- Link Discord hiện có: ${task.discordUrl}`
+          : '- Link Discord: CHƯA CÓ (hãy tìm đúng tin nhắn giao task này trong các kênh Discord đã cấu hình rồi lưu discordUrl qua PATCH /api/tasks/' + task.id + ').',
+        `- Môi trường test: ${stagingTarget}`,
+        '',
+        'Hãy thực hiện đúng 2 việc sau:',
+        '1. **Check Discord**: Vào thẳng link Discord của task (nếu chưa có thì tìm đúng tin nhắn giao task trước) để kiểm tra xem **đã thả icon 😇 xác nhận chưa**.',
+        '2. **Check môi trường test**: Mở trực tiếp môi trường test (' + stagingTarget + ') để kiểm tra xem **phần thay đổi của task này đã có trên test và hoạt động đúng chưa**.',
+        '',
+        'Xử lý & cập nhật:',
+        '- Nếu trên test **ĐÃ có thay đổi đúng**: nếu Discord chưa thả icon 😇 (và đang trong giờ cho phép) thì gọi POST /api/headless/discord-react thả 😇 vào link Discord đó; cập nhật PATCH /api/tasks/' + task.id + ' (stagingVerified=true, discordReacted đúng thực tế, status="done", progress=100, opsNotes).',
+        '- Nếu trên test **CHƯA có thay đổi hoặc còn sai**: KHÔNG thả icon 😇, giữ discordReacted đúng thực tế và ghi rõ lý do vào opsNotes.',
+        '- Trả lời cực kỳ ngắn gọn gồm đúng 2 mục: (1) Trạng thái link Discord & đã thả icon chưa, (2) Trên môi trường test đã có thay đổi đó chưa.'
+      ].filter(Boolean).join('\n')
+      const displayPrompt = [
+        `Kiểm tra **${task.code || task.id}**: ${task.title}`,
+        `- **Discord:** ${task.discordUrl ? `Vào link ${task.discordUrl} kiểm tra đã thả icon 😇 chưa` : 'Tìm tin nhắn giao task, gắn link Discord & kiểm tra đã thả icon 😇 chưa'}`,
+        `- **Staging:** Kiểm tra thay đổi đã lên \`${stagingTarget}\` chưa`
+      ].join('\n')
+      state.opsConversationId = ''
+      await runOpsPrompt(prompt, `OPS · ${task.code || 'Task'}`, task.id, { displayPrompt })
     }
 
     async function verifyAllStagingWithOps(opts = {}) {
@@ -16576,31 +17830,31 @@
         const statusTxt = payload.ok ? 'DONE' : 'ERR'
         if (toRole === 'DEV') {
           if (payload.conversationId) setSessionPill(payload.conversationId)
-          appendMessage('user', `SCALVIS ${fromRole} → DEV`, msg, false)
+          appendMessage('user', `SCALVIS ${fromRole} → DEV`, msg, true)
           const ai = appendMessage('ai', 'SCALVIS DEV', reply, true)
           if (ai?.statusEl) ai.statusEl.textContent = statusTxt
           saveChatSoon()
         } else if (toRole === 'BA') {
           if (payload.conversationId) state.baConversationId = payload.conversationId
-          appendBaMessage('user', `SCALVIS ${fromRole} → BA`, msg, false)
+          appendBaMessage('user', `SCALVIS ${fromRole} → BA`, msg, true)
           const ai = appendBaMessage('ai', 'SCALVIS BA', reply, true)
           if (ai?.statusEl) ai.statusEl.textContent = statusTxt
           saveBaChatSoon()
         } else if (toRole === 'QA') {
           if (payload.conversationId) state.qaConversationId = payload.conversationId
-          appendQaMessage('user', `SCALVIS ${fromRole} → QA`, msg, false)
+          appendQaMessage('user', `SCALVIS ${fromRole} → QA`, msg, true)
           const ai = appendQaMessage('ai', 'SCALVIS QA', reply, true)
           if (ai?.statusEl) ai.statusEl.textContent = statusTxt
           saveQaChatSoon()
         } else if (toRole === 'OPS') {
           if (payload.conversationId) state.opsConversationId = payload.conversationId
-          appendOpsMessage('user', `SCALVIS ${fromRole} → OPS`, msg, false)
+          appendOpsMessage('user', `SCALVIS ${fromRole} → OPS`, msg, true)
           const ai = appendOpsMessage('ai', 'SCALVIS OPS', reply, true)
           if (ai?.statusEl) ai.statusEl.textContent = statusTxt
           saveOpsChatSoon()
         } else if (toRole === 'PM') {
           if (payload.conversationId) state.pmConversationId = payload.conversationId
-          appendPmMessage('user', `SCALVIS ${fromRole} → PM`, msg, false)
+          appendPmMessage('user', `SCALVIS ${fromRole} → PM`, msg, true)
           const ai = appendPmMessage('ai', 'SCALVIS PM', reply, true)
           if (ai?.statusEl) ai.statusEl.textContent = statusTxt
           savePmChatSoon()
@@ -17256,22 +18510,23 @@
       const backdrop = document.getElementById('cmdPaletteBackdrop')
       const input = document.getElementById('cmdPaletteInput')
       const list = document.getElementById('cmdPaletteList')
-      const commands = [
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', label: 'Mở Trung tâm (HQ 3D)', tag: 'HQ', run: () => document.getElementById('tabHqView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20l-2-10-4.5 4L12 5l-3.5 7L4 8l-2 10z"/></svg>', label: 'Mở phòng PM · Điều phối team', tag: 'Role', run: () => document.getElementById('tabPmView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>', label: 'Mở phòng BA · Discord & Spec', tag: 'Role', run: () => document.getElementById('tabBaView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>', label: 'Mở phòng Dev · Lead Engineer', tag: 'Role', run: () => document.getElementById('tabAiView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L5.2 18.2A2 2 0 0 0 6.9 21h10.2a2 2 0 0 0 1.7-2.8L14 9.5V3"/></svg>', label: 'Mở phòng QA · Verifier', tag: 'Role', run: () => document.getElementById('tabQaView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>', label: 'Mở phòng Ops · Staging & Deploy', tag: 'Role', run: () => document.getElementById('tabOpsView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>', label: 'Mở bảng Tasks', tag: 'Tasks', run: () => document.getElementById('tabTasksView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>', label: 'Mở danh sách Chờ xác nhận', tag: 'View', run: () => document.getElementById('tabEscalationsView')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>', label: 'Bật / Tắt Focus Mode (ẩn 2 thanh bên)', tag: 'View', run: () => document.getElementById('btnToggleSidebars')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>', label: 'Đóng / Mở thanh Git & Deploy', tag: 'Git', run: () => document.getElementById('btnToggleRightPanel')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: 'Mở Connections (Discord / MD / Figma)', tag: 'Modal', run: () => document.getElementById('btnAccounts')?.click() },
-        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>', label: 'Mở Settings', tag: 'Modal', run: () => document.getElementById('btnSettings')?.click() }
+      const getCommands = () => [
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', label: tr('Mở Trung tâm (HQ 3D)', 'Open Command Hub (HQ 3D)'), tag: 'HQ', run: () => document.getElementById('tabHqView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20l-2-10-4.5 4L12 5l-3.5 7L4 8l-2 10z"/></svg>', label: tr('Mở phòng PM · Điều phối team', 'Open PM · Team Orchestrator'), tag: 'Role', run: () => document.getElementById('tabPmView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>', label: tr('Mở phòng BA · Discord & Spec', 'Open BA · Discord & Spec'), tag: 'Role', run: () => document.getElementById('tabBaView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>', label: tr('Mở phòng Dev · Lead Engineer', 'Open Dev · Lead Engineer'), tag: 'Role', run: () => document.getElementById('tabAiView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L5.2 18.2A2 2 0 0 0 6.9 21h10.2a2 2 0 0 0 1.7-2.8L14 9.5V3"/></svg>', label: tr('Mở phòng QA · Verifier', 'Open QA · Verifier'), tag: 'Role', run: () => document.getElementById('tabQaView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>', label: tr('Mở phòng Ops · Staging & Deploy', 'Open Ops · Staging & Deploy'), tag: 'Role', run: () => document.getElementById('tabOpsView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>', label: tr('Mở bảng Tasks', 'Open Tasks Board'), tag: 'Tasks', run: () => document.getElementById('tabTasksView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>', label: tr('Mở danh sách Chờ xác nhận', 'Open Pending Approvals'), tag: 'View', run: () => document.getElementById('tabEscalationsView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>', label: tr('Bật / Tắt Focus Mode (ẩn 2 thanh bên)', 'Toggle Focus Mode (hide sidebars)'), tag: 'View', run: () => document.getElementById('btnToggleSidebars')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>', label: tr('Đóng / Mở thanh Git & Deploy', 'Toggle Git & Deploy Panel'), tag: 'Git', run: () => document.getElementById('btnToggleRightPanel')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: tr('Mở Connections (Discord / MD / Figma)', 'Open Connections (Discord / MD / Figma)'), tag: 'Modal', run: () => document.getElementById('btnAccounts')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>', label: tr('Mở Settings', 'Open Settings'), tag: 'Modal', run: () => document.getElementById('btnSettings')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>', label: tr('Đổi ngôn ngữ sang English (EN)', 'Switch Language to Tiếng Việt (VI)'), tag: 'i18n', run: () => applyUiLanguage(getUiLang() === 'en' ? 'vi' : 'en') }
       ]
       let selectedIdx = 0
-      let currentMatches = commands
+      let currentMatches = []
       const updateSelection = () => {
         if (!list) return
         const rows = [...list.querySelectorAll('.cmd-palette-item')]
@@ -17283,11 +18538,11 @@
       const renderCmds = (q = '') => {
         if (!list) return
         const term = q.trim().toLowerCase()
-        currentMatches = commands.filter((c) => !term || c.label.toLowerCase().includes(term) || c.tag.toLowerCase().includes(term))
+        currentMatches = getCommands().filter((c) => !term || c.label.toLowerCase().includes(term) || c.tag.toLowerCase().includes(term))
         selectedIdx = 0
         list.innerHTML = ''
         if (!currentMatches.length) {
-          list.innerHTML = '<div class="cmd-palette-empty">Không tìm thấy lệnh phù hợp.</div>'
+          list.innerHTML = `<div class="cmd-palette-empty">${tr('Không tìm thấy lệnh phù hợp.', 'No matching commands found.')}</div>`
           return
         }
         currentMatches.forEach((c, idx) => {
@@ -17328,6 +18583,408 @@
         }
       })
     })()
+
+    function getSnoozedPrMap() {
+      try { return JSON.parse(localStorage.getItem('scalvis_pr_snooze') || '{}') || {} } catch { return {} }
+    }
+    function snoozePrFeature(key, sig) {
+      const m = getSnoozedPrMap()
+      m[key] = sig
+      try { localStorage.setItem('scalvis_pr_snooze', JSON.stringify(m)) } catch { }
+    }
+
+    function renderPmPrApprovals() {
+      const host = $('pmPrApprovalHost')
+      if (!host) return 0
+      const tasks = state.tasksStore?.tasks || []
+      const snoozed = getSnoozedPrMap()
+      const existingPrs = state.config?.featurePrs || {}
+      const byFeature = new Map()
+      const unassignedBugs = []
+
+      for (const t of tasks) {
+        const fc = String(t.featureCode || '').trim().toUpperCase()
+        if (!fc) {
+          if (t.status !== 'done' && /^Bug\s/i.test(String(t.category || ''))) unassignedBugs.push(t)
+          continue
+        }
+        if (!byFeature.has(fc)) byFeature.set(fc, [])
+        byFeature.get(fc).push(t)
+      }
+
+      const cards = []
+      // 1. Ready-for-PR Feature / HOTFIX cards (100% done or staging_verified + QA PASS)
+      for (const [fc, list] of byFeature.entries()) {
+        if (!list.length) continue
+        const allReady = list.every((t) => t.status === 'done' || (t.status === 'staging_verified' && t.qaVerdict === 'pass'))
+        if (!allReady) continue
+        const branch = String(
+          state.config?.featureBranches?.[fc]
+          || list.find((t) => t.branchName && !/^(main|master|develop)$/i.test(t.branchName))?.branchName
+          || ''
+        ).trim()
+        if (!branch || /^(main|master|develop)$/i.test(branch)) continue
+        if (existingPrs[fc]?.url) continue
+        const sig = `${branch}:${list.length}:${list.map((x) => x.id).join(',')}`
+        if (snoozed[fc] === sig) continue
+        const isHotfix = fc === 'HOTFIX' || /^(HOTFIX|FIX)[-_]/i.test(fc)
+        cards.push({ type: 'pr', fc, isHotfix, branch, list, sig })
+      }
+
+      // 2. Unassigned ad-hoc bugs card -> 1-click group into HOTFIX
+      if (unassignedBugs.length > 0) {
+        const sig = `unassigned:${unassignedBugs.length}`
+        if (snoozed._UNASSIGNED_BUGS !== sig) {
+          cards.push({ type: 'hotfix-group', list: unassignedBugs, sig })
+        }
+      }
+
+      host.innerHTML = ''
+      host.classList.toggle('has-items', cards.length > 0)
+      if (!cards.length) return 0
+
+      const runApprovePr = async (item, btn, errHost) => {
+        btn.disabled = true
+        btn.textContent = tr('Đang tạo PR…', 'Creating PR…')
+        errHost.querySelector('.pm-approval-err')?.remove()
+        try {
+          const prTitle = item.isHotfix
+            ? `fix(${item.fc.toLowerCase()}): ${item.list[0]?.title || 'Quick bug fixes'}${item.list.length > 1 ? ` (+${item.list.length - 1})` : ''}`
+            : `[${item.fc}] ${item.list[0]?.title || item.branch}${item.list.length > 1 ? ` (+${item.list.length - 1} tasks)` : ''}`
+          const prBody = [
+            `## ${item.fc} · Pull Request to \`main\``,
+            '',
+            ...item.list.map((t) => `- [x] **${t.code || t.id}**: ${t.title}${t.discordUrl ? ` ([Discord](${t.discordUrl}))` : ''}`)
+          ].join('\n')
+          const res = await apiJson('/api/git/ensure-pr', {
+            method: 'POST',
+            body: JSON.stringify({ branch: item.branch, base: 'main', featureCode: item.fc, title: prTitle, body: prBody })
+          })
+          if (res?.ok && res.pr?.url) {
+            if (!state.config.featurePrs) state.config.featurePrs = {}
+            state.config.featurePrs[item.fc] = { url: res.pr.url, title: res.pr.title || prTitle, branch: item.branch, base: 'main' }
+            appendPmMessage('ai', 'SCALVIS PM', tr(
+              `Đã tạo Pull Request cho **${item.fc}** (\`${item.branch}\` → \`main\`):\n\n- **PR:** ${res.pr.url}\n- **Gồm:** ${item.list.length} task đã QA PASS`,
+              `Pull Request ready for **${item.fc}** (\`${item.branch}\` → \`main\`):\n\n- **PR:** ${res.pr.url}\n- **Scope:** ${item.list.length} QA PASS tasks`
+            ), true)
+            savePmChatSoon()
+            renderTasksBoard()
+          } else {
+            throw new Error(res?.error || 'Không thể tạo PR')
+          }
+        } catch (err) {
+          btn.disabled = false
+          btn.textContent = tr('Duyệt & Tạo PR', 'Approve & Create PR')
+          const errBox = document.createElement('div')
+          errBox.className = 'pm-approval-err'
+          errBox.textContent = err?.message || String(err)
+          errHost.appendChild(errBox)
+        }
+      }
+
+      // Smart Collapsible Tray when >= 2 items are pending approval (never squeezes PM chat!)
+      if (cards.length >= 2) {
+        const tray = document.createElement('div')
+        tray.className = `pm-approval-tray${state.pmPrTrayCollapsed ? ' is-collapsed' : ''}`
+        const pills = cards.slice(0, 4).map((c) => `<span class="pm-tray-pill">${escapeHtml(c.type === 'pr' ? c.fc : 'HOTFIX')}</span>`).join('')
+        tray.innerHTML = `
+          <div class="pm-tray-head">
+            <div class="pm-tray-head-left">
+              <span class="pm-approval-dot"></span>
+              <span class="pm-tray-title">${tr(`${cards.length} mục chờ duyệt PR lên main`, `${cards.length} items ready for PR to main`)}</span>
+              ${pills}
+            </div>
+            <button type="button" class="pm-tray-toggle">${state.pmPrTrayCollapsed ? tr(`Mở (${cards.length}) ▾`, `Show (${cards.length}) ▾`) : tr('Thu gọn ▴', 'Collapse ▴')}</button>
+          </div>
+          <div class="pm-tray-list"></div>
+        `
+        tray.querySelector('.pm-tray-head').onclick = () => {
+          state.pmPrTrayCollapsed = !state.pmPrTrayCollapsed
+          renderPmPrApprovals()
+        }
+        const listEl = tray.querySelector('.pm-tray-list')
+        for (const item of cards) {
+          const row = document.createElement('div')
+          row.className = 'pm-tray-row'
+          if (item.type === 'pr') {
+            const chipsHtml = item.list.map((t) => `<span class="pm-approval-chip">✓ ${escapeHtml(t.code || '')} ${escapeHtml(t.title)}</span>`).join('')
+            row.innerHTML = `
+              <div class="pm-tray-row-main">
+                <div class="pm-tray-row-info" title="${tr('Bấm để xem danh sách task', 'Click to view tasks')}">
+                  <span class="pm-approval-dot"></span>
+                  <span class="pm-tray-row-code">${escapeHtml(item.fc)}</span>
+                  <span class="pm-tray-row-br">${escapeHtml(item.branch)}</span>
+                  <span class="pm-tray-row-cnt">✓ ${item.list.length}/${item.list.length} PASS</span>
+                </div>
+                <div class="pm-approval-actions" style="margin:0;">
+                  <button type="button" class="pm-approval-btn-primary" style="height:28px;padding:0 11px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>
+                  <button type="button" class="pm-approval-btn-ghost" style="height:28px;padding:0 10px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
+                </div>
+              </div>
+              <div class="pm-tray-row-detail">${chipsHtml}</div>
+            `
+            row.querySelector('.pm-tray-row-info').onclick = () => row.classList.toggle('is-open')
+            row.querySelector('[data-pr-act="snooze"]').onclick = () => { snoozePrFeature(item.fc, item.sig); renderTasksBoard() }
+            row.querySelector('[data-pr-act="approve"]').onclick = (ev) => runApprovePr(item, ev.currentTarget, row)
+          } else {
+            row.innerHTML = `
+              <div class="pm-tray-row-main">
+                <div class="pm-tray-row-info">
+                  <span class="pm-approval-dot"></span>
+                  <span class="pm-tray-row-code">${tr(`${item.list.length} bug vặt ngoài MD`, `${item.list.length} ad-hoc bugs`)}</span>
+                  <span class="pm-tray-row-br">HOTFIX</span>
+                </div>
+                <div class="pm-approval-actions" style="margin:0;">
+                  <button type="button" class="pm-approval-btn-primary" style="height:28px;padding:0 11px;font-size:12px;" data-pr-act="group-hotfix">${tr('Gom vào HOTFIX', 'Group into HOTFIX')}</button>
+                  <button type="button" class="pm-approval-btn-ghost" style="height:28px;padding:0 10px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
+                </div>
+              </div>
+            `
+            row.querySelector('[data-pr-act="snooze"]').onclick = () => { snoozePrFeature('_UNASSIGNED_BUGS', item.sig); renderTasksBoard() }
+            row.querySelector('[data-pr-act="group-hotfix"]').onclick = async (ev) => {
+              ev.currentTarget.disabled = true
+              try {
+                const res = await apiJson('/api/features/assign-hotfix', { method: 'POST', body: JSON.stringify({ taskIds: item.list.map((t) => t.id) }) })
+                if (res?.config) state.config = res.config
+                if (res?.store) state.tasksStore = res.store
+                renderTasksBoard()
+              } catch { ev.currentTarget.disabled = false }
+            }
+          }
+          listEl.appendChild(row)
+        }
+        host.appendChild(tray)
+        return cards.length
+      }
+
+      for (const item of cards) {
+        const el = document.createElement('div')
+        el.className = 'pm-approval-card'
+        if (item.type === 'pr') {
+          const titleLabel = item.isHotfix
+            ? tr(`Cần duyệt · Tạo PR Hotfix (${item.fc})`, `Approval Needed · Create Hotfix PR (${item.fc})`)
+            : tr(`Cần duyệt · Tạo PR lên main (${item.fc})`, `Approval Needed · Create PR to main (${item.fc})`)
+          const descHtml = tr(
+            `Toàn bộ <strong>${item.list.length}/${item.list.length} task</strong> của <strong>${escapeHtml(item.fc)}</strong> trên nhánh <code>${escapeHtml(item.branch)}</code> đã hoàn tất &amp; QA PASS. Tạo Pull Request merge vào <code>main</code>?`,
+            `All <strong>${item.list.length}/${item.list.length} tasks</strong> for <strong>${escapeHtml(item.fc)}</strong> on <code>${escapeHtml(item.branch)}</code> are Done &amp; QA PASS. Open Pull Request to <code>main</code>?`
+          )
+          const chipsHtml = item.list.slice(0, 4).map((t) => `<span class="pm-approval-chip" title="${escapeHtml(t.title)}">✓ ${escapeHtml(t.code || '')} ${escapeHtml(t.title)}</span>`).join('')
+          el.innerHTML = `
+            <div class="pm-approval-head">
+              <span class="pm-approval-title"><span class="pm-approval-dot"></span><span>${titleLabel}</span></span>
+              <span class="pm-approval-route">PM → MAIN</span>
+            </div>
+            <div class="pm-approval-desc">${descHtml}</div>
+            <div class="pm-approval-tasks">${chipsHtml}</div>
+            <div class="pm-approval-actions">
+              <button type="button" class="pm-approval-btn-primary" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>
+              <button type="button" class="pm-approval-btn-ghost" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
+            </div>
+          `
+          el.querySelector('[data-pr-act="snooze"]').onclick = () => {
+            snoozePrFeature(item.fc, item.sig)
+            renderTasksBoard()
+          }
+          el.querySelector('[data-pr-act="approve"]').onclick = async (ev) => {
+            const btn = ev.currentTarget
+            btn.disabled = true
+            btn.textContent = tr('Đang tạo PR…', 'Creating PR…')
+            el.querySelector('.pm-approval-err')?.remove()
+            try {
+              const prTitle = item.isHotfix
+                ? `fix(${item.fc.toLowerCase()}): ${item.list[0]?.title || 'Quick bug fixes'}${item.list.length > 1 ? ` (+${item.list.length - 1})` : ''}`
+                : `[${item.fc}] ${item.list[0]?.title || item.branch}${item.list.length > 1 ? ` (+${item.list.length - 1} tasks)` : ''}`
+              const prBody = [
+                `## ${item.fc} · Pull Request to \`main\``,
+                '',
+                ...item.list.map((t) => `- [x] **${t.code || t.id}**: ${t.title}${t.discordUrl ? ` ([Discord](${t.discordUrl}))` : ''}`)
+              ].join('\n')
+              const res = await apiJson('/api/git/ensure-pr', {
+                method: 'POST',
+                body: JSON.stringify({ branch: item.branch, base: 'main', featureCode: item.fc, title: prTitle, body: prBody })
+              })
+              if (res?.ok && res.pr?.url) {
+                if (!state.config.featurePrs) state.config.featurePrs = {}
+                state.config.featurePrs[item.fc] = { url: res.pr.url, title: res.pr.title || prTitle, branch: item.branch, base: 'main' }
+                appendPmMessage('ai', 'SCALVIS PM', tr(
+                  `Đã tạo Pull Request cho **${item.fc}** (\`${item.branch}\` → \`main\`):\n\n- **PR:** ${res.pr.url}\n- **Gồm:** ${item.list.length} task đã QA PASS`,
+                  `Pull Request ready for **${item.fc}** (\`${item.branch}\` → \`main\`):\n\n- **PR:** ${res.pr.url}\n- **Scope:** ${item.list.length} QA PASS tasks`
+                ), true)
+                savePmChatSoon()
+                renderTasksBoard()
+              } else {
+                throw new Error(res?.error || 'Không thể tạo PR')
+              }
+            } catch (err) {
+              btn.disabled = false
+              btn.textContent = tr('Duyệt & Tạo PR', 'Approve & Create PR')
+              const errBox = document.createElement('div')
+              errBox.className = 'pm-approval-err'
+              errBox.textContent = err?.message || String(err)
+              el.appendChild(errBox)
+            }
+          }
+        } else {
+          el.innerHTML = `
+            <div class="pm-approval-head">
+              <span class="pm-approval-title"><span class="pm-approval-dot"></span><span>${tr(`Cần phân nhánh · ${item.list.length} bug vặt ngoài MD`, `Branch Triage · ${item.list.length} ad-hoc bugs`)}</span></span>
+              <span class="pm-approval-route">BA → HOTFIX</span>
+            </div>
+            <div class="pm-approval-desc">${tr(
+              `Có <strong>${item.list.length} bug vặt</strong> chưa gắn Feature/nhánh. Gom chung vào 1 nhánh <code>HOTFIX</code> riêng (tách từ <code>main</code>) để tránh trộn code vào các nhánh Feature đang làm?`,
+              `Found <strong>${item.list.length} ad-hoc bugs</strong> without a Feature/branch. Group them into one clean <code>HOTFIX</code> branch off <code>main</code> so active Feature branches stay clean?`
+            )}</div>
+            <div class="pm-approval-actions">
+              <button type="button" class="pm-approval-btn-primary" data-pr-act="group-hotfix">${tr('Gom vào HOTFIX', 'Group into HOTFIX')}</button>
+              <button type="button" class="pm-approval-btn-ghost" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
+            </div>
+          `
+          el.querySelector('[data-pr-act="snooze"]').onclick = () => {
+            snoozePrFeature('_UNASSIGNED_BUGS', item.sig)
+            renderTasksBoard()
+          }
+          el.querySelector('[data-pr-act="group-hotfix"]').onclick = async (ev) => {
+            const btn = ev.currentTarget
+            btn.disabled = true
+            try {
+              const res = await apiJson('/api/features/assign-hotfix', {
+                method: 'POST',
+                body: JSON.stringify({ taskIds: item.list.map((t) => t.id) })
+              })
+              if (res?.config) state.config = res.config
+              if (res?.store) state.tasksStore = res.store
+              renderTasksBoard()
+            } catch {
+              btn.disabled = false
+            }
+          }
+        }
+        host.appendChild(el)
+      }
+      return cards.length
+    }
+
+    function applyUiLanguage(lang) {
+      const next = lang === 'en' ? 'en' : 'vi'
+      try { localStorage.setItem('scalvis_lang', next) } catch { }
+      document.documentElement.lang = next
+      document.querySelectorAll('#langSwitch .lang-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.lang === next)
+      })
+      const isEn = next === 'en'
+
+      // Titlebar & Command Palette trigger
+      const cmdTrigSpan = document.querySelector('#btnCmdPalette span')
+      if (cmdTrigSpan) cmdTrigSpan.textContent = isEn ? 'Quick search, switch room, commands…' : 'Tìm nhanh, chuyển phòng, lệnh…'
+      if ($('cmdPaletteInput')) $('cmdPaletteInput').placeholder = isEn ? 'Search rooms, actions, Settings…' : 'Tìm phòng, lệnh nhanh, Settings…'
+      if ($('btnToggleSidebars')) $('btnToggleSidebars').title = isEn ? 'Toggle sidebars (Focus Mode)' : 'Ẩn/Hiện 2 thanh bên (Focus Mode)'
+      if ($('btnToggleRightPanel')) $('btnToggleRightPanel').title = isEn ? 'Toggle Git & File changes panel' : 'Đóng/Mở thanh Git & File changes bên phải'
+      if ($('btnCollapseLeftSidebar')) {
+        const c = document.body.classList.contains('left-sidebar-collapsed')
+        $('btnCollapseLeftSidebar').title = c ? (isEn ? 'Expand sidebar' : 'Mở rộng sidebar') : (isEn ? 'Collapse sidebar' : 'Thu gọn sidebar')
+      }
+
+      // Top navigation tabs (keep PM, BA, Dev, QA, Ops, Tasks, :3000 in English!)
+      const hqTabSpan = document.querySelector('#tabHqView span')
+      if (hqTabSpan) hqTabSpan.textContent = isEn ? 'Command Hub' : 'Trung tâm'
+      const escTabSpan = document.querySelector('#tabEscalationsView > span:first-child')
+      if (escTabSpan) escTabSpan.textContent = isEn ? 'Pending' : 'Chờ'
+      if ($('agentSetupSummary')) $('agentSetupSummary').textContent = isEn ? 'AI Config' : 'Cấu hình AI'
+
+      // Agent setup popover
+      const pop = $('agentSetupPopover')
+      if (pop) {
+        const hdrSpan = pop.querySelector('div:first-child > span:first-child')
+        if (hdrSpan) setTextKeepIcons(hdrSpan, isEn ? 'Shared Agent Config' : 'Cấu hình chung cho Agent')
+        const lbls = pop.querySelectorAll('.agent-setup-row > label')
+        if (lbls[0]) lbls[0].textContent = 'Model AI (Low / Medium / High)'
+        if (lbls[1]) lbls[1].textContent = isEn ? 'Execution Mode' : 'Chế độ thực thi'
+        if (lbls[2]) lbls[2].textContent = isEn ? 'Auto Push (Branch + Cherry-pick develop)' : 'Tự động đẩy code (Branch + Cherry-pick develop)'
+        if ($('btnClearChat')) setTextKeepIcons($('btnClearChat'), isEn ? 'Clear Chat' : 'Xóa Chat')
+      }
+
+      // HQ Command Hub bar & cards
+      if ($('btnHqStopAll')) {
+        setTextKeepIcons($('btnHqStopAll'), isEn ? 'Stop' : 'Dừng')
+        $('btnHqStopAll').dataset.origHtml = $('btnHqStopAll').innerHTML
+      }
+      if ($('btnHqOpenPm')) setTextKeepIcons($('btnHqOpenPm'), isEn ? 'Call PM' : 'Gọi PM')
+      const pmPill = document.querySelector('.hq-pm-status-pill')
+      if (pmPill) {
+        pmPill.innerHTML = `<span class="hq-pm-status-dot"></span>${isEn ? 'Orchestrating · BA · DEV · QA · OPS' : 'Điều phối tổng · BA · DEV · QA · OPS'}`
+      }
+      document.querySelectorAll('#hqPane .hq-orb-hint').forEach((h) => {
+        if (h.closest('#hqCardPm')) h.textContent = isEn ? '✦ Open Hologram 3D · Command Core' : '✦ Chiếu Hologram 3D · Command Core'
+        else h.textContent = isEn ? '✦ Open Hologram 3D' : '✦ Chiếu Hologram 3D'
+      })
+
+      // Chat Rooms: Buttons, Subtitles, Placeholders, Unified Stop buttons
+      document.querySelectorAll('.btn-chat-stop').forEach((b) => setTextKeepIcons(b, isEn ? 'Stop' : 'Dừng'))
+      if ($('btnSendPrompt')) $('btnSendPrompt').textContent = isEn ? 'Send Dev' : 'Gửi Dev'
+      if ($('promptInput')) $('promptInput').placeholder = isEn ? 'Ask SCALVIS DEV anything (code, bug fix, Git workflow)…' : 'Ra lệnh cho SCALVIS DEV (code, sửa bug, Git workflow)...'
+
+      if ($('btnPmOrchestrate')) setTextKeepIcons($('btnPmOrchestrate'), isEn ? 'Orchestrate Team' : 'Điều phối team ngay')
+      if ($('btnPmSend')) $('btnPmSend').textContent = isEn ? 'Send PM' : 'Giao PM'
+      if ($('pmPromptInput')) $('pmPromptInput').placeholder = isEn ? 'Direct SCALVIS PM (e.g., orchestrate remaining tasks, report blockers)…' : 'Ra lệnh cho SCALVIS PM (VD: quản lý team làm nốt các việc còn lại, báo cái nào đang bị block...)'
+      const pmSub = document.querySelector('#pmPane .dept-toolbar-identity div > div:nth-child(2)')
+      if (pmSub) pmSub.textContent = isEn ? 'Team Orchestrator · Tracks Tasks, Git & runs BA / DEV / QA / OPS in parallel' : 'Quản lý tổng · Nhìn toàn bảng Task, Git & điều phối song song BA / DEV / QA / OPS'
+      const pmChips = document.querySelectorAll('#pmPane .pm-quick-bar .pm-chip')
+      const pmChipLabels = isEn
+        ? ['Orchestrate Team', 'Progress & Blockers', 'Push OPS on QA PASS', 'Daily Standup']
+        : ['Điều phối team', 'Tiến độ & điểm nghẽn', 'Thúc OPS chốt QA PASS', 'Daily Standup']
+      pmChips.forEach((c, idx) => { if (pmChipLabels[idx]) setTextKeepIcons(c, pmChipLabels[idx]) })
+      const pmEscKpi = document.querySelector('[data-pm-jump="escalations"]')
+      if (pmEscKpi) {
+        const cnt = $('pmKpiEsc')?.textContent || '0'
+        const svg = pmEscKpi.querySelector('svg')?.outerHTML || ''
+        pmEscKpi.innerHTML = `${svg} ${isEn ? 'Pending' : 'Chờ duyệt'}: <span id="pmKpiEsc">${cnt}</span>`
+      }
+
+      if ($('btnBaScanAll')) setTextKeepIcons($('btnBaScanAll'), isEn ? 'Scan 4 Channels' : 'Quét 4 kênh ngay')
+      if ($('baPromptInput')) $('baPromptInput').placeholder = isEn ? 'Message SCALVIS BA (e.g., scan Discord channels and break down tasks)…' : 'Nhắn trực tiếp cho SCALVIS BA (VD: đọc tin mới và phân task...)'
+      const baSub = document.querySelector('#baPane .dept-toolbar-identity div > div:nth-child(2)')
+      if (baSub) baSub.textContent = isEn ? 'BA Room · Watches 4 Discord channels, filters noise & breaks down Tasks' : 'Phòng BA · Trực 4 kênh Discord, lọc nhiễu & phân rã Task'
+
+      if ($('qaPromptInput')) $('qaPromptInput').placeholder = isEn ? 'Ask QA Agent to verify Testing tasks (isolated context from Dev)…' : 'Hỏi hoặc yêu cầu QA Agent kiểm tra task Testing (tách riêng context với SCALVIS Dev)...'
+      const qaSub = document.querySelector('#qaPane .dept-toolbar-identity div > div:nth-child(2)')
+      if (qaSub) qaSub.textContent = isEn ? 'QA Room · Isolated 100% context, 5-Gate verify & debate with SCALVIS DEV' : 'Phòng QA · Context độc lập 100%, verify 5 Gate & đối chất SCALVIS DEV'
+
+      if ($('btnOpsSend')) $('btnOpsSend').textContent = isEn ? 'Run Ops' : 'Chạy Ops'
+      if ($('opsPromptInput')) $('opsPromptInput').placeholder = isEn ? 'Direct SCALVIS OPS (e.g., verify test-membership & Discord react)…' : 'Ra lệnh cho SCALVIS OPS (VD: check test-membership và kiểm tra thả icon Discord cho task này)...'
+      const opsSub = document.querySelector('#opsToolbar div > div > div:nth-child(2)')
+      if (opsSub) opsSub.textContent = isEn ? 'Verify changes on test-membership & check Discord react → Done' : 'Verify thay đổi trên test-membership & kiểm tra thả icon Discord → Done'
+
+      // Tasks Pane toolbar & filters (keep Todo, Active, Testing, Staging OK, Blocked, Done, New Design, Bug UI/Logic/API in English!)
+      if ($('taskSearchInput')) $('taskSearchInput').placeholder = isEn ? 'Search tasks…' : 'Tìm task...'
+      if ($('featureDropSearch')) $('featureDropSearch').placeholder = isEn ? 'Search Feature or Git branch…' : 'Tìm Feature hoặc tên nhánh...'
+      if ($('btnManageFeatures')) $('btnManageFeatures').textContent = isEn ? '+ Create / Edit Feature Branch' : '+ Tạo / Sửa nhánh Feature'
+      if ($('btnRunAllStackTop')) setTextKeepIcons($('btnRunAllStackTop'), isEn ? 'Run' : 'Chạy')
+
+
+      // Escalations Pane (Chờ)
+      const escTitle = document.querySelector('#escalationsPane .esc-toolbar > div:first-child > span:first-child')
+      const escSub = document.querySelector('#escalationsPane .esc-toolbar > div:first-child > span:nth-child(2)')
+      if (escTitle) escTitle.textContent = isEn ? 'Pending Approvals' : 'Cần xác nhận'
+      if (escSub) escSub.textContent = isEn ? 'Questions from BA · Dev · QA waiting for your quick decision' : 'Câu hỏi từ BA · Dev · QA cần bạn chốt nhanh'
+      if ($('btnEscReverifyAll')) setTextKeepIcons($('btnEscReverifyAll'), isEn ? 'AI Auto-Audit' : 'AI Tự Rà Soát')
+      if ($('btnAddManualEsc')) setTextKeepIcons($('btnAddManualEsc'), isEn ? 'Add Question' : 'Thêm câu hỏi')
+      if ($('btnClearResolvedEsc')) $('btnClearResolvedEsc').textContent = isEn ? 'Clear Resolved' : 'Xóa đã chốt'
+
+      // Refresh dynamic views cleanly
+      normalizeLegacyThinkPanels(document)
+      const stackLbl = document.querySelector('#btnOpenTaskStack > span')
+      if (stackLbl) stackLbl.innerHTML = `${isEn ? 'Task Queue' : 'Ngăn xếp'} (<span id="taskStackBtnCount">${$('taskStackBtnCount')?.textContent || '0'}</span>)`
+      const clrLbl = document.querySelector('#btnClearTasks > span')
+      if (clrLbl) clrLbl.textContent = isEn ? 'Clear Tasks' : 'Xóa Tasks'
+      if (typeof renderTasksBoard === 'function' && state.tasksStore) renderTasksBoard()
+      if (typeof renderEscalations === 'function' && state.escalationsStore) renderEscalations()
+      if (typeof renderHqDashboard === 'function') renderHqDashboard()
+    }
+
+    document.querySelectorAll('#langSwitch .lang-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyUiLanguage(btn.dataset.lang))
+    })
+    applyUiLanguage(getUiLang())
   </script>
 </body>
 

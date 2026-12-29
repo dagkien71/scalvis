@@ -407,9 +407,19 @@ function inferFeatureCode(title = '', description = '') {
   return descMatch ? normalizeFeatureCode(descMatch[1]) : ''
 }
 
+function todayCompactYmd() {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}${m}${day}`
+}
+
 function defaultBranchForFeature(featureCode) {
   const fc = normalizeFeatureCode(featureCode)
   if (!fc) return ''
+  if (fc === 'HOTFIX') return `fix/hotfix-${todayCompactYmd()}`
+  if (/^(HOTFIX|FIX)[-_]/i.test(fc)) return `fix/${fc.toLowerCase()}`
   return `feat/${fc.toLowerCase()}`
 }
 
@@ -3316,7 +3326,7 @@ function buildBaPrompt(config, rawPrompt, baConversationId) {
     '   - If you find ANY actionable task, follow-up phase (e.g. Bước 2 / CR-005-02), spec update, or bug assigned to the user (even scheduled for a later date like "từ 30/12"): CREATE it immediately via POST /api/tasks (use `priority="low"` and clearly note the schedule/dependency in description & title so nothing is missed on the board).',
     '   - If an item genuinely lacks required info or needs an external decision before Dev can start: IMMEDIATELY create an escalation via POST /api/escalations (`Chờ dagkien`) instead of passively mentioning it in chat.',
     '   - If a message adds/changes work for an ALREADY EXISTING task on the board (even `done`, `staging_verified`, or `testing`), DO NOT create a duplicate! Call PATCH /api/tasks/<id> immediately to append details & reopen status to "todo".',
-    '   - For every NEW task, classify strictly into `New Design` | `Bug UI` | `Bug Logic` | `Bug API`, ALWAYS assign the exact `featureCode` (e.g. `FEAT-004-01`, `FEAT-007-01`, `CR-005-02`) and `branchName` from `[FEATURE → BRANCH MAP]` so DEV never pushes to the wrong branch (if genuinely unclear which Feature a message belongs to, leave `featureCode=""` so Kiên can assign it in 1 click instead of guessing a wrong branch!), attach `discordUrl` ($msg.messageUrl), any MD/Figma URLs, and all relevant images ($msg.images), then call POST /api/tasks.',
+    '   - For every NEW task, classify strictly into `New Design` | `Bug UI` | `Bug Logic` | `Bug API`: (a) If it belongs to an active Feature/MD in `[FEATURE → BRANCH MAP]`, ALWAYS assign that exact `featureCode` & `branchName`; (b) If it is a standalone ad-hoc bug reported on Discord (e.g. Chị Vân / team reporting a UI/logic bug NOT tied to an open MD, or on already-merged `main` code), assign `featureCode="HOTFIX"` (which automatically groups all ad-hoc bugs into one clean `fix/hotfix-...` branch with `discordUrl` as the spec); (c) Only if genuinely ambiguous whether it belongs to an open Feature vs `HOTFIX`, log a 1-click question to `/api/escalations`. Always attach `discordUrl` ($msg.messageUrl), MD/Figma URLs, and images ($msg.images), then call POST /api/tasks.',
     `[FEATURE → BRANCH MAP]\n${featureBranchTable}`,
     '5. Reply concisely in Vietnamese confirming what you ALREADY executed (created/reopened task codes, escalations logged — zero passive questions).'
   ].join('\n')
@@ -3496,7 +3506,8 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
     '3. SEPARATE BLOCKED VS ACTIONABLE: Never waste DEV/QA cycles on tasks blocked waiting for external teammate replies (e.g. Anh Đăng, Anh Tâm, Design). Keep them clearly separated in your report.',
     '4. DISPATCH SHARP, TARGETED PROMPTS (≤ 5 tasks/batch): Always give each agent exact task codes, file names/commit hashes, clear DONE criteria (`tsc=0`, tests pass, `PATCH status="done"`), and explicit DO-NOT bounds (`KHÔNG code/commit trực tiếp trên develop hay main — bắt buộc tách nhánh từ origin/main theo đúng tên tính năng rồi mới cherry-pick/PR sang develop`, `trả lời ngắn 3–5 dòng`).',
     '5. PARALLEL DISPATCH: When assigning independent work to BA, DEV, QA, and OPS at the same time, pass `async=$true` in `POST /api/agents/message` (or run sync for quick status checks) so agents run in parallel without blocking each other.',
-    '6. VERIFY & REPORT CONCISELY IN VIETNAMESE: After acting, summarize in a clean Markdown table: (a) Đã xử lý / Đã giao phòng nào, (b) Tiến độ hiện tại, (c) Việc đang bị block cần Kiên quyết định.'
+    '6. HOTFIX & PR GATE: Group standalone ad-hoc Discord bugs into `featureCode="HOTFIX"` (separate `fix/hotfix-...` branch, never mixed into active Feature branches). When all tasks of a Feature or HOTFIX are Done/QA PASS, notify the user to approve creating a PR to `main` via the PM Approval Card (`POST /api/git/ensure-pr`) — NEVER merge to `main` directly.',
+    '7. VERIFY & REPORT CONCISELY IN VIETNAMESE: After acting, summarize in a clean Markdown table: (a) Đã xử lý / Đã giao phòng nào, (b) Tiến độ hiện tại, (c) Việc đang bị block hoặc Feature/HOTFIX sẵn sàng duyệt tạo PR lên `main`.'
   ].join('\n')
 
   const isWin = process.platform === 'win32'
@@ -5997,6 +6008,27 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, config: nextCfg, features: listFeaturesSummary(nextCfg), store: readTasksStore() })
     }
 
+    if (req.method === 'POST' && pathname === '/api/features/assign-hotfix') {
+      const body = await readBody(req)
+      const cfg = readConfig()
+      const store = readTasksStore()
+      const hotfixBranch = sanitizeBranchName(body.branchName || cfg.featureBranches?.HOTFIX || '') || defaultBranchForFeature('HOTFIX')
+      const nextMap = { ...(cfg.featureBranches || {}), HOTFIX: hotfixBranch }
+      const savedCfg = writeConfig({ ...cfg, featureBranches: nextMap })
+      const targetIds = Array.isArray(body.taskIds) && body.taskIds.length ? new Set(body.taskIds) : null
+      let moved = 0
+      const updatedTasks = (store.tasks || []).map((t) => {
+        const match = targetIds
+          ? targetIds.has(t.id)
+          : (!normalizeFeatureCode(t.featureCode) && t.status !== 'done')
+        if (!match) return t
+        moved++
+        return { ...t, featureCode: 'HOTFIX', branchName: hotfixBranch }
+      })
+      const savedStore = writeTasksStore({ ...store, tasks: updatedTasks })
+      return sendJson(res, 200, { ok: true, featureCode: 'HOTFIX', branchName: hotfixBranch, moved, config: savedCfg, store: savedStore })
+    }
+
     if (req.method === 'POST' && pathname === '/api/features/delete') {
       const body = await readBody(req)
       const featureCode = normalizeFeatureCode(body.featureCode)
@@ -6064,13 +6096,27 @@ const server = http.createServer(async (req, res) => {
       const futureSched = parseFutureScheduleDate(`${body.title || ''} ${body.description || ''}`)
       const requestedStatus = ['todo', 'in_progress', 'testing', 'staging_verified', 'done', 'blocked'].includes(body.status) ? body.status : 'todo'
       const effectiveStatus = (requestedStatus === 'todo' && futureSched) ? 'blocked' : requestedStatus
+      const normCategory = normalizeTaskCategory(body.category || 'New Design')
+      let autoFeaturePatch = {}
+      if (body.featureCode === undefined) {
+        const inferred = inferFeatureCode(body.title || '', body.description || '')
+        if (!inferred && (body.autoHotfix === true || (resolvedDiscordUrl && /^Bug\s/i.test(normCategory)))) {
+          const cfgNow = readConfig()
+          const existingHotfixBr = sanitizeBranchName(cfgNow.featureBranches?.HOTFIX || '') || defaultBranchForFeature('HOTFIX')
+          if (!cfgNow.featureBranches?.HOTFIX) {
+            writeConfig({ ...cfgNow, featureBranches: { ...(cfgNow.featureBranches || {}), HOTFIX: existingHotfixBr } })
+          }
+          autoFeaturePatch = { featureCode: 'HOTFIX', branchName: existingHotfixBr }
+        }
+      }
       const nextTask = {
         id: `task_${Date.now()}_${store.tasks.length + 1}`,
         code: nextCode,
         title: String(body.title || '').trim() || 'New Task',
+        ...autoFeaturePatch,
         ...(body.featureCode !== undefined ? { featureCode: normalizeFeatureCode(body.featureCode) } : {}),
         ...(body.branchName !== undefined ? { branchName: sanitizeBranchName(body.branchName) } : {}),
-        category: normalizeTaskCategory(body.category || 'New Design'),
+        category: normCategory,
         priority: String(body.priority || 'medium'),
         status: effectiveStatus,
         ...(body.blockedReason || futureSched?.reason ? { blockedReason: String(body.blockedReason || futureSched?.reason || '') } : {}),
@@ -6532,6 +6578,11 @@ const server = http.createServer(async (req, res) => {
         try {
           const openList = JSON.parse(listRes.stdout || '[]')
           if (Array.isArray(openList) && openList.length > 0) {
+            const fcKey = normalizeFeatureCode(body.featureCode || '')
+            if (fcKey && openList[0]?.url) {
+              const cfgPr = readConfig()
+              writeConfig({ ...cfgPr, featurePrs: { ...(cfgPr.featurePrs || {}), [fcKey]: { url: openList[0].url, title: openList[0].title || title, branch, base, createdAt: new Date().toISOString() } } })
+            }
             return sendJson(res, 200, { ok: true, reused: true, created: false, branch, pr: openList[0], tokensUsed: 0 })
           }
         } catch {}
@@ -6541,6 +6592,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 500, { ok: false, error: `gh pr create failed: ${createRes.stderr || createRes.stdout}` })
       }
       const url = (createRes.stdout || '').trim().split(/\r?\n/).pop() || ''
+      const fcKey = normalizeFeatureCode(body.featureCode || '')
+      if (fcKey) {
+        const cfgPr = readConfig()
+        writeConfig({ ...cfgPr, featurePrs: { ...(cfgPr.featurePrs || {}), [fcKey]: { url, title, branch, base, createdAt: new Date().toISOString() } } })
+      }
       return sendJson(res, 200, { ok: true, reused: false, created: true, branch, pr: { url, title }, tokensUsed: 0 })
     }
 

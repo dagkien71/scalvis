@@ -106,3 +106,30 @@ test('POST /api/features/delete removes all tasks and branch mapping for a merge
   assert.equal(del.json.config.featureBranches['FEAT-004-01'], undefined)
   assert.equal(del.json.store.tasks.some((t) => t.featureCode === 'FEAT-004-01'), false)
 })
+
+test('ad-hoc Discord bugs auto-route to HOTFIX branch and assign-hotfix groups unassigned bugs', async () => {
+  const discordBug = await api('POST', '/api/tasks', {
+    title: 'Header logo alignment glitch reported by QA',
+    category: 'Bug UI',
+    discordUrl: 'https://discord.com/channels/123/456/789'
+  })
+  assert.equal(discordBug.status, 200)
+  assert.equal(discordBug.json.task.featureCode, 'HOTFIX')
+  assert.match(discordBug.json.task.branchName, /^fix\/hotfix-\d{8}$/)
+
+  const manualBug = await api('POST', '/api/tasks', {
+    title: 'Minor tooltip typo',
+    category: 'Bug UI'
+  })
+  assert.equal(manualBug.json.task.featureCode, '')
+
+  const grouped = await api('POST', '/api/features/assign-hotfix', {
+    taskIds: [manualBug.json.task.id]
+  })
+  assert.equal(grouped.status, 200)
+  assert.equal(grouped.json.moved, 1)
+  assert.equal(grouped.json.branchName, discordBug.json.task.branchName)
+  const updatedManual = grouped.json.store.tasks.find((t) => t.id === manualBug.json.task.id)
+  assert.equal(updatedManual.featureCode, 'HOTFIX')
+  assert.equal(updatedManual.branchName, discordBug.json.task.branchName)
+})
