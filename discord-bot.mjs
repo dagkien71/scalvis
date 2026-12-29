@@ -8,14 +8,47 @@ const USER_AGENT = 'DiscordBot (https://scalably.com, 1.0) SCALVIS'
 
 const INTENT_GUILDS = 1 << 0
 const INTENT_GUILD_MESSAGES = 1 << 9
+const INTENT_GUILD_MESSAGE_REACTIONS = 1 << 10
 const INTENT_DIRECT_MESSAGES = 1 << 12
+const INTENT_DIRECT_MESSAGE_REACTIONS = 1 << 13
 const INTENT_MESSAGE_CONTENT = 1 << 15
-export const BOT_INTENTS = INTENT_GUILDS | INTENT_GUILD_MESSAGES | INTENT_DIRECT_MESSAGES | INTENT_MESSAGE_CONTENT
+export const BOT_INTENTS =
+  INTENT_GUILDS |
+  INTENT_GUILD_MESSAGES |
+  INTENT_GUILD_MESSAGE_REACTIONS |
+  INTENT_DIRECT_MESSAGES |
+  INTENT_DIRECT_MESSAGE_REACTIONS |
+  INTENT_MESSAGE_CONTENT
 
 export function parseDiscordChannelUrl(url) {
   const m = String(url || '').match(/discord(?:app)?\.com\/channels\/(@me|\d+)\/(\d+)/i)
   if (!m) return null
   return { guildId: m[1] === '@me' ? '' : m[1], channelId: m[2], isDm: m[1] === '@me' }
+}
+
+export function parseDiscordMessageUrl(url) {
+  const m = String(url || '').match(/discord(?:app)?\.com\/channels\/(@me|\d+)\/(\d+)\/(\d+)/i)
+  if (!m) return null
+  return { guildId: m[1] === '@me' ? '' : m[1], channelId: m[2], messageId: m[3], isDm: m[1] === '@me' }
+}
+
+export function classifyReactionEmoji(rawName) {
+  const raw = String(rawName || '').trim()
+  const lower = raw.toLowerCase()
+  if (!raw) return 'other'
+  if (/^(✅|✔|✔️|☑️|white_check_mark|heavy_check_mark|ballot_box_with_check|check_mark|green_check|done|ok_check)$/i.test(raw) || lower.includes('check_mark')) {
+    return 'check'
+  }
+  if (/^(🔄|🔁|🔂|❌|arrows_counterclockwise|repeat|repeat_one|x|rework|redo|retry)$/i.test(raw) || lower.includes('counterclockwise') || lower.includes('rework')) {
+    return 'rework'
+  }
+  if (/^(😇|innocent)$/i.test(raw)) {
+    return 'dev_done'
+  }
+  if (/^(❤️|❤|♥️|heart)$/i.test(raw)) {
+    return 'ack'
+  }
+  return 'other'
 }
 
 export function normalizeDiscordMessage(m) {
@@ -88,6 +121,32 @@ export async function fetchChannelMessages({ token, channelId, limit = 25, fetch
   if (!msgs.ok) return { ok: false, status: msgs.status, error: msgs.error }
   const messages = (Array.isArray(msgs.body) ? msgs.body : []).map(normalizeDiscordMessage).reverse()
   return { ok: true, channelName: channel.ok ? channel.body?.name || '' : '', messages }
+}
+
+export async function fetchMessageReactions({ token, channelId, messageId, fetchImpl }) {
+  if (!token || !channelId || !messageId) return { ok: false, error: 'Missing token, channelId, or messageId' }
+  const res = await discordFetch(token, `/channels/${channelId}/messages/${messageId}`, { fetchImpl })
+  if (!res.ok) return { ok: false, status: res.status, error: res.error }
+  const rawReactions = Array.isArray(res.body?.reactions) ? res.body.reactions : []
+  const reactions = rawReactions.map((r) => {
+    const name = String(r?.emoji?.name || '')
+    return {
+      name,
+      id: r?.emoji?.id ? String(r.emoji.id) : '',
+      count: Number(r?.count || 0),
+      kind: classifyReactionEmoji(name)
+    }
+  })
+  return {
+    ok: true,
+    messageId: String(messageId),
+    channelId: String(channelId),
+    reactions,
+    hasCheck: reactions.some((r) => r.kind === 'check' && r.count > 0),
+    hasRework: reactions.some((r) => r.kind === 'rework' && r.count > 0),
+    hasDevDone: reactions.some((r) => r.kind === 'dev_done' && r.count > 0),
+    hasAck: reactions.some((r) => r.kind === 'ack' && r.count > 0)
+  }
 }
 
 export function messageAnchor(m) {
@@ -216,6 +275,20 @@ export class DiscordGateway extends EventEmitter {
     } else if (type === 'MESSAGE_CREATE' || type === 'MESSAGE_UPDATE') {
       if (!d?.id || (type === 'MESSAGE_UPDATE' && d.content === undefined)) return
       this.emit('message', { ...normalizeDiscordMessage(d), edited: type === 'MESSAGE_UPDATE' })
+    } else if (type === 'MESSAGE_REACTION_ADD' || type === 'MESSAGE_REACTION_REMOVE') {
+      if (!d?.message_id || !d?.channel_id) return
+      const emojiName = String(d.emoji?.name || '')
+      const memberName = d.member?.nick || d.member?.user?.global_name || d.member?.user?.username || ''
+      this.emit('reaction', {
+        action: type === 'MESSAGE_REACTION_ADD' ? 'add' : 'remove',
+        channelId: String(d.channel_id),
+        guildId: String(d.guild_id || ''),
+        messageId: String(d.message_id),
+        userId: String(d.user_id || ''),
+        memberName,
+        emojiName,
+        kind: classifyReactionEmoji(emojiName)
+      })
     }
   }
 

@@ -8199,6 +8199,71 @@
       stroke: #36499B;
     }
 
+    /* === Tester Discord Check Status Chips (✅ Đã check / 🔄 Làm lại / ⏳ Chờ ✅) === */
+    .task-tester-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 650;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .task-tester-chip.is-approved {
+      background: #ECFDF5;
+      color: #047857;
+      border-color: #A7F3D0;
+    }
+    .task-tester-chip.is-rework {
+      background: #FEF2F2;
+      color: #B91C1C;
+      border-color: #FECACA;
+    }
+    .task-tester-chip.is-waiting {
+      background: #FFFBEB;
+      color: #B45309;
+      border-color: #FDE68A;
+    }
+    .task-tester-chip:hover {
+      filter: brightness(0.97);
+    }
+    .pm-tray-row-cnt.is-wait {
+      color: #B45309;
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+    .pm-tray-row-cnt.is-ready {
+      color: #047857;
+      background: #ECFDF5;
+      border: 1px solid #A7F3D0;
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+    .pm-tray-sync-btn {
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      color: #334155;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .pm-tray-sync-btn:hover { background: #F8FAFC; border-color: #94A3B8; color: #0F172A; }
+    .pm-tray-sync-btn:disabled { opacity: 0.6; cursor: wait; }
+
     .sidebar-utility-foot {
       margin-top: auto;
       padding-top: 10px;
@@ -13742,10 +13807,17 @@
         const haloSvg = '<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="4.2" rx="6.5" ry="2" stroke="#38BDF8" stroke-width="2"/><circle cx="12" cy="14" r="7.5" fill="#FDE68A" stroke="#D97706" stroke-width="1.6"/><circle cx="9.5" cy="12.8" r="1" fill="#92400E"/><circle cx="14.5" cy="12.8" r="1" fill="#92400E"/><path d="M9.2 16.2c.8 1.1 1.8 1.6 2.8 1.6s2-.5 2.8-1.6" stroke="#92400E" stroke-width="1.6" stroke-linecap="round"/></svg>'
         const branchSvg = '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>'
         const reactHtml = t.discordReacted
-          ? `<button type="button" class="task-react-chip is-btn is-reacted" data-act="ops-check-discord" style="padding:2px 6px;" title="Kêu AI Ops vào link Discord kiểm tra lại đã thả icon chưa &amp; kiểm tra thay đổi trên môi trường test">${haloSvg}</button>`
+          ? `<button type="button" class="task-react-chip is-btn is-reacted" data-act="ops-check-discord" style="padding:2px 6px;" title="${tr('Kêu AI Ops vào link Discord kiểm tra lại đã thả icon chưa & kiểm tra thay đổi trên môi trường test', 'Ask AI Ops to check Discord react & verify changes on Staging')}">${haloSvg}</button>`
           : ((t.qaVerdict === 'pass' || t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done' || t.discordUrl)
-            ? `<button type="button" class="task-react-chip is-btn" data-act="ops-check-discord" style="padding:2px 7px;" title="Kêu AI Ops vào link Discord kiểm tra thả icon chưa &amp; kiểm tra thay đổi đã lên môi trường test chưa">${haloSvg}</button>`
+            ? `<button type="button" class="task-react-chip is-btn" data-act="ops-check-discord" style="padding:2px 7px;" title="${tr('Kêu AI Ops vào link Discord kiểm tra thả icon chưa & kiểm tra thay đổi đã lên môi trường test chưa', 'Ask AI Ops to check Discord react & verify changes on Staging')}">${haloSvg}</button>`
             : '')
+        const testerChipHtml = t.testerApproved
+          ? `<button type="button" class="task-tester-chip is-approved" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân đã thả ✅ xác nhận xong · bấm để quét lại Discord', 'Tester reacted ✅ approved · click to re-sync Discord'))}">✅ ${tr('Đã check', 'Checked')}</button>`
+          : t.testerStatus === 'rework'
+            ? `<button type="button" class="task-tester-chip is-rework" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân thả 🔄 yêu cầu làm lại · bấm để quét lại Discord', 'Tester reacted 🔄 rework · click to re-sync Discord'))}">🔄 ${tr('Làm lại', 'Rework')}</button>`
+            : (t.discordReacted
+              ? `<button type="button" class="task-tester-chip is-waiting" data-act="sync-tester-check" title="${tr('Đã thả 😇, đang chờ chị Vân thả ✅ · bấm để quét icon Discord', 'Dev reacted 😇, waiting for tester ✅ · click to sync Discord')}">⏳ ${tr('Chờ ✅', 'Wait ✅')}</button>`
+              : '')
         const primaryBtnHtml = t.status === 'testing'
           ? `<button type="button" class="btn-ai-send btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="qa-verify">✓ QA Verify</button>`
           : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="pick">${ICONS.play} ${t.status === 'in_progress' ? tr('Tiếp tục', 'Continue') : t.status === 'done' ? tr('Chạy lại', 'Re-run') : tr('Bắt đầu', 'Start')}</button>`
@@ -13769,6 +13841,7 @@
                   <span class="pill task-cat-pill ${catCls}" style="font-size:11px !important;padding:1px 7px;">${escapeHtml(t.category || 'New Design')}</span>
                   ${qaVerdictHtml}
                   ${reactHtml}
+                  ${testerChipHtml}
                 </div>
               </div>
               <div class="task-list-branch" title="${escapeHtml(t.branchName || '')}">${t.branchName ? `${branchSvg} ${escapeHtml(t.branchName)}` : '—'}</div>
@@ -13827,7 +13900,7 @@
             </button>
             ${criteriaHtml ? `<ul class="task-criteria">${criteriaHtml}</ul>` : ''}
 
-            ${(qaVerdictHtml || reactHtml) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}</div>` : ''}
+            ${(qaVerdictHtml || reactHtml || testerChipHtml) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}${testerChipHtml}</div>` : ''}
 
             ${t.screenshotUrl ? `
             <div class="task-shot-box">
@@ -13921,6 +13994,9 @@
             openExternalUrl(t.localhostTestUrl)
           } else if (act === 'open-staging' && t.stagingTestUrl) {
             openExternalUrl(t.stagingTestUrl)
+          } else if (act === 'sync-tester-check') {
+            e.stopPropagation()
+            syncDiscordReactionsNow([t.id], actEl)
           } else if (act === 'ops-check-discord') {
             e.stopPropagation()
             checkTaskDiscordAndStagingWithOps(t)
@@ -14107,16 +14183,16 @@
       if (!state.tasksStore || !Array.isArray(state.tasksStore.tasks) || state.tasksStore.tasks.length === 0) {
         state.tasksStore = {
           tasks: [
-            { id: 'MOCK-1', code: 'TASK-01', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFDF5%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23E0F2FE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%23059669%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23059669%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3ETasks%20Filter%20Bar%3C/text%3E%3C/svg%3E', title: 'Tách tab Tasks khỏi nhóm Role AI & mở sẵn bộ lọc', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-101', branchName: 'main', description: 'Tách Tasks, Chờ, :3000 khỏi PM/BA/Dev/QA/Ops và hiển thị sẵn filter row.' },
+            { id: 'MOCK-1', code: 'TASK-01', testerApproved: true, testerStatus: 'approved', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFDF5%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23E0F2FE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%23059669%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23059669%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3ETasks%20Filter%20Bar%3C/text%3E%3C/svg%3E', title: 'Tách tab Tasks khỏi nhóm Role AI & mở sẵn bộ lọc', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-101', branchName: 'main', description: 'Tách Tasks, Chờ, :3000 khỏi PM/BA/Dev/QA/Ops và hiển thị sẵn filter row.' },
             { id: 'MOCK-2', code: 'TASK-02', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23EEF2FF%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23E0F2FE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%234F46E5%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%234F46E5%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3EFigma%20%C2%B7%20UI%202.0%3C/text%3E%3C/svg%3E', title: 'Cải thiện độ tương phản font chữ & Command Palette ⌘K', status: 'in_progress', progress: 55, category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Dùng system font rõ nét, tăng kích thước chữ và thêm phím tắt ⌘K.' },
             { id: 'MOCK-3', code: 'TASK-03', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFEFF%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23EEF2FF%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%230891B2%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%230891B2%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3EmacOS%20DMG%20Flow%3C/text%3E%3C/svg%3E', title: 'Kiểm tra luồng Auto-Pilot A→Z trên macOS DMG', status: 'testing', progress: 85, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', qaNotes: 'QA PASS 5/5 gates — sẵn sàng deploy & thả 😇 Discord.', category: 'Bug Logic', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Chạy thử quy trình BA → Dev → QA → Ops trên bản build arm64.' },
             { id: 'MOCK-4', code: 'TASK-04', title: 'Đồng bộ webhook Discord #scalably-deployment', status: 'testing', progress: 70, qaVerdict: 'fail', qaNotes: 'QA FAIL: thiếu xử lý timeout khi mất mạng tạm thời.', category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Xác thực tin nhắn deploy thành công và tự động thả react.' },
             { id: 'MOCK-5', code: 'TASK-05', title: 'Chờ xác nhận release v1.0.3 lên GitHub Releases', status: 'staging_verified', progress: 95, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Đã verify bản build local trên Apple Silicon.' },
             { id: 'MOCK-6', code: 'TASK-06', title: 'Chờ anh Tâm cấp tài khoản test-membership Staging', status: 'blocked', progress: 20, category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Đang bị block do chưa có tài khoản test-membership trong Connections.' },
-            { id: 'MOCK-7', code: 'TASK-07', title: 'Fix lệch padding header & thiếu icon i18n (chị Vân báo)', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'HOTFIX', branchName: 'fix/hotfix-ui', description: 'Bug vặt chị Vân báo trên Discord, gom vào nhánh HOTFIX riêng tách từ main.' },
-            { id: 'MOCK-8', code: 'TASK-08', title: 'Xuất CSV danh sách thành viên theo bộ lọc Pass', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hoàn thiện API & nút Export CSV cho bảng Members.' },
-            { id: 'MOCK-9', code: 'TASK-09', title: 'Thêm progress toast khi xuất file CSV lớn', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hiển thị thanh tiến độ khi export > 5.000 dòng.' },
-            { id: 'MOCK-10', code: 'TASK-10', title: 'Tối ưu tốc độ quét QR Check-in trên mobile Safari', status: 'staging_verified', progress: 100, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', category: 'Bug Logic', featureCode: 'CR-008', branchName: 'feat/cr-008-qr-checkin', description: 'Giảm độ trễ khởi tạo camera QR xuống dưới 400ms trên iOS Safari.' }
+            { id: 'MOCK-7', code: 'TASK-07', title: 'Fix lệch padding header & thiếu icon i18n (chị Vân báo)', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: true, testerStatus: 'approved', discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'HOTFIX', branchName: 'fix/hotfix-ui', description: 'Bug vặt chị Vân báo trên Discord, gom vào nhánh HOTFIX riêng tách từ main.' },
+            { id: 'MOCK-8', code: 'TASK-08', title: 'Xuất CSV danh sách thành viên theo bộ lọc Pass', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: true, testerStatus: 'approved', discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hoàn thiện API & nút Export CSV cho bảng Members.' },
+            { id: 'MOCK-9', code: 'TASK-09', title: 'Thêm progress toast khi xuất file CSV lớn', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: true, testerStatus: 'approved', discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hiển thị thanh tiến độ khi export > 5.000 dòng.' },
+            { id: 'MOCK-10', code: 'TASK-10', title: 'Tối ưu tốc độ quét QR Check-in trên mobile Safari', status: 'staging_verified', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: false, testerStatus: 'waiting', discordUrl: 'https://discord.com/channels/@me', category: 'Bug Logic', featureCode: 'CR-008', branchName: 'feat/cr-008-qr-checkin', description: 'Đã lên staging & thả 😇, đang chờ chị Vân thả ✅ xác nhận.' }
           ]
         }
         renderTasksBoard()
@@ -17996,6 +18072,29 @@
     setTimeout(() => { if (!startupCatchUpDone) runStartupDiscordCatchUp() }, 25000)
 
     function handleDiscordEvent(name, payload) {
+      if (name === 'reaction' && payload) {
+        if (payload.store) {
+          state.tasksStore = payload.store
+          renderTasksBoard()
+          renderHqDashboard()
+        }
+        const codes = Array.isArray(payload.updatedCodes) ? payload.updatedCodes.join(', ') : ''
+        const who = payload.memberName || 'Tester'
+        if (codes && payload.kind === 'check' && payload.action === 'add') {
+          appendPmMessage('ai', 'SCALVIS PM', tr(
+            `✅ **${who}** vừa thả icon ✅ xác nhận hoàn thành **${codes}**. Đã cập nhật trạng thái check & kiểm tra điều kiện tạo PR lên \`main\`.`,
+            `✅ **${who}** reacted ✅ confirming **${codes}**. Updated check status & PR readiness for \`main\`.`
+          ), true)
+          savePmChatSoon()
+        } else if (codes && payload.kind === 'rework' && payload.action === 'add') {
+          appendPmMessage('ai', 'SCALVIS PM', tr(
+            `🔄 **${who}** vừa thả ${payload.emojiName || '🔄'} yêu cầu làm lại **${codes}**. Đã tự động mở lại task về \`Todo\` và tạm rút khỏi khay tạo PR — mời BA/Dev kiểm tra reply mới trên Discord.`,
+            `🔄 **${who}** reacted ${payload.emojiName || '🔄'} requesting rework on **${codes}**. Reopened task to \`Todo\` and paused PR creation.`
+          ), true)
+          savePmChatSoon()
+        }
+        return
+      }
       if (name === 'inter_agent' && payload) {
         const fromRole = String(payload.fromRole || 'AGENT').toUpperCase()
         const toRole = String(payload.toRole || 'DEV').toUpperCase()
@@ -18767,6 +18866,30 @@
       try { localStorage.setItem('scalvis_pr_snooze', JSON.stringify(m)) } catch { }
     }
 
+    async function syncDiscordReactionsNow(taskIds = [], triggerBtn = null) {
+      const prevHtml = triggerBtn ? triggerBtn.innerHTML : ''
+      if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = tr('Đang quét…', 'Syncing…') }
+      try {
+        const res = await fetch('/api/tasks/sync-discord-reactions', {
+          method: 'POST',
+          headers: apiHeaders(),
+          body: JSON.stringify(taskIds.length ? { taskIds } : {})
+        })
+        const data = await res.json().catch(() => ({}))
+        if (data?.store) {
+          state.tasksStore = data.store
+          renderTasksBoard()
+          renderHqDashboard()
+        }
+        if (!res.ok && data?.error && triggerBtn) {
+          triggerBtn.title = data.error
+        }
+      } catch { }
+      finally {
+        if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = prevHtml }
+      }
+    }
+
     function renderPmPrApprovals() {
       const host = $('pmPrApprovalHost')
       if (!host) return 0
@@ -18787,11 +18910,13 @@
       }
 
       const cards = []
-      // 1. Ready-for-PR Feature / HOTFIX cards (100% done or staging_verified + QA PASS)
+      // 1. Feature / HOTFIX PR cards: strict ✅ Tester Check gate required to enable "Duyệt & Tạo PR"
       for (const [fc, list] of byFeature.entries()) {
         if (!list.length) continue
-        const allReady = list.every((t) => t.status === 'done' || (t.status === 'staging_verified' && t.qaVerdict === 'pass'))
-        if (!allReady) continue
+        const hasRework = list.some((t) => t.testerStatus === 'rework')
+        if (hasRework) continue
+        const allDevDone = list.every((t) => t.status === 'done' || (t.status === 'staging_verified' && t.qaVerdict === 'pass'))
+        if (!allDevDone) continue
         const branch = String(
           state.config?.featureBranches?.[fc]
           || list.find((t) => t.branchName && !/^(main|master|develop)$/i.test(t.branchName))?.branchName
@@ -18799,11 +18924,15 @@
         ).trim()
         if (!branch || /^(main|master|develop)$/i.test(branch)) continue
         if (existingPrs[fc]?.url) continue
-        const sig = `${branch}:${list.length}:${list.map((x) => x.id).join(',')}`
+        const checkedCount = list.filter((t) => Boolean(t.testerApproved)).length
+        const allTesterChecked = checkedCount === list.length
+        const sig = `${branch}:${list.length}:${checkedCount}:${list.map((x) => x.id).join(',')}`
         if (snoozed[fc] === sig) continue
         const isHotfix = fc === 'HOTFIX' || /^(HOTFIX|FIX)[-_]/i.test(fc)
-        cards.push({ type: 'pr', fc, isHotfix, branch, list, sig })
+        cards.push({ type: 'pr', fc, isHotfix, branch, list, checkedCount, allTesterChecked, sig })
       }
+      // Sort fully ✅ checked PRs first, waiting-for-✅ below
+      cards.sort((a, b) => Number(Boolean(b.allTesterChecked)) - Number(Boolean(a.allTesterChecked)))
 
       // 2. Unassigned ad-hoc bugs card -> 1-click group into HOTFIX
       if (unassignedBugs.length > 0) {
@@ -18861,17 +18990,25 @@
         const tray = document.createElement('div')
         tray.className = `pm-approval-tray${state.pmPrTrayCollapsed ? ' is-collapsed' : ''}`
         const pills = cards.slice(0, 4).map((c) => `<span class="pm-tray-pill">${escapeHtml(c.type === 'pr' ? c.fc : 'HOTFIX')}</span>`).join('')
+        const readyOnlyCount = cards.filter((c) => c.type === 'pr' && c.allTesterChecked).length
         tray.innerHTML = `
           <div class="pm-tray-head">
             <div class="pm-tray-head-left">
-              <span class="pm-approval-dot"></span>
-              <span class="pm-tray-title">${tr(`${cards.length} mục chờ duyệt PR lên main`, `${cards.length} items ready for PR to main`)}</span>
+              <span class="pm-approval-dot" style="${readyOnlyCount > 0 ? 'background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,0.16);' : ''}"></span>
+              <span class="pm-tray-title">${tr(`${readyOnlyCount}/${cards.length} Feature đủ ✅ sẵn sàng tạo PR`, `${readyOnlyCount}/${cards.length} Features ✅ ready for PR`)}</span>
               ${pills}
             </div>
-            <button type="button" class="pm-tray-toggle">${state.pmPrTrayCollapsed ? tr(`Mở (${cards.length}) ▾`, `Show (${cards.length}) ▾`) : tr('Thu gọn ▴', 'Collapse ▴')}</button>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <button type="button" class="pm-tray-sync-btn" data-pr-sync-all title="${tr('Quét lại icon ✅ / 🔄 từ Discord cho toàn bộ task', 'Sync ✅ / 🔄 reactions from Discord')}">🔄 ${tr('Quét ✅', 'Sync ✅')}</button>
+              <button type="button" class="pm-tray-toggle">${state.pmPrTrayCollapsed ? tr(`Mở (${cards.length}) ▾`, `Show (${cards.length}) ▾`) : tr('Thu gọn ▴', 'Collapse ▴')}</button>
+            </div>
           </div>
           <div class="pm-tray-list"></div>
         `
+        tray.querySelector('[data-pr-sync-all]').onclick = (ev) => {
+          ev.stopPropagation()
+          syncDiscordReactionsNow([], ev.currentTarget)
+        }
         tray.querySelector('.pm-tray-head').onclick = () => {
           state.pmPrTrayCollapsed = !state.pmPrTrayCollapsed
           renderPmPrApprovals()
@@ -18881,18 +19018,23 @@
           const row = document.createElement('div')
           row.className = 'pm-tray-row'
           if (item.type === 'pr') {
-            const chipsHtml = item.list.map((t) => `<span class="pm-approval-chip">✓ ${escapeHtml(t.code || '')} ${escapeHtml(t.title)}</span>`).join('')
+            const chipsHtml = item.list.map((t) => `<span class="pm-approval-chip">${t.testerApproved ? '✅' : '⏳'} ${escapeHtml(t.code || '')} ${escapeHtml(t.title)}</span>`).join('')
+            const badgeHtml = item.allTesterChecked
+              ? `<span class="pm-tray-row-cnt is-ready">✅ ${item.checkedCount}/${item.list.length} ${tr('Đã check', 'Checked')}</span>`
+              : `<span class="pm-tray-row-cnt is-wait">⏳ ${tr('Chờ ✅', 'Wait ✅')} (${item.checkedCount}/${item.list.length})</span>`
             row.innerHTML = `
               <div class="pm-tray-row-main">
                 <div class="pm-tray-row-info" title="${tr('Bấm để xem danh sách task trong PR', 'Click to view tasks in PR')}">
                   <svg class="pm-tray-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;transition:transform 0.15s ease;"><polyline points="9 18 15 12 9 6"/></svg>
-                  <span class="pm-approval-dot"></span>
+                  <span class="pm-approval-dot" style="${item.allTesterChecked ? 'background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,0.16);' : ''}"></span>
                   <span class="pm-tray-row-code">${escapeHtml(item.fc)}</span>
                   <span class="pm-tray-row-br">${escapeHtml(item.branch)}</span>
-                  <span class="pm-tray-row-cnt">✓ ${item.list.length}/${item.list.length} PASS</span>
+                  ${badgeHtml}
                 </div>
                 <div class="pm-approval-actions" style="margin:0;">
-                  <button type="button" class="pm-approval-btn-primary" style="height:30px;padding:0 12px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>
+                  ${item.allTesterChecked
+                    ? `<button type="button" class="pm-approval-btn-primary" style="height:30px;padding:0 12px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
+                    : `<button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ cho tất cả task trước khi tạo PR', 'Requires tester ✅ on all tasks before creating PR')}">🔄 ${tr('Quét ✅', 'Sync ✅')}</button>`}
                   <button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
                 </div>
               </div>
@@ -18900,7 +19042,11 @@
             `
             row.querySelector('.pm-tray-row-info').onclick = () => row.classList.toggle('is-open')
             row.querySelector('[data-pr-act="snooze"]').onclick = () => { snoozePrFeature(item.fc, item.sig); renderTasksBoard() }
-            row.querySelector('[data-pr-act="approve"]').onclick = (ev) => runApprovePr(item, ev.currentTarget, row)
+            if (item.allTesterChecked) {
+              row.querySelector('[data-pr-act="approve"]').onclick = (ev) => runApprovePr(item, ev.currentTarget, row)
+            } else {
+              row.querySelector('[data-pr-act="sync-one"]').onclick = (ev) => syncDiscordReactionsNow(item.list.map((x) => x.id), ev.currentTarget)
+            }
           } else {
             row.innerHTML = `
               <div class="pm-tray-row-main">
@@ -18952,7 +19098,9 @@
             <div class="pm-approval-desc">${descHtml}</div>
             <div class="pm-approval-tasks">${chipsHtml}</div>
             <div class="pm-approval-actions">
-              <button type="button" class="pm-approval-btn-primary" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>
+              ${item.allTesterChecked
+                ? `<button type="button" class="pm-approval-btn-primary" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
+                : `<button type="button" class="pm-approval-btn-ghost" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ trước khi tạo PR lên main', 'Requires tester ✅ on all tasks first')}">⏳ ${tr(`Chờ ✅ (${item.checkedCount}/${item.list.length}) · Quét lại`, `Wait ✅ (${item.checkedCount}/${item.list.length}) · Sync`)}</button>`}
               <button type="button" class="pm-approval-btn-ghost" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
             </div>
           `
@@ -18960,7 +19108,10 @@
             snoozePrFeature(item.fc, item.sig)
             renderTasksBoard()
           }
-          el.querySelector('[data-pr-act="approve"]').onclick = async (ev) => {
+          const syncBtn = el.querySelector('[data-pr-act="sync-one"]')
+          if (syncBtn) syncBtn.onclick = (ev) => syncDiscordReactionsNow(item.list.map((x) => x.id), ev.currentTarget)
+          const apprBtn = el.querySelector('[data-pr-act="approve"]')
+          if (apprBtn) apprBtn.onclick = async (ev) => {
             const btn = ev.currentTarget
             btn.disabled = true
             btn.textContent = tr('Đang tạo PR…', 'Creating PR…')

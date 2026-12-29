@@ -1,0 +1,132 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {
+  BOT_INTENTS,
+  DiscordGateway,
+  parseDiscordMessageUrl,
+  classifyReactionEmoji,
+  fetchMessageReactions
+} from '../discord-bot.mjs'
+const { startServer } = await import('../server.mjs')
+
+test('BOT_INTENTS includes guild and DM message reactions', () => {
+  assert.ok((BOT_INTENTS & (1 << 10)) !== 0, 'GUILD_MESSAGE_REACTIONS intent enabled')
+  assert.ok((BOT_INTENTS & (1 << 13)) !== 0, 'DIRECT_MESSAGE_REACTIONS intent enabled')
+})
+
+test('classifyReactionEmoji classifies ✅ check, 🔄 rework, 😇 dev_done, and ❤️ ack', () => {
+  assert.equal(classifyReactionEmoji('✅'), 'check')
+  assert.equal(classifyReactionEmoji('white_check_mark'), 'check')
+  assert.equal(classifyReactionEmoji('🔄'), 'rework')
+  assert.equal(classifyReactionEmoji('🔁'), 'rework')
+  assert.equal(classifyReactionEmoji('arrows_counterclockwise'), 'rework')
+  assert.equal(classifyReactionEmoji('😇'), 'dev_done')
+  assert.equal(classifyReactionEmoji('❤️'), 'ack')
+  assert.equal(classifyReactionEmoji('🎉'), 'other')
+})
+
+test('parseDiscordMessageUrl extracts channelId and messageId for guild and DM URLs', () => {
+  const g = parseDiscordMessageUrl('https://discord.com/channels/111/222/333444555666777888')
+  assert.deepEqual(g, { guildId: '111', channelId: '222', messageId: '333444555666777888', isDm: false })
+  const dm = parseDiscordMessageUrl('https://discord.com/channels/@me/999/888777666555444333')
+  assert.deepEqual(dm, { guildId: '', channelId: '999', messageId: '888777666555444333', isDm: true })
+  assert.equal(parseDiscordMessageUrl('https://discord.com/channels/@me/999'), null)
+})
+
+test('DiscordGateway emits reaction events on MESSAGE_REACTION_ADD and REMOVE', () => {
+  const gw = new DiscordGateway({ token: 'fake' })
+  const seen = []
+  gw.on('reaction', (ev) => seen.push(ev))
+  gw.onDispatch('MESSAGE_REACTION_ADD', {
+    channel_id: '222',
+    guild_id: '111',
+    message_id: '333',
+    user_id: '777',
+    member: { nick: 'van' },
+    emoji: { name: '✅' }
+  })
+  gw.onDispatch('MESSAGE_REACTION_ADD', {
+    channel_id: '222',
+    guild_id: '111',
+    message_id: '333',
+    user_id: '777',
+    member: { nick: 'van' },
+    emoji: { name: '🔄' }
+  })
+  gw.onDispatch('MESSAGE_REACTION_REMOVE', {
+    channel_id: '222',
+    guild_id: '111',
+    message_id: '333',
+    user_id: '777',
+    emoji: { name: '✅' }
+  })
+  assert.equal(seen.length, 3)
+  assert.deepEqual(seen[0], { action: 'add', channelId: '222', guildId: '111', messageId: '333', userId: '777', memberName: 'van', emojiName: '✅', kind: 'check' })
+  assert.equal(seen[1].kind, 'rework')
+  assert.equal(seen[2].action, 'remove')
+  assert.equal(seen[2].kind, 'check')
+})
+
+test('fetchMessageReactions detects ✅ + 🔄 + 😇 + ❤️ from Discord message payload', async () => {
+  const mockFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      id: '333',
+      reactions: [
+        { count: 1, emoji: { name: '❤️' } },
+        { count: 1, emoji: { name: '😇' } },
+        { count: 1, emoji: { name: '🔄' } },
+        { count: 1, emoji: { name: '✅' } }
+      ]
+    })
+  })
+  const res = await fetchMessageReactions({ token: 'tok', channelId: '222', messageId: '333', fetchImpl: mockFetch })
+  assert.equal(res.ok, true)
+  assert.equal(res.hasCheck, true)
+  assert.equal(res.hasRework, true)
+  assert.equal(res.hasDevDone, true)
+  assert.equal(res.hasAck, true)
+})
+
+test('PATCH /api/tasks/:id persists testerApproved, testerStatus, and testerNotes', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-reaction-gate-'))
+  const started = await startServer({ port: 0, userDataDir: path.join(root, 'userdata') })
+  try {
+    const page = await (await fetch(`${started.url}/`)).text()
+    const token = page.match(/name="scalvis-token" content="([^"]+)"/)?.[1]
+    const req = async (method, p, body) => {
+      const r = await fetch(`${started.url}${p}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-Scalvis-Token': token },
+        body: body ? JSON.stringify(body) : undefined
+      })
+      return { status: r.status, json: await r.json() }
+    }
+    const created = await req('POST', '/api/tasks', {
+      title: '[FEAT-201] Verify tester check gate',
+      category: 'Bug UI',
+      discordUrl: 'https://discord.com/channels/111/222/333444555666777888'
+    })
+    assert.equal(created.status, 200)
+    const id = created.json.task.id
+    assert.equal(created.json.task.testerApproved, false)
+
+    const patched = await req('PATCH', `/api/tasks/${id}`, {
+      status: 'done',
+      discordReacted: true,
+      testerApproved: true,
+      testerNotes: 'van đã thả ✅'
+    })
+    assert.equal(patched.status, 200)
+    assert.equal(patched.json.task.testerApproved, true)
+    assert.equal(patched.json.task.testerStatus, 'approved')
+    assert.equal(patched.json.task.testerNotes, 'van đã thả ✅')
+  } finally {
+    started.server?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

@@ -13,7 +13,10 @@ import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, bu
 import {
   DiscordGateway,
   parseDiscordChannelUrl,
+  parseDiscordMessageUrl,
+  classifyReactionEmoji,
   fetchChannelMessages,
+  fetchMessageReactions,
   verifyBotToken,
   messageAnchor
 } from './discord-bot.mjs'
@@ -580,6 +583,10 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     qaFailCount: Math.max(0, Number(task?.qaFailCount || 0) || 0),
     discordReacted: Boolean(task?.discordReacted),
     discordReactedAt: String(task?.discordReactedAt || ''),
+    testerApproved: Boolean(task?.testerApproved),
+    testerStatus: String(task?.testerStatus || (task?.testerApproved ? 'approved' : (task?.discordReacted ? 'waiting' : 'none'))),
+    testerCheckedAt: String(task?.testerCheckedAt || ''),
+    testerNotes: String(task?.testerNotes || ''),
     assignedAt: String(task?.assignedAt || extractDiscordAssignedAt(task?.discordUrl, task?.createdAt || '')),
     stagingVerified: Boolean(task?.stagingVerified || task?.status === 'staging_verified'),
     stagingVerifiedAt: String(task?.stagingVerifiedAt || ''),
@@ -2064,7 +2071,15 @@ function startDiscordBot(config) {
     return
   }
   const gw = new DiscordGateway({ token: bot.token })
-  gw.on('status', (st) => broadcastDiscord('status', st))
+  gw.on('status', (st) => {
+    broadcastDiscord('status', st)
+    if (st?.state === 'ready') {
+      syncTasksDiscordReactions().catch(() => { })
+    }
+  })
+  gw.on('reaction', (ev) => {
+    try { applyDiscordReactionToTasks(ev) } catch { }
+  })
   gw.on('message', (msg) => {
     const list = discordBot.buffers.get(msg.channelId) || []
     const idx = list.findIndex((m) => m.id === msg.id)
@@ -2078,6 +2093,167 @@ function startDiscordBot(config) {
   discordBot.gateway = gw
   discordBot.token = bot.token
   gw.start()
+}
+
+function applyDiscordReactionToTasks(ev) {
+  if (!ev || !ev.messageId || !ev.kind || ev.kind === 'other') return { updated: 0, tasks: [] }
+  const store = readTasksStore()
+  const nowIso = new Date().toISOString()
+  let changed = false
+  const updatedTasks = []
+  const nextTasks = (store.tasks || []).map((t) => {
+    const parsed = parseDiscordMessageUrl(t.discordUrl)
+    if (!parsed || parsed.messageId !== String(ev.messageId)) return t
+    if (ev.channelId && parsed.channelId && parsed.channelId !== String(ev.channelId)) return t
+    let patch = null
+    if (ev.action === 'add') {
+      if (ev.kind === 'check') {
+        patch = {
+          testerApproved: true,
+          testerStatus: 'approved',
+          testerCheckedAt: nowIso,
+          testerNotes: ev.memberName ? `${ev.memberName} đã thả ✅ xác nhận xong` : 'Tester đã thả ✅ xác nhận xong',
+          discordReacted: true,
+          status: 'done',
+          progress: 100,
+          updatedAt: nowIso
+        }
+      } else if (ev.kind === 'rework') {
+        patch = {
+          testerApproved: false,
+          testerStatus: 'rework',
+          testerCheckedAt: nowIso,
+          testerNotes: ev.memberName ? `${ev.memberName} thả ${ev.emojiName || '🔄'} yêu cầu làm lại` : `Tester thả ${ev.emojiName || '🔄'} yêu cầu làm lại`,
+          qaVerdict: 'fail',
+          qaNotes: `Tester thả ${ev.emojiName || '🔄'} yêu cầu làm lại trên Discord — kiểm tra reply mới nhất của tester.`,
+          status: 'todo',
+          progress: 35,
+          updatedAt: nowIso
+        }
+      } else if (ev.kind === 'dev_done') {
+        patch = {
+          discordReacted: true,
+          discordReactedAt: t.discordReactedAt || nowIso,
+          testerStatus: t.testerApproved ? 'approved' : (t.testerStatus === 'rework' ? 'rework' : 'waiting'),
+          updatedAt: nowIso
+        }
+      }
+    } else if (ev.action === 'remove') {
+      if (ev.kind === 'check' && t.testerApproved) {
+        patch = {
+          testerApproved: false,
+          testerStatus: t.discordReacted ? 'waiting' : 'none',
+          testerCheckedAt: '',
+          updatedAt: nowIso
+        }
+      }
+    }
+    if (!patch) return t
+    changed = true
+    const merged = { ...t, ...patch }
+    updatedTasks.push(merged)
+    return merged
+  })
+  if (!changed) return { updated: 0, tasks: [] }
+  const saved = writeTasksStore({ ...store, tasks: nextTasks })
+  broadcastDiscord('reaction', {
+    action: ev.action,
+    kind: ev.kind,
+    emojiName: ev.emojiName,
+    memberName: ev.memberName || '',
+    messageId: ev.messageId,
+    updatedCodes: updatedTasks.map((x) => x.code),
+    updatedTasks,
+    store: saved
+  })
+  return { updated: updatedTasks.length, tasks: updatedTasks, store: saved }
+}
+
+async function syncTasksDiscordReactions(opts = {}) {
+  const cfg = readConfig()
+  const bot = getDiscordBotConfig(cfg)
+  const store = readTasksStore()
+  const idFilter = Array.isArray(opts.taskIds) && opts.taskIds.length ? new Set(opts.taskIds.map(String)) : null
+  const targets = (store.tasks || []).filter((t) => {
+    if (idFilter && !idFilter.has(String(t.id))) return false
+    const parsed = parseDiscordMessageUrl(t.discordUrl)
+    return Boolean(parsed && parsed.messageId)
+  })
+  if (!targets.length) return { ok: true, checked: 0, approved: 0, rework: 0, waiting: 0, skippedDm: 0, store }
+  if (!bot.enabled || !bot.token) {
+    return { ok: false, error: 'Chưa bật Discord Bot trong Connections (cần Bot token để tự quét icon ✅/🔄).', checked: 0, store }
+  }
+  const nowIso = new Date().toISOString()
+  let checked = 0
+  let approved = 0
+  let rework = 0
+  let waiting = 0
+  let skippedDm = 0
+  let changed = false
+  const byIdPatch = new Map()
+
+  for (const t of targets) {
+    const parsed = parseDiscordMessageUrl(t.discordUrl)
+    if (!parsed || parsed.isDm) {
+      skippedDm++
+      continue
+    }
+    const r = await fetchMessageReactions({ token: bot.token, channelId: parsed.channelId, messageId: parsed.messageId, fetchImpl: opts.fetchImpl })
+    if (!r.ok) continue
+    checked++
+    // Precedence matching team workflow: ✅ wins (final check) -> 🔄 rework -> 😇 waiting
+    if (r.hasCheck) {
+      approved++
+      if (!t.testerApproved || t.testerStatus !== 'approved' || t.status !== 'done') {
+        changed = true
+        byIdPatch.set(t.id, {
+          testerApproved: true,
+          testerStatus: 'approved',
+          testerCheckedAt: t.testerCheckedAt || nowIso,
+          testerNotes: t.testerNotes || 'Tester đã thả ✅ xác nhận xong',
+          discordReacted: true,
+          status: 'done',
+          progress: 100,
+          updatedAt: nowIso
+        })
+      }
+    } else if (r.hasRework) {
+      rework++
+      if (t.testerStatus !== 'rework' || t.testerApproved || t.status === 'done') {
+        changed = true
+        byIdPatch.set(t.id, {
+          testerApproved: false,
+          testerStatus: 'rework',
+          testerCheckedAt: nowIso,
+          testerNotes: 'Tester thả 🔄 yêu cầu làm lại trên Discord',
+          qaVerdict: 'fail',
+          status: 'todo',
+          progress: 35,
+          updatedAt: nowIso
+        })
+      }
+    } else if (r.hasDevDone) {
+      waiting++
+      if (!t.discordReacted || t.testerApproved || t.testerStatus !== 'waiting') {
+        changed = true
+        byIdPatch.set(t.id, {
+          discordReacted: true,
+          discordReactedAt: t.discordReactedAt || nowIso,
+          testerApproved: false,
+          testerStatus: 'waiting',
+          updatedAt: nowIso
+        })
+      }
+    }
+  }
+
+  let finalStore = store
+  if (changed) {
+    const nextTasks = (store.tasks || []).map((t) => byIdPatch.has(t.id) ? { ...t, ...byIdPatch.get(t.id) } : t)
+    finalStore = writeTasksStore({ ...store, tasks: nextTasks })
+    broadcastDiscord('reaction', { action: 'sync', kind: 'sync', checked, approved, rework, waiting, store: finalStore })
+  }
+  return { ok: true, checked, approved, rework, waiting, skippedDm, store: finalStore }
 }
 
 function discordBotStatus(config) {
@@ -6173,6 +6349,12 @@ const server = http.createServer(async (req, res) => {
       return await handleTasksDecompose(req, res)
     }
 
+    if (req.method === 'POST' && pathname === '/api/tasks/sync-discord-reactions') {
+      const body = await readBody(req)
+      const out = await syncTasksDiscordReactions({ taskIds: body?.taskIds })
+      return sendJson(res, out.ok ? 200 : 400, out)
+    }
+
     if (req.method === 'POST' && pathname === '/api/tasks/reorder') {
       const body = await readBody(req)
       const store = readTasksStore()
@@ -6428,6 +6610,13 @@ const server = http.createServer(async (req, res) => {
         qaFailCount: nextQaFailCount,
         ...(patch.discordReacted !== undefined ? { discordReacted: Boolean(patch.discordReacted) } : {}),
         ...(patch.discordReactedAt !== undefined ? { discordReactedAt: String(patch.discordReactedAt) } : {}),
+        ...(patch.testerApproved !== undefined ? {
+          testerApproved: Boolean(patch.testerApproved),
+          testerStatus: patch.testerStatus !== undefined ? String(patch.testerStatus) : (patch.testerApproved ? 'approved' : (current.discordReacted ? 'waiting' : 'none')),
+          testerCheckedAt: patch.testerApproved ? (patch.testerCheckedAt || new Date().toISOString()) : ''
+        } : {}),
+        ...(patch.testerStatus !== undefined ? { testerStatus: String(patch.testerStatus) } : {}),
+        ...(patch.testerNotes !== undefined ? { testerNotes: String(patch.testerNotes) } : {}),
         ...(patch.stagingVerified !== undefined || patch.status === 'staging_verified'
           ? { stagingVerified: patch.stagingVerified !== undefined ? Boolean(patch.stagingVerified) : true, stagingVerifiedAt: new Date().toISOString() }
           : {}),
