@@ -9,7 +9,7 @@ import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mj
 import { parseCursorUsage, checkCursorQuota, parseOpencodeUsage } from './engine-quota.mjs'
 import { parseIdentity, annotateMessagesForMe, identityRule, appendTurns, formatTranscript, canResume } from './chat-memory.mjs'
 import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
-import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator, resolveOpencodeCli, buildOpencodeArgs, buildOpencodeEnv, parseOpencodeModels, curateOpencodeModels, createOpencodeTranslator } from './agent-cli.mjs'
+import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator, resolveOpencodeCli, buildOpencodeArgs, buildOpencodeEnv, parseOpencodeModels, curateOpencodeModels, createOpencodeTranslator, resolveCodexCli, buildCodexArgs, parseCodexModels, createCodexTranslator } from './agent-cli.mjs'
 import {
   DiscordGateway,
   parseDiscordChannelUrl,
@@ -54,11 +54,48 @@ let pickFolderHook = null
 let pickFileHook = null
 let headlessHooks = null
 let updateAppHook = null
+let prProviderHook = null
+const mdReadCache = new Map()
+const MD_CACHE_TTL_MS = 2 * 60 * 60 * 1000
 let actualBaseUrl = `http://${PUBLIC_HOST}:${DEFAULT_PORT}`
 let activePort = DEFAULT_PORT
 
 const activeProcesses = new Map()
 const stoppedRunIds = new Set()
+const activeRoleRuns = new Map() // role ('dev'|'ba'|'qa'|'ops') -> Set<runId>
+const pendingInterAgentByRole = new Map() // role -> Array<() => Promise<void>>
+
+function markRoleRunStart(role, runId) {
+  const key = String(role || 'dev').toLowerCase()
+  let set = activeRoleRuns.get(key)
+  if (!set) { set = new Set(); activeRoleRuns.set(key, set) }
+  set.add(runId)
+}
+
+function isRoleBusy(role) {
+  const key = String(role || 'dev').toLowerCase()
+  return Boolean(activeRoleRuns.get(key)?.size)
+}
+
+function markRoleRunEnd(role, runId) {
+  const key = String(role || 'dev').toLowerCase()
+  const set = activeRoleRuns.get(key)
+  if (set) {
+    set.delete(runId)
+    if (!set.size) activeRoleRuns.delete(key)
+  }
+  drainPendingInterAgent(key)
+}
+
+function drainPendingInterAgent(role) {
+  const key = String(role || 'dev').toLowerCase()
+  if (isRoleBusy(key)) return
+  const q = pendingInterAgentByRole.get(key)
+  if (!q || !q.length) return
+  const nextJob = q.shift()
+  if (!q.length) pendingInterAgentByRole.delete(key)
+  Promise.resolve().then(nextJob).catch(() => { })
+}
 
 function writeJsonAtomic(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -154,9 +191,12 @@ function isOpencodeEngine(config) {
   return normalizeEngine(config?.agentEngine) === 'opencode'
 }
 
+function isCodexEngine(config) { return normalizeEngine(config?.agentEngine) === 'codex' }
+
 function defaultModelFor(config) {
   if (isCursorEngine(config)) return config.cursorDefaultModel || AGENT_ENGINES.cursor.defaultModel
   if (isOpencodeEngine(config)) return config.opencodeDefaultModel || AGENT_ENGINES.opencode.defaultModel
+  if (isCodexEngine(config)) return config.codexDefaultModel || AGENT_ENGINES.codex.defaultModel
   return config?.defaultModel || AGENT_ENGINES.agy.defaultModel
 }
 
@@ -197,6 +237,20 @@ function resolveAgentLauncher(config, agyExe = '') {
       describe: (args) => `opencode ${args.join(' ')} "<prompt via stdin>"`
     }
   }
+  if (isCodexEngine(config)) {
+    const codex = resolveCodexCli(config.codexCliPath)
+    if (!codex) return { engine: 'codex', label: 'Codex CLI', error: 'Không tìm thấy Codex CLI. Cài bằng `npm i -g @openai/codex`, đăng nhập bằng `codex login`, hoặc đặt codex.exe trong Settings.' }
+    return {
+      engine: 'codex',
+      label: 'Codex CLI',
+      command: codex.exe,
+      buildArgs: buildCodexArgs,
+      env: buildCleanAgyEnv(),
+      createTranslator: createCodexTranslator,
+      promptViaStdin: true,
+      describe: (args) => `codex ${args.join(' ')}`
+    }
+  }
   const exe = agyExe || resolveAgyExe(config?.agyExePath)
   return {
     engine: 'agy',
@@ -212,6 +266,7 @@ function resolveAgentLauncher(config, agyExe = '') {
 function agentMissingError(config, agyExe) {
   if (isCursorEngine(config)) return resolveCursorAgent(config.cursorAgentPath) ? '' : resolveAgentLauncher(config).error
   if (isOpencodeEngine(config)) return resolveOpencodeCli(config.opencodeCliPath) ? '' : resolveAgentLauncher(config).error
+  if (isCodexEngine(config)) return resolveCodexCli(config.codexCliPath) ? '' : resolveAgentLauncher(config).error
   return path.isAbsolute(agyExe) && !fs.existsSync(agyExe) ? `agy.exe not found at ${agyExe}. Please set agy.exe path in Settings.` : ''
 }
 
@@ -315,6 +370,78 @@ function patchLastRun(runId, patch) {
   writeLastRun({ ...current, ...patch })
 }
 
+function normalizeFeatureCode(raw) {
+  const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '-')
+  return s.replace(/[^A-Z0-9._-]/g, '').slice(0, 40)
+}
+
+function inferFeatureCode(title = '', description = '') {
+  const titleMatch = String(title || '').match(/\b((?:FEAT|CR|REQ)-\d{3}(?:-\d{2})?)\b/i)
+  if (titleMatch) return normalizeFeatureCode(titleMatch[1])
+  const t = String(title || '').toLowerCase()
+  if (/tracking link|members of this pass|order(?:s)? of this pass|member detail|pass share|\bmembers\b/.test(t)) return 'FEAT-004'
+  if (/pass settings|create pass|passes list|pass card|pass detail|passes filter|update stock/.test(t)) return 'FEAT-003'
+  if (/home dashboard/.test(t)) return 'FEAT-002'
+  if (/my passes/.test(t)) return 'FEAT-005'
+  const descMatch = String(description || '').slice(0, 300).match(/\b((?:FEAT|CR|REQ)-\d{3}(?:-\d{2})?)\b/i)
+  return descMatch ? normalizeFeatureCode(descMatch[1]) : ''
+}
+
+function defaultBranchForFeature(featureCode) {
+  const fc = normalizeFeatureCode(featureCode)
+  if (!fc) return ''
+  return `feat/${fc.toLowerCase()}`
+}
+
+function sanitizeBranchName(raw) {
+  const s = String(raw || '').trim().replace(/\s+/g, '-')
+  if (!s) return ''
+  if (/^(main|master|develop|HEAD)$/i.test(s)) return ''
+  return s.replace(/[^A-Za-z0-9._/-]/g, '').slice(0, 120)
+}
+
+function resolveTaskFeatureAndBranch(task, config = null) {
+  const cfg = config || readConfig()
+  const map = (cfg && typeof cfg.featureBranches === 'object' && cfg.featureBranches) ? cfg.featureBranches : {}
+  const explicitFc = task?.featureCode !== undefined ? normalizeFeatureCode(task.featureCode) : ''
+  const featureCode = explicitFc || (task?.featureCode === '' ? '' : inferFeatureCode(task?.title, task?.description))
+  const mappedBranch = featureCode && map[featureCode] ? sanitizeBranchName(map[featureCode]) : ''
+  const explicitBranch = sanitizeBranchName(task?.branchName)
+  const branchName = mappedBranch || explicitBranch || (featureCode ? defaultBranchForFeature(featureCode) : '')
+  return { featureCode, branchName }
+}
+
+function listFeaturesSummary(config = null, store = null) {
+  const cfg = config || readConfig()
+  const st = store || readTasksStore()
+  const map = (cfg && typeof cfg.featureBranches === 'object' && cfg.featureBranches) ? cfg.featureBranches : {}
+  const byCode = new Map()
+  for (const [k, v] of Object.entries(map)) {
+    const fc = normalizeFeatureCode(k)
+    if (!fc) continue
+    byCode.set(fc, { featureCode: fc, branchName: sanitizeBranchName(v) || defaultBranchForFeature(fc), total: 0, open: 0, done: 0 })
+  }
+  let unassignedOpen = 0
+  let unassignedTotal = 0
+  for (const t of (st.tasks || [])) {
+    const fc = normalizeFeatureCode(t.featureCode)
+    if (!fc) {
+      unassignedTotal++
+      if (t.status !== 'done') unassignedOpen++
+      continue
+    }
+    if (!byCode.has(fc)) {
+      byCode.set(fc, { featureCode: fc, branchName: sanitizeBranchName(t.branchName) || defaultBranchForFeature(fc), total: 0, open: 0, done: 0 })
+    }
+    const row = byCode.get(fc)
+    row.total++
+    if (t.status === 'done') row.done++
+    else row.open++
+  }
+  const items = [...byCode.values()].sort((a, b) => (b.open - a.open) || a.featureCode.localeCompare(b.featureCode))
+  return { featureBranches: map, items, unassigned: { total: unassignedTotal, open: unassignedOpen } }
+}
+
 function readTasksStore() {
   const file = getTasksFilePath()
   if (!fs.existsSync(file)) {
@@ -323,8 +450,9 @@ function readTasksStore() {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
     const shotsDir = getTaskShotsDir()
+    const cfg = readConfig()
     const tasks = Array.isArray(parsed.tasks)
-      ? parsed.tasks.map((t, idx) => attachScreenshotMeta(t, idx, shotsDir))
+      ? parsed.tasks.map((t, idx) => attachScreenshotMeta(t, idx, shotsDir, cfg))
       : []
     return { ...parsed, tasks }
   } catch {
@@ -343,7 +471,18 @@ function normalizeTaskCategory(raw) {
   return s
 }
 
-function attachScreenshotMeta(task, idx, shotsDir) {
+function extractDiscordAssignedAt(discordUrl, fallbackIso = '') {
+  const m = String(discordUrl || '').split('?')[0].match(/\/channels\/[^/]+\/\d+\/(\d{15,22})$/)
+  if (m) {
+    try {
+      const ms = Number((BigInt(m[1]) >> 22n) + 1420070400000n)
+      if (Number.isFinite(ms) && ms > 1577836800000) return new Date(ms).toISOString()
+    } catch { }
+  }
+  return fallbackIso || ''
+}
+
+function attachScreenshotMeta(task, idx, shotsDir, config = null) {
   const shotMeta = (rawFile) => {
     const safeFile = rawFile ? path.basename(String(rawFile)) : ''
     const shotPath = safeFile ? path.join(shotsDir, safeFile) : ''
@@ -363,17 +502,32 @@ function attachScreenshotMeta(task, idx, shotsDir) {
   const afterShot = shotMeta(task?.afterScreenshotFile)
   const rawPath = String(task?.testPath || '').trim()
   const testPath = rawPath ? (rawPath.startsWith('/') ? rawPath : `/${rawPath}`) : ''
-  const localhostTestUrl = String(task?.localhostTestUrl || (testPath ? `http://localhost:3000${testPath}` : '')).trim()
-  const stagingTestUrl = String(task?.stagingTestUrl || (testPath ? `https://test-membership.scalably.com${testPath}` : '')).trim()
+  const localBase = String(config?.localhostUrl || 'http://localhost:3000').replace(/\/$/, '')
+  const stagingBase = String(config?.stagingBaseUrl || 'https://test-membership.scalably.com').replace(/\/$/, '')
+  const localhostTestUrl = String(task?.localhostTestUrl || (testPath ? `${localBase}${testPath}` : '')).trim()
+  const stagingTestUrl = String(task?.stagingTestUrl || (testPath ? `${stagingBase}${testPath}` : '')).trim()
+  const resolvedStatus = ['todo', 'in_progress', 'testing', 'staging_verified', 'done', 'blocked'].includes(task?.status) ? task.status : 'todo'
+  const rawProgress = Number(task?.progress)
+  const resolvedProgress = (resolvedStatus === 'done' || task?.qaVerdict === 'pass')
+    ? 100
+    : Number.isFinite(rawProgress) && task?.progress !== '' && task?.progress !== null && task?.progress !== undefined
+      ? Math.max(0, Math.min(99, Math.round(rawProgress)))
+      : (resolvedStatus === 'testing' ? 85 : resolvedStatus === 'in_progress' ? (task?.qaVerdict === 'fail' ? 65 : 45) : 0)
+  const resolvedFb = resolveTaskFeatureAndBranch(task, config)
   return {
     id: task?.id || `task_${Date.now()}_${idx + 1}`,
     code: task?.code || `TASK-${String(idx + 1).padStart(2, '0')}`,
     title: String(task?.title || 'Untitled Task'),
+    featureCode: resolvedFb.featureCode,
+    branchName: resolvedFb.branchName,
     category: normalizeTaskCategory(task?.category || 'New Design'),
     priority: ['high', 'medium', 'low'].includes(String(task?.priority || '').toLowerCase())
       ? String(task.priority).toLowerCase()
       : 'medium',
-    status: ['todo', 'in_progress', 'testing', 'done'].includes(task?.status) ? task.status : 'todo',
+    status: resolvedStatus,
+    blockedReason: String(task?.blockedReason || ''),
+    startDate: String(task?.startDate || ''),
+    progress: resolvedProgress,
     description: String(task?.description || ''),
     acceptanceCriteria: Array.isArray(task?.acceptanceCriteria) ? task.acceptanceCriteria.map(String).filter(Boolean) : [],
     targetFiles: Array.isArray(task?.targetFiles) ? task.targetFiles.map(String).filter(Boolean) : [],
@@ -391,6 +545,15 @@ function attachScreenshotMeta(task, idx, shotsDir) {
     afterScreenshotFile: afterShot.file,
     afterScreenshotUrl: afterShot.url,
     afterScreenshotAbsolutePath: afterShot.abs,
+    qaVerdict: String(task?.qaVerdict || ''),
+    qaNotes: String(task?.qaNotes || ''),
+    qaFailCount: Math.max(0, Number(task?.qaFailCount || 0) || 0),
+    discordReacted: Boolean(task?.discordReacted),
+    discordReactedAt: String(task?.discordReactedAt || ''),
+    assignedAt: String(task?.assignedAt || extractDiscordAssignedAt(task?.discordUrl, task?.createdAt || '')),
+    stagingVerified: Boolean(task?.stagingVerified || task?.status === 'staging_verified'),
+    stagingVerifiedAt: String(task?.stagingVerifiedAt || ''),
+    opsNotes: String(task?.opsNotes || ''),
     stackOrder: Number.isFinite(Number(task?.stackOrder)) ? Number(task.stackOrder) : idx + 1,
     stackReason: String(task?.stackReason || ''),
     createdAt: task?.createdAt || new Date().toISOString(),
@@ -477,17 +640,441 @@ async function resolveTaskScreenshotFile(body, code, shotsDir) {
   }
 }
 
+function parseHHMM(str, fallbackMins) {
+  const m = String(str || '').trim().match(/^(\d{1,2}):(\d{2})$/)
+  if (!m) return fallbackMins
+  const h = Math.max(0, Math.min(23, Number(m[1])))
+  const min = Math.max(0, Math.min(59, Number(m[2])))
+  return h * 60 + min
+}
+
+function getOpsReactWindow(config) {
+  const start = /^\d{1,2}:\d{2}$/.test(String(config?.opsReactStart || '')) ? String(config.opsReactStart) : '09:00'
+  const end = /^\d{1,2}:\d{2}$/.test(String(config?.opsReactEnd || '')) ? String(config.opsReactEnd) : '18:29'
+  return { start, end, startMins: parseHHMM(start, 9 * 60), endMins: parseHHMM(end, 18 * 60 + 29) }
+}
+
+function isDiscordQuietHours(config = readConfig(), now = new Date()) {
+  const { startMins, endMins } = getOpsReactWindow(config)
+  const mins = now.getHours() * 60 + now.getMinutes()
+  // Allowed window: [startMins .. endMins] inclusive (default 09:00 -> 18:29)
+  if (startMins <= endMins) return mins < startMins || mins > endMins
+  return mins > endMins && mins < startMins
+}
+
+async function triggerDeployBuild(config) {
+  const url = String(config?.deployTriggerUrl || process.env.SCALVIS_DEPLOY_TRIGGER_URL || '').trim()
+  const token = String(config?.deployTriggerToken || process.env.SCALVIS_DEPLOY_TRIGGER_TOKEN || '').trim()
+  if (!url || !token) {
+    return { ok: false, error: 'Chưa cấu hình deployTriggerUrl / deployTriggerToken trong config.json.' }
+  }
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t: token }),
+      signal: AbortSignal.timeout(30000)
+    })
+    const text = await res.text().catch(() => '')
+    return { ok: res.ok, status: res.status, text: text.slice(0, 500) }
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Trigger failed' }
+  }
+}
+
+async function fetchStagingBuildId(stagingUrl) {
+  try {
+    const res = await fetch(stagingUrl, { signal: AbortSignal.timeout(8000) })
+    if (!res.ok) return { ok: false, status: res.status, buildId: '' }
+    const html = await res.text()
+    const m = html.match(/"buildId"\s*:\s*"([^"]+)"/)
+    return { ok: true, status: res.status, buildId: m ? m[1] : '' }
+  } catch (err) {
+    return { ok: false, error: err?.message || 'fetch failed', buildId: '' }
+  }
+}
+
+function autoResolveEscalationsForTask(task) {
+  if (!task) return 0
+  try {
+    const escFile = path.join(activeDataDir, 'escalations.json')
+    if (!fs.existsSync(escFile)) return 0
+    const escStore = JSON.parse(fs.readFileSync(escFile, 'utf8'))
+    let count = 0
+    for (const it of (escStore.items || [])) {
+      if (it.status === 'pending' && ((it.taskId && it.taskId === task.id) || (it.taskCode && it.taskCode === task.code))) {
+        it.status = 'resolved'
+        it.answer = it.answer || `Tự động đóng: ${task.code} đã hoàn thành (Done).`
+        it.resolvedAt = new Date().toISOString()
+        count++
+      }
+    }
+    if (count > 0) {
+      escStore.updatedAt = new Date().toISOString()
+      writeJsonAtomic(escFile, escStore)
+    }
+    return count
+  } catch {
+    return 0
+  }
+}
+
+async function handleDeployWatchAndNotify(req, res) {
+  const body = await readBody(req)
+  const config = readConfig()
+  const send = initSse(res)
+  let clientClosed = false
+  req.on('close', () => { clientClosed = true })
+
+  const store = readTasksStore()
+  const reqIds = Array.isArray(body.taskIds) && body.taskIds.length ? new Set(body.taskIds.map(String)) : null
+  const targets = (store.tasks || []).filter((t) =>
+    (t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done') && t.qaVerdict === 'pass' && !t.discordReacted && (!reqIds || reqIds.has(String(t.id)))
+  )
+  if (!targets.length) {
+    send('done', { ok: true, reactedCount: 0, total: 0, details: [], message: 'Không có task QA PASS nào đang chờ deploy/thả 😇.' })
+    res.end()
+    return
+  }
+
+  const stagingBase = String(body.stagingBaseUrl || config.stagingBaseUrl || 'https://test-membership.scalably.com').replace(/\/$/, '')
+  const deployContact = (config.contacts || []).find((c) => /deployment/i.test(`${c.name || ''} ${c.url || ''}`))
+  const deployUrl = String(body.deployChannelUrl || config.deployChannelUrl || deployContact?.url || '').trim()
+
+  const triggerImmediately = body.triggerImmediately !== false && config.deployTriggerImmediate !== false
+  const pollIntervalMs = Math.max(50, Number(body.pollIntervalMs || 15000))
+  const waitMinutes = triggerImmediately ? 0 : Math.max(1, Number(config.deployWaitMinutes || 12))
+  const waitMs = waitMinutes * 60 * 1000
+  const maxTotalMs = Math.max(5000, Number(body.maxWaitMs || ((waitMinutes + 15) * 60 * 1000)))
+  const startedAt = Date.now()
+  const afterTs = Number(body.afterTimestamp || 0)
+  const minBuildTs = afterTs > 0 ? (afterTs - 30000) : (startedAt - 12 * 60 * 60 * 1000)
+  let triggered = false
+  let deployOk = false
+  let detectedBuildId = ''
+  let baselineSnowflake = 0n
+
+  // Capture baseline staging buildId BEFORE triggering build (0-token deterministic detection)
+  const baselineProbe = await fetchStagingBuildId(stagingBase)
+  const baselineBuildId = baselineProbe.buildId || ''
+  send('step', { label: `Baseline staging buildId=${baselineBuildId || '(none)'} tại ${stagingBase}` })
+
+  if (triggerImmediately) {
+    triggered = true
+    send('step', { label: `Gọi trực tiếp webhook trigger build staging (${config.deployTriggerUrl || 'env'})...` })
+    const trig = await triggerDeployBuild(config)
+    send('step', { label: trig.ok ? `Trigger build thành công (HTTP ${trig.status}). Đang poll buildId mới...` : `Trigger build lỗi: ${trig.error || trig.status}` })
+  }
+
+  const extractSnowflake = (id) => {
+    const m = String(id || '').match(/(\d{15,22})$/)
+    try { return m ? BigInt(m[1]) : 0n } catch { return 0n }
+  }
+
+  // Capture baseline latest message id when waiting on Discord fallback
+  if (afterTs > 0 && (deployUrl || deployContact)) {
+    try {
+      const reqInfo = deployContact
+        ? resolveDiscordRequest(config, { contactId: deployContact.id || deployContact.name })
+        : { url: deployUrl, target: '#scalably-deployment', handle: '', contact: null }
+      const initDr = await readDiscordSmart(config, reqInfo, 5)
+      if (initDr?.ok && Array.isArray(initDr.messages) && initDr.messages.length) {
+        const lastMsg = initDr.messages[initDr.messages.length - 1]
+        const lastTs = lastMsg.time ? Date.parse(lastMsg.time) : NaN
+        if (Number.isNaN(lastTs) || lastTs < minBuildTs) {
+          baselineSnowflake = extractSnowflake(lastMsg.id)
+        }
+      }
+    } catch { }
+  }
+
+  while (!clientClosed && (Date.now() - startedAt) < maxTotalMs) {
+    // 1. Primary deterministic check: poll staging HTML directly for a NEW buildId
+    if (baselineBuildId) {
+      const curProbe = await fetchStagingBuildId(stagingBase)
+      if (curProbe.ok && curProbe.buildId && curProbe.buildId !== baselineBuildId) {
+        deployOk = true
+        detectedBuildId = curProbe.buildId
+        send('step', { label: `Staging đã lên buildId mới: ${baselineBuildId} → ${detectedBuildId}` })
+        break
+      }
+    }
+
+    // 2. Fallback: check #scalably-deployment if configured
+    if (deployUrl || deployContact) {
+      try {
+        const reqInfo = deployContact
+          ? resolveDiscordRequest(config, { contactId: deployContact.id || deployContact.name })
+          : { url: deployUrl, target: '#scalably-deployment', handle: '', contact: null }
+        const dr = await readDiscordSmart(config, reqInfo, 15)
+        if (dr?.ok && Array.isArray(dr.messages)) {
+          const hit = [...dr.messages].reverse().find((m) => {
+            const txt = `${m.text || ''}`.toLowerCase()
+            const isBuildSuccess = /\bdevelop\b/.test(txt) && /(success|successfully|built|deployed|thành công)/i.test(txt)
+            if (!isBuildSuccess) return false
+            const msgTs = m.time ? Date.parse(m.time) : NaN
+            if (!Number.isNaN(msgTs)) return msgTs >= minBuildTs
+            if (baselineSnowflake > 0n) return extractSnowflake(m.id) > baselineSnowflake
+            return afterTs === 0
+          })
+          if (hit) {
+            deployOk = true
+            send('step', { label: `Phát hiện #scalably-deployment báo develop build thành công: "${String(hit.text || '').slice(0, 120)}"` })
+            break
+          }
+        }
+      } catch { }
+    }
+
+    const elapsed = Date.now() - startedAt
+    if (!triggered && elapsed >= waitMs) {
+      triggered = true
+      send('step', { label: `Đã quá ${waitMinutes} phút chưa thấy build develop → Đang tự gọi trigger build (${config.deployTriggerUrl || 'env'})...` })
+      const trig = await triggerDeployBuild(config)
+      send('step', { label: trig.ok ? `Trigger build thành công (HTTP ${trig.status}). Tiếp tục chờ buildId mới...` : `Trigger build lỗi: ${trig.error || trig.status}` })
+    }
+
+    await new Promise((r) => setTimeout(r, pollIntervalMs))
+  }
+
+  if (clientClosed) { res.end(); return }
+  if (!deployOk) {
+    send('done', { ok: false, error: 'Hết thời gian chờ nhưng staging chưa đổi buildId và chưa thấy #scalably-deployment báo thành công.' })
+    res.end()
+    return
+  }
+
+  let reactedCount = 0
+  const details = []
+  for (const t of targets) {
+    if (clientClosed) break
+    const verifyUrl = t.stagingTestUrl || (t.testPath ? `${stagingBase}${t.testPath}` : stagingBase)
+    send('step', { label: `Đang kiểm tra ${t.code} trên ${verifyUrl}...` })
+    let stagingOk = true
+    let stagingReason = ''
+    if (!(t.status === 'staging_verified' || t.stagingVerified) && headlessHooks?.checkLocalhost) {
+      const qa = await headlessHooks.checkLocalhost(verifyUrl).catch((e) => ({ ok: false, error: e?.message }))
+      const fatalTitle = /500|502|503|504|application error|this page could not be found/i.test(String(qa?.title || ''))
+      if (qa?.error || !qa?.ok || fatalTitle || (typeof qa?.textLength === 'number' && qa.textLength < 5)) {
+        stagingOk = false
+        stagingReason = qa?.error || (fatalTitle ? `Trang báo lỗi: ${qa.title}` : 'Trang test-membership không render nội dung')
+        send('step', { label: `Bỏ qua thả 😇 cho ${t.code}: ${verifyUrl} (${stagingReason}).` })
+      }
+    }
+    if (!stagingOk) {
+      details.push({ code: t.code, ok: false, reason: `test-membership lỗi: ${stagingReason}` })
+      continue
+    }
+    if (!t.discordUrl) {
+      reactedCount++
+      const latest = readTasksStore()
+      const idx = latest.tasks.findIndex((x) => x.id === t.id)
+      if (idx >= 0) {
+        const nowIso = new Date().toISOString()
+        latest.tasks[idx] = { ...latest.tasks[idx], status: 'done', progress: 100, stagingVerified: true, discordReacted: true, discordReactedAt: nowIso, updatedAt: nowIso }
+        writeTasksStore(latest)
+        autoResolveEscalationsForTask(latest.tasks[idx])
+      }
+      details.push({ code: t.code, ok: true, noDiscord: true })
+      send('step', { label: `✓ ${t.code} đã verify staging (không có link Discord) → Done` })
+      continue
+    }
+    if (!body.forceQuietHours && isDiscordQuietHours(config)) {
+      const w = getOpsReactWindow(config)
+      details.push({ code: t.code, ok: false, quietHours: true, reason: `Ngoài khung giờ thả 😇 (${w.start}–${w.end}) — hẹn mở lại lúc ${w.start}` })
+      send('step', { label: `🌙 ${t.code}: Đã verify staging OK, nhưng ngoài khung giờ ${w.start}–${w.end} nên tạm hoãn thả 😇.` })
+      continue
+    }
+    if (!headlessHooks?.reactDiscordMessage) {
+      details.push({ code: t.code, ok: false, reason: 'Cần chạy SCALVIS Desktop (.exe)' })
+      send('step', { label: `Cần chạy SCALVIS Desktop (.exe) để tự động thả reaction 😇 cho ${t.code}.` })
+      continue
+    }
+    send('step', { label: `Đang vào Discord thả 😇 cho ${t.code}...` })
+    const r = await headlessHooks.reactDiscordMessage({ url: t.discordUrl, emoji: '😇' }).catch((e) => ({ ok: false, error: e?.message }))
+    if (r?.ok) {
+      reactedCount++
+      const latest = readTasksStore()
+      const idx = latest.tasks.findIndex((x) => x.id === t.id)
+      if (idx >= 0) {
+        const nowIso = new Date().toISOString()
+        latest.tasks[idx] = { ...latest.tasks[idx], status: 'done', progress: 100, stagingVerified: true, discordReacted: true, discordReactedAt: nowIso, updatedAt: nowIso }
+        writeTasksStore(latest)
+        autoResolveEscalationsForTask(latest.tasks[idx])
+      }
+      details.push({ code: t.code, ok: true, verified: Boolean(r.verified), alreadyReacted: Boolean(r.alreadyReacted) })
+      send('step', { label: `✓ Đã thả 😇 lên Discord cho ${t.code}` })
+    } else {
+      details.push({ code: t.code, ok: false, reason: r?.error || 'Không thả được 😇' })
+      send('step', { label: `Không thả được 😇 cho ${t.code}: ${r?.error || 'unknown'}` })
+    }
+  }
+
+  send('done', { ok: true, buildId: detectedBuildId, reactedCount, total: targets.length, tokensUsed: 0, details, store: readTasksStore() })
+  res.end()
+}
+
+// 0-token recovery for tasks that already passed QA (or were verified during quiet hours)
+// when the app was closed before verifying staging or reacting 😇 on Discord.
+// Never triggers a redundant staging build or waits for a new buildId.
+export async function recoverPendingTasks(options = {}) {
+  const config = readConfig()
+  const store = readTasksStore()
+  const reqIds = Array.isArray(options.taskIds) && options.taskIds.length ? new Set(options.taskIds.map(String)) : null
+  const targets = (store.tasks || []).filter((t) => {
+    const eligibleStatus = t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done'
+    const passedQa = t.qaVerdict === 'pass' || t.status === 'staging_verified'
+    const needsWork = !t.discordReacted || !t.stagingVerified
+    return eligibleStatus && passedQa && needsWork && (!reqIds || reqIds.has(String(t.id)))
+  })
+  if (!targets.length) {
+    return {
+      ok: true,
+      checked: 0,
+      recoveredCount: 0,
+      deferredQuietHours: 0,
+      failedCount: 0,
+      tokensUsed: 0,
+      details: [],
+      message: 'Không có task nào bị sót verify staging hoặc quên thả 😇.'
+    }
+  }
+
+  const stagingBase = String(options.stagingBaseUrl || config.stagingBaseUrl || 'https://test-membership.scalably.com').replace(/\/$/, '')
+  const forceQuietHours = Boolean(options.forceQuietHours)
+  let recoveredCount = 0
+  let deferredQuietHours = 0
+  let failedCount = 0
+  const details = []
+
+  for (const t of targets) {
+    const verifyUrl = t.stagingTestUrl || (t.testPath ? `${stagingBase}${t.testPath}` : stagingBase)
+    let isVerified = Boolean(t.stagingVerified || t.status === 'staging_verified')
+
+    // Step 1: Verify staging ONLY if not already verified
+    if (!isVerified && headlessHooks?.checkLocalhost) {
+      const qa = await headlessHooks.checkLocalhost(verifyUrl).catch((e) => ({ ok: false, error: e?.message }))
+      const fatalTitle = /500|502|503|504|application error|this page could not be found/i.test(String(qa?.title || ''))
+      if (qa?.error || !qa?.ok || fatalTitle || (typeof qa?.textLength === 'number' && qa.textLength < 5)) {
+        failedCount++
+        const reason = qa?.error || (fatalTitle ? `Trang báo lỗi: ${qa.title}` : 'Trang test-membership không render nội dung')
+        details.push({ code: t.code, ok: false, stage: 'staging', reason })
+        continue
+      }
+      isVerified = true
+      const latest = readTasksStore()
+      const idx = latest.tasks.findIndex((x) => x.id === t.id)
+      if (idx >= 0) {
+        const nowIso = new Date().toISOString()
+        latest.tasks[idx] = {
+          ...latest.tasks[idx],
+          stagingVerified: true,
+          stagingVerifiedAt: nowIso,
+          status: latest.tasks[idx].status === 'testing' ? 'staging_verified' : latest.tasks[idx].status,
+          updatedAt: nowIso
+        }
+        writeTasksStore(latest)
+      }
+    } else if (!isVerified && !headlessHooks?.checkLocalhost) {
+      failedCount++
+      details.push({ code: t.code, ok: false, stage: 'staging', reason: 'Cần chạy SCALVIS Desktop (.exe) để kiểm tra test-membership' })
+      continue
+    }
+
+    // Step 2: If no Discord URL, staging verified = done!
+    if (!t.discordUrl) {
+      recoveredCount++
+      const latest = readTasksStore()
+      const idx = latest.tasks.findIndex((x) => x.id === t.id)
+      if (idx >= 0) {
+        const nowIso = new Date().toISOString()
+        latest.tasks[idx] = {
+          ...latest.tasks[idx],
+          status: 'done',
+          progress: 100,
+          stagingVerified: true,
+          discordReacted: true,
+          discordReactedAt: nowIso,
+          updatedAt: nowIso
+        }
+        writeTasksStore(latest)
+        autoResolveEscalationsForTask(latest.tasks[idx])
+      }
+      details.push({ code: t.code, ok: true, noDiscord: true })
+      continue
+    }
+
+    // Step 3: Respect quiet hours (keep stagingVerified=true so work-hours pass fast-tracks straight to 😇)
+    if (!forceQuietHours && isDiscordQuietHours(config)) {
+      deferredQuietHours++
+      const w = getOpsReactWindow(config)
+      details.push({
+        code: t.code,
+        ok: false,
+        quietHours: true,
+        stagingVerified: true,
+        reason: `Đã verify staging OK, hoãn thả 😇 ngoài khung giờ (${w.start}–${w.end})`
+      })
+      continue
+    }
+
+    if (!headlessHooks?.reactDiscordMessage) {
+      failedCount++
+      details.push({ code: t.code, ok: false, stage: 'discord', reason: 'Cần chạy SCALVIS Desktop (.exe) để thả 😇' })
+      continue
+    }
+
+    // Step 4: React 😇 on Discord & finalize
+    const r = await headlessHooks.reactDiscordMessage({ url: t.discordUrl, emoji: '😇' }).catch((e) => ({ ok: false, error: e?.message }))
+    if (r?.ok) {
+      recoveredCount++
+      const latest = readTasksStore()
+      const idx = latest.tasks.findIndex((x) => x.id === t.id)
+      if (idx >= 0) {
+        const nowIso = new Date().toISOString()
+        latest.tasks[idx] = {
+          ...latest.tasks[idx],
+          status: 'done',
+          progress: 100,
+          stagingVerified: true,
+          discordReacted: true,
+          discordReactedAt: nowIso,
+          updatedAt: nowIso
+        }
+        writeTasksStore(latest)
+        autoResolveEscalationsForTask(latest.tasks[idx])
+      }
+      details.push({ code: t.code, ok: true, verified: Boolean(r.verified), fastTracked: Boolean(t.stagingVerified || t.status === 'staging_verified') })
+    } else {
+      failedCount++
+      details.push({ code: t.code, ok: false, stage: 'discord', stagingVerified: true, reason: r?.error || 'Không thả được 😇' })
+    }
+  }
+
+  return {
+    ok: true,
+    checked: targets.length,
+    recoveredCount,
+    deferredQuietHours,
+    failedCount,
+    tokensUsed: 0,
+    details,
+    store: readTasksStore()
+  }
+}
+
 function writeTasksStore(nextStore) {
   fs.mkdirSync(activeDataDir, { recursive: true })
   const shotsDir = getTaskShotsDir()
   fs.mkdirSync(shotsDir, { recursive: true })
+  const cfg = readConfig()
   const normalized = {
     sourceTitle: String(nextStore.sourceTitle || ''),
     sourceRef: String(nextStore.sourceRef || ''),
     figmaUrl: String(nextStore.figmaUrl || ''),
     stackSummary: String(nextStore.stackSummary || ''),
     updatedAt: new Date().toISOString(),
-    tasks: (nextStore.tasks || []).map((t, idx) => attachScreenshotMeta(t, idx, shotsDir))
+    tasks: (nextStore.tasks || []).map((t, idx) => attachScreenshotMeta(t, idx, shotsDir, cfg))
   }
   writeJsonAtomic(getTasksFilePath(), normalized)
   return normalized
@@ -715,6 +1302,7 @@ async function getOpencodeUsage(config, { force = false } = {}) {
 }
 
 async function getEngineUsage(engine, config, opts) {
+  if (engine === 'codex') return { ok: true, engine, kind: 'unavailable' }
   if (engine === 'cursor') return getCursorUsage(config, opts)
   if (engine === 'opencode') return getOpencodeUsage(config, opts)
   return getAgyUsage(config, opts)
@@ -723,7 +1311,7 @@ async function getEngineUsage(engine, config, opts) {
 // Only consults a warm cache so a run is never delayed by a usage query; refreshes in the background otherwise.
 function preflightModelQuota(config, model) {
   const engine = normalizeEngine(config.agentEngine)
-  if (engine === 'opencode') return { ok: true }
+  if (engine === 'opencode' || engine === 'codex') return { ok: true }
   if (engine === 'cursor') {
     const cache = usageCaches.cursor
     if (!cache.data || Date.now() - cache.at > 5 * 60 * 1000) {
@@ -740,8 +1328,24 @@ function preflightModelQuota(config, model) {
   return checkModelQuota(cache.data, model)
 }
 
+function findFallbackEngine(config, currentEngine) {
+  const cur = normalizeEngine(currentEngine || config?.agentEngine)
+  const order = ['agy', 'cursor', 'opencode', 'codex'].filter((e) => e !== cur)
+  for (const cand of order) {
+    const candCfg = { ...config, agentEngine: cand }
+    const launcher = resolveAgentLauncher(candCfg)
+    if (launcher.error) continue
+    const candModel = defaultModelFor(candCfg)
+    const q = preflightModelQuota(candCfg, candModel)
+    if (q.ok) {
+      return { engine: cand, config: candCfg, model: candModel, label: launcher.label }
+    }
+  }
+  return null
+}
+
 function resolveFastModel(config, fallback) {
-  if (isCursorEngine(config) || isOpencodeEngine(config)) return 'auto'
+  if (isCursorEngine(config) || isOpencodeEngine(config) || isCodexEngine(config)) return 'auto'
   if (config?.fastModel) return config.fastModel
   const base = String(fallback || config?.defaultModel || 'gemini-4-hydrogen-high')
   if (base.endsWith('-low')) return base
@@ -1491,10 +2095,123 @@ function broadcastDiscordMessageOnce(payload) {
   broadcastDiscord('message', payload)
 }
 
+export function shouldTriggerBaForWatchMessage(config, contact, msg) {
+  const copy = {
+    author: String(msg?.author || ''),
+    text: String(msg?.text || ''),
+    replyTo: String(msg?.replyTo || ''),
+    mentionNames: Array.isArray(msg?.mentionNames) ? msg.mentionNames : [],
+    mentioned: Boolean(msg?.mentioned)
+  }
+  const [annotated] = annotateMessagesForMe([copy], parseIdentity(config?.myIdentity))
+  if (annotated.fromMe) return false
+  const contactUrl = String(contact?.url || msg?.url || '')
+  const isMultiPerson = /discord\.com\/channels\/\d+\/\d+/i.test(contactUrl) && !/\/channels\/@me\//i.test(contactUrl)
+  if (isMultiPerson) {
+    return Boolean(annotated.mentionsMe || annotated.replyToMe || annotated.toEveryone)
+  }
+  return true
+}
+
+function getDiscordCursorsFilePath() {
+  return path.join(activeDataDir, 'discord-cursors.json')
+}
+
+function extractSnowflakeId(rawId) {
+  const m = String(rawId || '').match(/(\d{15,22})$/)
+  try { return m ? BigInt(m[1]) : 0n } catch { return 0n }
+}
+
+function readDiscordCursorsStore() {
+  try {
+    const file = getDiscordCursorsFilePath()
+    if (!fs.existsSync(file)) return {}
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeDiscordCursorValue(contactKey, snowflakeStr) {
+  const sf = extractSnowflakeId(snowflakeStr)
+  if (!contactKey || sf <= 0n) return
+  const cursors = readDiscordCursorsStore()
+  const prev = extractSnowflakeId(cursors[contactKey])
+  if (sf <= prev) return
+  cursors[contactKey] = sf.toString()
+  writeJsonAtomic(getDiscordCursorsFilePath(), cursors)
+}
+
+export function processDiscordCatchupBatch(config, contactKey, contact, messages) {
+  const list = Array.isArray(messages) ? messages : []
+  const cursors = readDiscordCursorsStore()
+  const prevCursor = extractSnowflakeId(cursors[contactKey])
+  let maxSf = prevCursor
+  for (const m of list) {
+    const sf = extractSnowflakeId(m?.id)
+    if (sf > maxSf) maxSf = sf
+  }
+  // First run (no cursor saved yet): record baseline only, never flood BA with old history
+  if (prevCursor <= 0n) {
+    if (maxSf > 0n) writeDiscordCursorValue(contactKey, maxSf.toString())
+    return {
+      ok: true,
+      baselineOnly: true,
+      missedCount: 0,
+      triggeredMessages: [],
+      droppedCount: 0,
+      cursor: maxSf > 0n ? maxSf.toString() : '',
+      tokensUsed: 0
+    }
+  }
+  const missed = list.filter((m) => extractSnowflakeId(m?.id) > prevCursor)
+  const triggeredMessages = missed.filter((m) => shouldTriggerBaForWatchMessage(config, contact, m))
+  const droppedCount = missed.length - triggeredMessages.length
+  if (maxSf > prevCursor) writeDiscordCursorValue(contactKey, maxSf.toString())
+  return {
+    ok: true,
+    baselineOnly: false,
+    missedCount: missed.length,
+    triggeredMessages,
+    droppedCount,
+    cursor: maxSf.toString(),
+    tokensUsed: 0
+  }
+}
+
+const DISCORD_WATCH_DEBOUNCE_MS = 12000
+const discordWatchDebounce = new Map()
+
 function onDiscordWatchEvent(ev) {
-  const contact = (readConfig().contacts || []).find((c) => (c.id || c.name) === ev.key)
+  const cfg = readConfig()
+  const contact = (cfg.contacts || []).find((c) => (c.id || c.name) === ev.key)
   if (ev.type === 'message') {
-    broadcastDiscordMessageOnce({ ...ev.message, isBot: false, source: 'watcher', contactId: ev.key, contactName: contact?.name || ev.key })
+    if (!shouldTriggerBaForWatchMessage(cfg, contact, ev.message)) return
+    const key = String(ev.key || 'default')
+    const entry = discordWatchDebounce.get(key) || { messages: [], timer: null }
+    entry.messages.push(ev.message)
+    if (entry.timer) clearTimeout(entry.timer)
+    entry.timer = setTimeout(() => {
+      discordWatchDebounce.delete(key)
+      const batch = entry.messages
+      if (!batch.length) return
+      const latest = batch[batch.length - 1]
+      const mergedText = batch.length === 1
+        ? String(latest.text || '')
+        : batch.map((m) => String(m.text || '').trim()).filter(Boolean).join('\n')
+      broadcastDiscordMessageOnce({
+        ...latest,
+        text: mergedText,
+        batchCount: batch.length,
+        isBot: false,
+        source: 'watcher',
+        contactId: ev.key,
+        contactName: contact?.name || ev.key
+      })
+    }, DISCORD_WATCH_DEBOUNCE_MS)
+    if (entry.timer.unref) entry.timer.unref()
+    discordWatchDebounce.set(key, entry)
   } else if (ev.type === 'status') {
     if (ev.resolvedUrl && contact?.id) persistResolvedDiscordUrl(contact.id, ev.resolvedUrl)
     broadcastDiscord('watch', discordWatchStatus(readConfig()))
@@ -1535,16 +2252,18 @@ function readDiscordViaWatcher(reqInfo, limit) {
   }
 }
 
-async function readDiscordSmart(config, reqInfo, limit = 25) {
-  const viaWatcher = readDiscordViaWatcher(reqInfo, limit)
-  if (viaWatcher) return viaWatcher
-  const viaBot = await readDiscordViaBot(config, reqInfo, limit)
-  if (viaBot?.ok) return viaBot
+async function readDiscordSmart(config, reqInfo, limit = 25, { forceHeadless = false } = {}) {
+  const hasMessageJump = /\/channels\/[^/]+\/\d+\/\d{15,22}/.test(String(reqInfo?.url || ''))
+  if (!forceHeadless && !hasMessageJump) {
+    const viaWatcher = readDiscordViaWatcher(reqInfo, limit)
+    if (viaWatcher && (limit <= 30 || (viaWatcher.messages || []).length >= limit)) return viaWatcher
+    const viaBot = await readDiscordViaBot(config, reqInfo, limit)
+    if (viaBot?.ok) return viaBot
+  }
   if (!headlessHooks?.readDiscord) {
-    return viaBot || { ok: false, needsLogin: false, error: 'Đọc Discord cần SCALVIS Desktop (headless) hoặc Discord Bot đã cấu hình cho kênh này.' }
+    return { ok: false, needsLogin: false, error: 'Đọc Discord cần SCALVIS Desktop (headless) hoặc Discord Bot đã cấu hình cho kênh này.' }
   }
   const out = await headlessHooks.readDiscord({ url: reqInfo.url, target: reqInfo.target, handle: reqInfo.handle, limit })
-  if (viaBot && !viaBot.ok && out) out.botError = viaBot.error
   return { ...out, source: 'headless' }
 }
 
@@ -1578,6 +2297,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
     ].join('\n')
 
   const identity = parseIdentity(config.myIdentity)
+  const escRule = `${escalationRule('DEV')}\n${interAgentRule('DEV')}`
   const tasksApiRule = [
     '[SCALVIS TASKS BOARD API — ADD / PICK TASKS DIRECTLY]',
     'Whenever the user asks to add, pick, create, or move a task from Discord/chat/MD into the Tasks tab (e.g. "pick task qua tab tasks", "thêm task vào tab Tasks"):',
@@ -1589,9 +2309,10 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
     '   - "Bug UI": layout/CSS/alignment/image ratio/sticky/responsive/text display bug',
     '   - "Bug Logic": business logic, state, redirect, disable/enable rule, validation, calculation bug',
     '   - "Bug API": API endpoint, request/response payload, status code, backend data bug',
-    `3. Check existing tasks first if needed to avoid duplicates: Invoke-RestMethod -Method Get -Uri '${actualBaseUrl}/api/tasks' ${authHeader}`,
-    '4. If the task has ANY image (Discord attachment in m.images, MD image URL, or Figma screenshot — does NOT have to be Figma!), attach it by passing imageUrl (URL or /api/media/discord/... previewUrl) or screenshotPath (local m.images[0].path) or images=@($msg.images) in POST /api/tasks. Also include figmaUrl if from Figma, and ALWAYS include discordUrl=$msg.messageUrl if picked from Discord so the card links back to that exact Discord message. After POST /api/tasks succeeds, report the created task code(s) and categories to the user.',
-    '5. WHEN FINISHING A TASK IMPLEMENTATION (QA HANDOFF):',
+    '3. Check existing tasks first (compact list) if needed to avoid duplicates: Invoke-RestMethod -Method Get -Uri \'' + actualBaseUrl + '/api/tasks\' ' + authHeader + ' | Select-Object -ExpandProperty tasks | Select-Object id, code, status, title',
+    '4. FOLLOW-UP / REOPEN RULE FOR EXISTING TASKS (TOKEN-EFFICIENT): If a new Discord message is an addition, follow-up, or change request for an ALREADY EXISTING task (even if status is "done" or "testing"), DO NOT create a duplicate task! Instead call PATCH ' + actualBaseUrl + '/api/tasks/<task.id> (UTF-8 bytes) with @{ status="todo"; appendDescription="[Bổ sung từ <Author>]: ..."; appendCriteria=@("..."); discordUrl=$msg.messageUrl } (plus imageUrl/images if the message has an image) so it reopens into the Tasks stack.',
+    '5. If the task has ANY image (Discord attachment in m.images, MD image URL, or Figma screenshot — does NOT have to be Figma!), attach it by passing imageUrl (URL or /api/media/discord/... previewUrl) or screenshotPath (local m.images[0].path) or images=@($msg.images) in POST /api/tasks. Also include figmaUrl if from Figma, and ALWAYS include discordUrl=$msg.messageUrl if picked from Discord so the card links back to that exact Discord message. After POST/PATCH succeeds, report the task code(s) and status change to the user.',
+    '6. WHEN FINISHING A TASK IMPLEMENTATION (QA HANDOFF):',
     '   - Update the task via PATCH ' + actualBaseUrl + '/api/tasks/<task.id> (UTF-8 bytes) with:',
     '     * status: "testing"',
     '     * testPath: "<route path of the task, e.g. /en/community/250/passes>"',
@@ -1602,7 +2323,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
   ].join('\n')
 
   if (conversationId) {
-    return `${accessRule}\n${tasksApiRule}\n${identityRule(identity)}\n\n${rawPrompt}`
+    return `${accessRule}\n${tasksApiRule}\n${escRule}\n${identityRule(identity)}\nSTRICT GIT BRANCH RULE: NEVER commit directly on \`develop\` or \`main\`. Always work on a feature branch cut from \`origin/main\` named after the feature/task, then sync to \`develop\` via cherry-pick/PR.\n${RESPONSE_FORMAT_RULE}\n\n${rawPrompt}`
   }
 
   const history = formatTranscript(transcriptTurns)
@@ -1655,13 +2376,15 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
     cacheSummary ? `[SCALVIS MEMORY — ALREADY READ & CACHED, READ THIS FIRST, DO NOT RE-READ OLD CONTENT]\n${cacheSummary}` : '',
     tasksSummary ? `[CURRENT TASKS BOARD]\n${tasksSummary}` : '',
     historyBlock,
-    'Git & FE conventions: work on feat/* branches (PR to main), sync develop via cherry-pick; avoid fontWeight > 500; support EN + JA.',
+    'STRICT GIT BRANCH RULE (CRITICAL): NEVER code or commit directly on `develop` or `main`! For every task/fix, ALWAYS create or checkout a feature branch branched from latest `origin/main` named after the feature/task (e.g. `feat/feat-004-01-...` or `fix/task-40-...`), commit & push on that feature branch, and ONLY sync to `develop` via cherry-pick/PR (NEVER merge to `main` unless the user explicitly asks). Avoid fontWeight > 500; support EN + JA.',
     'LANGUAGE RULE: Reply in the language the user writes in, concisely, keeping code identifiers, API endpoints, and file paths intact.',
     isHeadless
       ? `HEADLESS RULE: Use SCALVIS local headless APIs at ${actualBaseUrl}/api/headless/* and /api/preview/qa instead of spawning Chrome.`
       : 'BROWSER TOOLS RULE: To access Discord, MD Tools (md.is.community), Figma, or localhost, call `invoke_subagent` with `TypeName: "browser"`.',
     accessRule,
     tasksApiRule,
+    escRule,
+    RESPONSE_FORMAT_RULE,
     '',
     '[USER REQUEST]',
     rawPrompt
@@ -1878,11 +2601,15 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
     }
   })
 
-  child.on('error', (err) => {
+  child.on('error', async (err) => {
     if (settled) return
     settled = true
     if (watchdog) clearTimeout(watchdog)
     activeProcesses.delete(runId)
+    if (typeof onComplete === 'function') {
+      await onComplete({ code: 1, timedOut: false, fullResponseText, clientClosed, quota: null, conversationId: lastConversationId, error: err?.message || 'Spawn error' })
+      return
+    }
     if (!clientClosed) {
       send('done', { ok: false, code: 1, error: err.message })
       res.end()
@@ -1902,7 +2629,15 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
     const failed = timedOut || code !== 0 || Boolean(quota) || (launcher.engine !== 'agy' && sawFailure && !sawSuccess)
     const codeOut = failed && finalCode === 0 ? 1 : finalCode
     if (typeof onComplete === 'function') {
-      await onComplete({ code: codeOut, timedOut, fullResponseText, clientClosed, quota, conversationId: lastConversationId })
+      await onComplete({
+        code: codeOut,
+        timedOut,
+        fullResponseText,
+        clientClosed,
+        quota,
+        conversationId: lastConversationId,
+        error: failed ? tailLines(errorTail) : ''
+      })
       return
     }
     if (autoEnd && !clientClosed) {
@@ -1917,7 +2652,811 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
   })
 }
 
-async function handleAgyRun(req, res) {
+const RESPONSE_FORMAT_RULE = [
+  '[TWO-LAYER RESPONSE FORMAT — HUMAN SCAN + AI MEMORY]',
+  'Format every substantial reply into TWO sections separated by a single line containing exactly `---DETAILS---`:',
+  '1. ABOVE `---DETAILS---` (for Kiên — 5-second scan, max 6–8 lines):',
+  '   - Line 1: concise status badge + outcome (e.g. `✅ XONG: ...`, `⏳ ĐANG CHẠY: ...`, `🚫 CẦN KIÊN CHỐT: ...`, or `❌ LỖI: ...`).',
+  '   - 3–5 crisp bullets or a compact Markdown table (task codes, commit hash, test link, and what Kiên needs to decide — or "Không cần thao tác").',
+  '2. BELOW `---DETAILS---` (auto-collapsed in UI as "▶ Chi tiết kỹ thuật", preserved for AI memory & deep inspection):',
+  '   - Exact changed files/lines, commands & test outputs (`tsc`, unit tests), QA gate breakdown, API/Discord evidence.',
+  'Note: For trivial 1–2 line replies (e.g. "Không có tin nhắn mới"), reply directly without `---DETAILS---`.'
+].join('\n')
+
+function interAgentRule(fromRole = 'QA') {
+  const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
+  return [
+    `[INTER-AGENT MESSAGING — TALK DIRECTLY TO SCALVIS PM / DEV / QA / BA / OPS]`,
+    `You CAN message another SCALVIS department agent (PM, DEV, QA, BA, or OPS) directly via PowerShell (UTF-8 bytes):`,
+    `$p = @{ fromRole='${fromRole}'; toRole='DEV'; message='<clear concise message, task codes, and instructions>' } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/agents/message' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($p))`,
+    `Guidelines:`,
+    `- Use POST /api/agents/message for concise coordination, status checks, or handoff alerts (if the target agent is busy, your message is automatically queued and executed right after its current run finishes; pass async=$true to dispatch in background without blocking).`,
+    `- For heavy multi-task implementation orders (e.g. "implement 5 tasks"), update task statuses via PATCH /api/tasks/:id first so the target department queue picks them up cleanly, then send a short summary via /api/agents/message.`,
+    `- Whenever the user asks you to tell/handoff/ask PM, Dev, QA, BA, or OPS, call POST /api/agents/message directly instead of asking the user to copy-paste!`
+  ].join('\n')
+}
+
+async function handleInterAgentMessage(req, res) {
+  const body = await readBody(req)
+  const config = readConfig()
+  const fromRole = ['PM', 'BA', 'DEV', 'QA', 'OPS'].includes(String(body.fromRole || '').toUpperCase()) ? String(body.fromRole).toUpperCase() : 'QA'
+  const toRole = ['PM', 'BA', 'DEV', 'QA', 'OPS'].includes(String(body.toRole || '').toUpperCase()) ? String(body.toRole).toUpperCase() : 'DEV'
+  const toRoleKey = toRole.toLowerCase()
+  const rawMsg = String(body.message || '').trim()
+  if (!rawMsg) return sendJson(res, 400, { error: 'message is required' })
+
+  const agyExe = resolveAgyExe(config.agyExePath)
+  const missing = agentMissingError(config, agyExe)
+  if (missing) return sendJson(res, 404, { error: missing })
+
+  const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
+  const model = body.model || defaultModelFor(config)
+  const quotaCheck = preflightModelQuota(config, model)
+  if (!quotaCheck.ok) return sendJson(res, 429, { error: quotaCheck.message, quotaExhausted: true })
+
+  const executeInterAgent = async () => {
+    const latestCfg = readConfig()
+    const incomingPrompt = `[TIN NHẮN TRỰC TIẾP TỪ SCALVIS ${fromRole} → SCALVIS ${toRole}]\n${rawMsg}`
+    const engine = normalizeEngine(latestCfg.agentEngine)
+    const runId = `msg_${fromRole}_${toRole}_${Date.now()}`
+    let convId = ''
+    let effectivePrompt = incomingPrompt
+    let historyFile = path.join(activeDataDir, 'chat-history.json')
+
+    if (toRole === 'DEV') {
+      const tr = readTranscript()
+      convId = tr.session?.conversationId && canResume(tr.session, { conversationId: tr.session.conversationId, engine, model }) ? tr.session.conversationId : ''
+      effectivePrompt = buildScalablyPrompt(latestCfg, incomingPrompt, convId, tr.turns)
+      historyFile = path.join(activeDataDir, 'chat-history.json')
+    } else if (toRole === 'QA') {
+      historyFile = roleHistoryPath('qa')
+      const sess = readRoleSession('qa')
+      convId = sess?.conversationId && canResume(sess, { conversationId: sess.conversationId, engine, model }) ? sess.conversationId : ''
+      effectivePrompt = buildQaPrompt(latestCfg, incomingPrompt, convId, String(body.taskId || ''))
+    } else if (toRole === 'OPS') {
+      historyFile = roleHistoryPath('ops')
+      const sess = readRoleSession('ops')
+      convId = sess?.conversationId && canResume(sess, { conversationId: sess.conversationId, engine, model }) ? sess.conversationId : ''
+      effectivePrompt = buildOpsPrompt(latestCfg, incomingPrompt, convId, String(body.taskId || ''))
+    } else if (toRole === 'PM') {
+      historyFile = roleHistoryPath('pm')
+      const sess = readRoleSession('pm')
+      convId = sess?.conversationId && canResume(sess, { conversationId: sess.conversationId, engine, model }) ? sess.conversationId : ''
+      effectivePrompt = buildPmPrompt(latestCfg, incomingPrompt, convId)
+    } else {
+      historyFile = roleHistoryPath('ba')
+      const sess = readRoleSession('ba')
+      convId = sess?.conversationId && canResume(sess, { conversationId: sess.conversationId, engine, model }) ? sess.conversationId : ''
+      effectivePrompt = buildBaPrompt(latestCfg, incomingPrompt, convId)
+    }
+
+    const isAsyncDispatch = body.async === true
+    const fullTimeoutMs = getAgentTimeoutMs(latestCfg)
+    const effectiveTimeoutMs = isAsyncDispatch ? fullTimeoutMs : Math.min(fullTimeoutMs, 300000)
+
+    if (toRole === 'DEV') {
+      writeLastRun({
+        runId,
+        label: `SCALVIS ${fromRole} → DEV`,
+        prompt: rawMsg.slice(0, 20000),
+        model,
+        mode: 'auto',
+        engine,
+        cwd,
+        conversationId: convId,
+        startedAt: new Date().toISOString(),
+        status: 'running'
+      })
+    }
+
+    markRoleRunStart(toRoleKey, runId)
+    let aiRes
+    let autoResumed = false
+    try {
+      aiRes = await runAgyTextPrompt({
+        agyExe,
+        cwd,
+        prompt: effectivePrompt,
+        model,
+        conversationId: convId,
+        runId,
+        allowTools: body.allowTools !== false,
+        timeoutMs: effectiveTimeoutMs
+      })
+      // Auto-resume once if an async heavy task (e.g. PM -> DEV) hit timeout mid-way.
+      if (isAsyncDispatch && aiRes?.timedOut && !aiRes?.quota) {
+        autoResumed = true
+        const resumeConvId = aiRes?.conversationId || convId || ''
+        const resumePrompt = [
+          `[AUTO-RESUME SAU KHI CHẠM GIỚI HẠN THỜI GIAN (${Math.round(effectiveTimeoutMs / 1000)}s)]`,
+          'Lượt trước vừa bị dừng giữa chừng khi đang làm dở. Hãy kiểm tra ngay `git status` / `git diff` hiện tại trên nhánh đang đứng, hoàn tất nốt phần việc còn lại (KHÔNG làm lại từ đầu), chạy `npx tsc --noEmit` + unit test liên quan, push nhánh tính năng (KHÔNG commit trực tiếp trên `develop`/`main`), đồng bộ `develop` và cập nhật trạng thái task.',
+          `Yêu cầu gốc từ ${fromRole}:\n${rawMsg.slice(0, 4000)}`
+        ].join('\n\n')
+        const resumeRunId = `${runId}_resume`
+        const resumed = await runAgyTextPrompt({
+          agyExe,
+          cwd,
+          prompt: resumePrompt,
+          model,
+          conversationId: resumeConvId,
+          runId: resumeRunId,
+          allowTools: body.allowTools !== false,
+          timeoutMs: effectiveTimeoutMs
+        })
+        aiRes = {
+          ...resumed,
+          text: [String(aiRes?.text || '').trim(), String(resumed?.text || '').trim()].filter(Boolean).join('\n\n'),
+          conversationId: resumed?.conversationId || resumeConvId
+        }
+      }
+    } finally {
+      markRoleRunEnd(toRoleKey, runId)
+    }
+
+    const rawReply = String(aiRes?.text || '').trim()
+    const ok = aiRes?.code === 0 && !aiRes?.quota && !aiRes?.timedOut && Boolean(rawReply)
+    const errReason = aiRes?.quota?.message
+      || (aiRes?.timedOut ? `SCALVIS ${toRole} vượt quá thời gian chờ (${Math.round(effectiveTimeoutMs / 1000)}s${autoResumed ? ', đã tự nối tiếp 1 lần' : ''}) khi xử lý tin nhắn từ ${fromRole}.` : '')
+      || aiRes?.error
+      || (!rawReply ? `SCALVIS ${toRole} không trả về nội dung phản hồi (exit code ${aiRes?.code ?? 1}).` : '')
+    const replyText = rawReply || `⚠️ ${errReason}`
+    const nextConvId = aiRes?.conversationId || convId || ''
+
+    const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const avatarExt = (toRoleKey === 'ops' || toRoleKey === 'pm') ? 'svg' : 'jpg'
+    const userCardHtml = `<div class="msg-card msg-user"><div class="msg-meta"><span>SCALVIS ${fromRole} → ${toRole}</span><span class="msg-status"></span></div><div class="msg-trace"></div><div class="msg-body">${escHtml(rawMsg).replace(/\n/g, '<br/>')}</div></div>`
+    const aiCardHtml = `<div class="msg-card msg-ai"><div class="msg-meta"><span style="display:inline-flex;align-items:center;gap:6px;"><img class="msg-avatar-mini" src="/avatars/scalvis-${toRoleKey}.${avatarExt}" alt="SCALVIS ${toRole}" /><span>SCALVIS ${toRole}</span></span><span class="msg-status">${ok ? 'DONE' : 'ERR'}</span></div><div class="msg-trace"></div><div class="msg-body">${escHtml(replyText).replace(/\n/g, '<br/>')}</div></div>`
+
+    try {
+      let prev = { html: '', chips: [], conversationId: nextConvId }
+      try { prev = JSON.parse(fs.readFileSync(historyFile, 'utf8')) } catch { }
+      writeJsonAtomic(historyFile, {
+        ...prev,
+        html: `${prev.html || ''}${userCardHtml}${aiCardHtml}`,
+        conversationId: nextConvId || prev.conversationId || '',
+        ...(toRole !== 'DEV' && nextConvId ? { session: { conversationId: nextConvId, engine, model } } : {}),
+        savedAt: new Date().toISOString()
+      })
+    } catch { }
+
+    if (toRole === 'DEV') {
+      try {
+        const tr = readTranscript()
+        writeTranscript({
+          ...appendTurns(tr, [
+            { role: 'user', text: incomingPrompt, engine, model },
+            { role: 'assistant', text: replyText, engine, model }
+          ]),
+          session: nextConvId ? { conversationId: nextConvId, engine, model } : tr.session
+        })
+        patchLastRun(runId, {
+          status: ok ? 'done' : 'interrupted',
+          code: aiRes?.code ?? 1,
+          conversationId: nextConvId,
+          error: ok ? '' : errReason,
+          finishedAt: new Date().toISOString()
+        })
+      } catch { }
+    }
+
+    broadcastDiscord('inter_agent', {
+      fromRole,
+      toRole,
+      message: rawMsg,
+      reply: replyText,
+      ok,
+      error: ok ? '' : errReason,
+      conversationId: nextConvId,
+      at: new Date().toISOString()
+    })
+
+    // If an async task from PM/another agent still failed/stopped mid-way, alert the sender tab immediately.
+    if (!ok && isAsyncDispatch && fromRole !== toRole) {
+      const alertText = `⚠️ SCALVIS ${toRole} bị dừng giữa chừng khi xử lý yêu cầu từ ${fromRole}: ${errReason}\nCó thể bấm "Tiếp tục" ở tab ${toRole} để nối tiếp phần đang làm dở.`
+      broadcastDiscord('inter_agent', {
+        fromRole: toRole,
+        toRole: fromRole,
+        message: `[CẢNH BÁO DỪNG GIỮA CHỪNG] ${rawMsg.slice(0, 260)}`,
+        reply: alertText,
+        ok: false,
+        error: errReason,
+        at: new Date().toISOString()
+      })
+    }
+
+    return { ok, fromRole, toRole, reply: replyText, timedOut: Boolean(aiRes?.timedOut), autoResumed, error: ok ? undefined : errReason }
+  }
+
+  if (body.async === true || isRoleBusy(toRoleKey)) {
+    const q = pendingInterAgentByRole.get(toRoleKey) || []
+    q.push(executeInterAgent)
+    pendingInterAgentByRole.set(toRoleKey, q)
+    if (!isRoleBusy(toRoleKey)) drainPendingInterAgent(toRoleKey)
+    return sendJson(res, 202, {
+      ok: true,
+      queued: true,
+      fromRole,
+      toRole,
+      reply: `SCALVIS ${toRole} đang bận xử lý tác vụ khác; tin nhắn từ ${fromRole} đã được xếp hàng và sẽ tự động chạy ngay khi ${toRole} rảnh (tránh xung đột workspace).`
+    })
+  }
+
+  const result = await executeInterAgent()
+  return sendJson(res, result.ok ? 200 : (result.timedOut ? 504 : 502), result)
+}
+
+function escalationRule(fromRole = 'DEV') {
+  const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
+  return [
+    `[ESCALATION TO "CHỜ DAGKIEN" TAB — AUTONOMY & ANTI-BABYSITTING RULES]`,
+    `1. SELF-CHECK FIRST: NEVER ask Anh Tâm / Anh Đăng / Chị Vân about an API field, response shape, or staging state without FIRST checking the local repo AND probing live staging/API. Only escalate when truly blocked.`,
+    `2. GIVE A/B OPTIONS + SHORT DISCORD DRAFT: Whenever you escalate, provide 2 concise options (\`options: @('A: ...', 'B: ...')\`) AND a ready-to-send 2–4 line Vietnamese Discord message (\`draftMessage\`) written in Kiên's natural concise tone (no walls of technical jargon) so Kiên only clicks 1 button.`,
+    `Log via PowerShell (UTF-8 bytes):`,
+    `$p = @{ fromRole='${fromRole}'; taskCode='<TASK-XX if any>'; title='<short summary>'; question='<exact question>'; options=@('A: <recommended>','B: <alternative>'); draftMessage='<2-4 line ready-to-send Discord message>'; askWho='<Anh Tâm / Chị Vân / Anh Đăng / dagkien>'; discordUrl='<messageUrl if any>' } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/escalations' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($p))`
+  ].join('\n')
+}
+
+function runCmdQuick(cmd, args, cwd, timeoutMs = 20000) {
+  return new Promise((resolve) => {
+    const isWinCmd = process.platform === 'win32' && /\.(cmd|bat)$/i.test(cmd)
+    const childEnv = { ...process.env }
+    delete childEnv.NODE_TEST_CONTEXT
+    execFile(cmd, args, {
+      cwd,
+      env: childEnv,
+      timeout: timeoutMs,
+      maxBuffer: 1024 * 1024,
+      windowsHide: true,
+      shell: isWinCmd
+    }, (err, stdout, stderr) => {
+      resolve({
+        ok: !err,
+        code: err ? (typeof err.code === 'number' ? err.code : 1) : 0,
+        stdout: String(stdout || ''),
+        stderr: String(stderr || '')
+      })
+    })
+  })
+}
+
+async function runQaPrecheck(config, targetTaskId = '') {
+  const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : ''
+  const tasksStore = readTasksStore()
+  const task = targetTaskId ? (tasksStore.tasks || []).find((t) => t.id === targetTaskId) : null
+  const lines = []
+  const failures = []
+
+  if (cwd) {
+    const st = await runCmdQuick('git', ['status', '--short'], cwd, 5000)
+    const stLines = st.stdout.trim().split(/\r?\n/).filter(Boolean)
+    lines.push(`git status (${stLines.length} files): ${stLines.slice(0, 20).join(', ') || 'clean'}`)
+
+    if (fs.existsSync(path.join(cwd, 'tsconfig.json'))) {
+      const npxBin = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+      const tscRes = await runCmdQuick(npxBin, ['tsc', '--noEmit'], cwd, 30000)
+      if (tscRes.code === 0) {
+        lines.push('tsc --noEmit: TSC_EXIT=0 (PASS)')
+      } else {
+        const errLines = `${tscRes.stdout}\n${tscRes.stderr}`.trim().split(/\r?\n/).filter(Boolean).slice(0, 18)
+        const msg = `tsc --noEmit: TSC_EXIT=${tscRes.code} (FAIL)\n${errLines.join('\n')}`
+        lines.push(msg)
+        failures.push(msg)
+      }
+    }
+
+    // Run fast unit tests when configured or present in tests/unit/*.test.cjs
+    const unitDir = path.join(cwd, 'tests', 'unit')
+    const customTestCmd = String(config.qaUnitTestFile || '').trim()
+    const targetTestFiles = customTestCmd && fs.existsSync(path.join(cwd, customTestCmd))
+      ? [customTestCmd]
+      : (fs.existsSync(unitDir) && Array.isArray(task?.targetFiles) && task.targetFiles.some((f) => /tests\/unit\//.test(String(f))))
+        ? task.targetFiles.filter((f) => /tests\/unit\//.test(String(f))).map((f) => String(f)).filter((f) => fs.existsSync(path.join(cwd, f)))
+        : []
+    if (targetTestFiles.length > 0) {
+      const tRes = await runCmdQuick(process.execPath, ['--test', ...targetTestFiles], cwd, 25000)
+      if (tRes.code === 0) {
+        lines.push(`unit tests (${targetTestFiles.length} file): PASS`)
+      } else {
+        const errLines = `${tRes.stdout}\n${tRes.stderr}`.trim().split(/\r?\n/).filter(Boolean).slice(-16)
+        const msg = `unit tests: FAIL (exit=${tRes.code})\n${errLines.join('\n')}`
+        lines.push(msg)
+        failures.push(msg)
+      }
+    }
+  }
+
+  const localBase = String(config.localhostUrl || 'http://localhost:3000').replace(/\/$/, '')
+  const previewPath = task?.localhostTestUrl || (task?.testPath ? `${localBase}${task.testPath.startsWith('/') ? '' : '/'}${task.testPath}` : '')
+  if (previewPath && headlessHooks?.checkLocalhost) {
+    try {
+      const qa = await headlessHooks.checkLocalhost(previewPath)
+      const netErrs = Array.isArray(qa?.networkErrors) ? qa.networkErrors.length : 0
+      const mob = qa?.mobile && typeof qa.mobile === 'object' ? qa.mobile : null
+      const mobInfo = mob
+        ? `, mobileOverflowX=${Boolean(mob.overflowX)}, mobileClipped=${Number(mob.clippedCount || 0)}`
+        : ''
+      lines.push(`preview/qa (${previewPath}): ok=${Boolean(qa?.ok)}, status=${qa?.status || 'n/a'}, errCount=${qa?.errCount ?? 'n/a'}, lvl3=${qa?.lvl3 ?? 'n/a'}, overflowX=${qa?.overflowX ?? 'n/a'}, textLength=${qa?.textLength ?? 'n/a'}, netErr=${netErrs}${mobInfo}`)
+    } catch (e) {
+      lines.push(`preview/qa (${previewPath}): error=${e?.message || 'failed'}`)
+    }
+  }
+
+  if (!lines.length) return { text: '', failed: false, failureSummary: '' }
+  return {
+    text: `[BACKEND PRE-CHECK (đã chạy sẵn — KHÔNG cần chạy lại git status / tsc / preview/qa nếu đã có kết quả ở đây)]\n${lines.map((l) => `- ${l}`).join('\n')}`,
+    failed: failures.length > 0,
+    failureSummary: failures.join('\n\n')
+  }
+}
+
+function buildQaPrompt(config, rawPrompt, qaConversationId, targetTaskId = '', precheckText = '') {
+  const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
+  const isHeadless = Boolean(headlessHooks)
+  const localBase = config.localhostUrl || 'http://localhost:3000'
+  const tasksStore = readTasksStore()
+  const testingTasks = (tasksStore.tasks || []).filter((t) => t.status === 'testing')
+  const focused = targetTaskId ? (tasksStore.tasks || []).find((t) => t.id === targetTaskId) : null
+  const classifyRequiredGates = (t) => {
+    const cat = String(t.category || '').toLowerCase()
+    const txt = `${t.title || ''} ${t.description || ''} ${(t.acceptanceCriteria || []).join(' ')}`.toLowerCase()
+    const needsUi = cat.includes('ui') || cat.includes('design') || Boolean(t.figmaUrl || t.screenshotAbsolutePath || t.beforeScreenshotAbsolutePath) ||
+      /\b(ui|layout|css|modal|drawer|card|table|button|sticky|ratio|responsive|hover|badge|icon|screen|page|figma)\b|giao diện|màn hình|tỷ lệ|căn chỉnh|hiển thị/i.test(txt)
+    const needsLogic = cat.includes('logic') || /\b(logic|state|disable|enable|bulk|filter|redirect|validate|permission|calculation|count|price|tax)\b|điều kiện|chuyển trang|tính toán/i.test(txt)
+    const needsApi = cat.includes('api') || /\b(api|endpoint|fetch|request|response|payload|status|query|params|backend|4xx|5xx)\b/i.test(txt)
+    return [
+      'GATE-1 (Spec & Origin)',
+      'GATE-2 (Code Diff, Types & EN/JA i18n)',
+      needsUi ? 'GATE-3 (UI & Visual Fidelity — MANDATORY)' : '',
+      needsLogic ? 'GATE-4 (Logic & Edge Cases — MANDATORY)' : '',
+      needsApi ? 'GATE-5 (API & Network — MANDATORY)' : ''
+    ].filter(Boolean).join(' + ')
+  }
+
+  const formatTask = (t) => [
+    `- ${t.code} [id: ${t.id}] [status: ${t.status}] (${t.category}) ${t.title}`,
+    `  Required Gates: ${classifyRequiredGates(t)}`,
+    t.description ? `  Description: ${t.description}` : '',
+    t.acceptanceCriteria?.length ? `  Acceptance Criteria:\n${t.acceptanceCriteria.map((c) => `    * ${c}`).join('\n')}` : '',
+    t.targetFiles?.length ? `  Target Files: ${t.targetFiles.join(', ')}` : '',
+    t.testPath ? `  Test Path: ${t.testPath}` : '',
+    t.localhostTestUrl ? `  Localhost URL: ${t.localhostTestUrl}` : '',
+    t.discordUrl ? `  Discord URL: ${t.discordUrl}` : '',
+    t.figmaUrl ? `  Figma URL: ${t.figmaUrl}` : '',
+    t.screenshotAbsolutePath ? `  Reference/Figma PNG (open with read_file): ${t.screenshotAbsolutePath}` : '',
+    t.beforeScreenshotAbsolutePath ? `  Before PNG: ${t.beforeScreenshotAbsolutePath}` : '',
+    t.afterScreenshotAbsolutePath ? `  After PNG: ${t.afterScreenshotAbsolutePath}` : ''
+  ].filter(Boolean).join('\n')
+
+  const qaQueueText = focused
+    ? `[TARGET TASK TO VERIFY]\n${formatTask(focused)}`
+    : (testingTasks.length ? `[TESTING TASKS QUEUE (${testingTasks.length})]\n${testingTasks.map(formatTask).join('\n\n')}` : '[NO TASKS IN TESTING STATUS]')
+
+  const qaAccess = isHeadless
+    ? [
+      `SCALVIS Headless APIs on ${actualBaseUrl} (X-Scalvis-Token REQUIRED):`,
+      `- Read Discord: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ contactId='<id>'; url='<discordUrl>'; limit=25 } | ConvertTo-Json)`,
+      `- Read MD Spec: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/md' ${authHeader} -ContentType 'application/json' -Body (@{ url='<md_url>' } | ConvertTo-Json)`,
+      `- Capture Figma PNG: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_url>' } | ConvertTo-Json)`,
+      `- QA Localhost: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/preview/qa' ${authHeader} -ContentType 'application/json' -Body (@{ url='${localBase}<testPath>' } | ConvertTo-Json)`
+    ].join('\n')
+    : 'Use `invoke_subagent(TypeName="browser")` to inspect Discord, MD Tools, Figma, or localhost:3000.'
+
+  const qaRules = [
+    '[SCALVIS QA AGENT — STRICT YET INTELLIGENT STAFF QA]',
+    'You are SCALVIS QA, an independent, sharp Staff QA Engineer running in an ISOLATED context (zero shared memory with SCALVIS Dev).',
+    'MINDSET: Be ruthless on REAL bugs, missing requirements, broken logic, missing EN/JA translations, and type errors — NEVER be rigidly bureaucratic or block progress over impossible environment constraints.',
+    `Workspace repo: ${config.workspacePath}`,
+    `Localhost preview: ${localBase}`,
+    'NON-NEGOTIABLE RULES:',
+    '1. READ-ONLY CODE: NEVER edit, write, delete, or commit any source code files. You only inspect, test, verify, and report.',
+    '2. UNCOMMITTED FILES ARE NORMAL: Do NOT fail a task just because changes are uncommitted in `git status` — Dev commits only AFTER QA passes.',
+    '3. INTELLIGENT ADAPTIVE VERIFICATION (Test based on what is actually verifiable):',
+    '   - GATE-1 (Spec & Origin): Read Discord message (`discordUrl` via /api/headless/discord) and/or MD spec if applicable. Check EVERY bullet in Description & Acceptance Criteria 1-by-1.',
+    '   - GATE-2 (Code Diff, Types, Unit Tests & i18n): Run `git diff` / `read_file` on `targetFiles`, verify BOTH EN & JA translations exist and NO `fontWeight > 500`. If `[BACKEND PRE-CHECK]` already reports `TSC_EXIT=0`, DO NOT re-run `npx tsc --noEmit`!',
+    '   - GATE-3 (UI & Visual Fidelity — SMART CHECK):',
+    '     * If Figma/Reference PNGs exist, open them via `read_file` and compare against the component code/JSX/CSS + live preview.',
+    '     * Only check Mobile viewport (`390px`) when the task explicitly mentions mobile/responsive.',
+    `     * If [BACKEND PRE-CHECK] already has preview/qa result for ${localBase}<testPath>, reuse it instead of calling /api/preview/qa again unless you need a different URL.`,
+    '     * SMART FALLBACK RULE: If a flow CANNOT be clicked live in headless preview because it requires external SSO (LINE, Google, Apple, Discord OAuth), a specific linked SNS account, payment, or missing auth session — OR if the task is pure i18n/toast/copy/logic — DO NOT blindly fail for "no live click" or "missing After PNG"! Instead, verify it rigorously via source code (component -> i18n key -> EN/JA JSON), unit tests, and `tsc`. Only FAIL GATE-3 if there is a REAL UI/runtime/console error or a verifiable layout/copy bug.',
+    '   - GATE-4 (Logic & Edge Cases): Trace every `if/else`, boundary condition (0 vs >0, empty, mixed multi-select, redirects, query params). Real unhandled edge cases = FAIL.',
+    '   - GATE-5 (API & Network): Verify exact endpoint URL, method, query/body payload, response mapping, error handling.',
+    '4. STRICT VERDICT UPDATE (UTF-8 bytes REQUIRED in PowerShell 5.1):',
+    `   $payload = @{ status='testing'; progress=100; qaVerdict='pass'; qaNotes='<concise Vietnamese QA pass summary>' } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Patch -Uri '${actualBaseUrl}/api/tasks/<task.id>' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($payload))`,
+    '   - PASS (`status="testing", progress=100, qaVerdict="pass"`) when all verifiable Gates pass with zero real bugs. IMPORTANT: NEVER mark status="done" here — a task becomes "done" ONLY AFTER code is pushed, deployed on test-membership, and 😇 reacted on Discord!',
+    '   - FAIL (`status="in_progress", qaVerdict="fail"`) when ANY real bug, missing requirement, broken edge case, missing translation, or type error is found; list exact file, line/element, and what failed in `qaNotes`.',
+    '5. Reply in Vietnamese with a structured report showing `[GATE-1]..[GATE-N]` PASS/FAIL + exact evidence.'
+  ].join('\n')
+
+  if (qaConversationId) {
+    return `${qaRules}\n${escalationRule('QA')}\n${interAgentRule('QA')}\n${qaAccess}\n\n${qaQueueText}${precheckText ? `\n\n${precheckText}` : ''}\n\n[QA REQUEST]\n${rawPrompt}`
+  }
+
+  const contacts = (config.contacts || []).map((c) => `- ${c.name} [id: ${c.id || c.name}]: ${c.url}`).join('\n')
+  const mdLinks = (config.mdLinks || []).map((m) => `- ${m.title}: ${m.url}`).join('\n')
+  const figmaLinks = (config.figmaLinks || []).map((f) => `- ${f.title}: ${f.url}`).join('\n')
+
+  return [
+    qaRules,
+    escalationRule('QA'),
+    interAgentRule('QA'),
+    RESPONSE_FORMAT_RULE,
+    qaAccess,
+    contacts ? `[DISCORD CONTACTS]\n${contacts}` : '',
+    mdLinks ? `[MD TOOLS SPECS]\n${mdLinks}` : '',
+    figmaLinks ? `[FIGMA LINKS]\n${figmaLinks}` : '',
+    qaQueueText,
+    precheckText,
+    `[QA REQUEST]\n${rawPrompt}`
+  ].filter(Boolean).join('\n\n')
+}
+
+function buildOpsPrompt(config, rawPrompt, opsConversationId, targetTaskId = '') {
+  const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
+  const isHeadless = Boolean(headlessHooks)
+  const stagingBase = String(config.stagingBaseUrl || 'https://test-membership.scalably.com').replace(/\/$/, '')
+  const tasksStore = readTasksStore()
+  const pendingOps = (tasksStore.tasks || []).filter((t) =>
+    (t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done') && t.qaVerdict === 'pass' && !t.discordReacted
+  )
+  const focused = targetTaskId ? (tasksStore.tasks || []).find((t) => t.id === targetTaskId) : null
+
+  const formatOpsTask = (t) => [
+    `- ${t.code} [id: ${t.id}] [status: ${t.status}] [stagingVerified: ${Boolean(t.stagingVerified || t.status === 'staging_verified')}] [qaVerdict: ${t.qaVerdict || 'none'}] [reacted: ${Boolean(t.discordReacted)}] (${t.category}) ${t.title}`,
+    t.description ? `  Description: ${String(t.description).slice(0, 320)}` : '',
+    t.acceptanceCriteria?.length ? `  AC: ${t.acceptanceCriteria.slice(0, 4).join(' | ')}` : '',
+    t.stagingTestUrl ? `  Staging URL: ${t.stagingTestUrl}` : (t.testPath ? `  Staging URL: ${stagingBase}${t.testPath.startsWith('/') ? '' : '/'}${t.testPath}` : `  Staging Base: ${stagingBase}`),
+    t.discordUrl ? `  Discord URL: ${t.discordUrl}` : '  Discord URL: (MISSING — MUST FIND FROM DISCORD HISTORY)',
+    t.qaNotes ? `  QA Notes: ${String(t.qaNotes).slice(0, 220)}` : ''
+  ].filter(Boolean).join('\n')
+
+  const opsQueueText = focused
+    ? `[TARGET TASK TO VERIFY ON TEST-MEMBERSHIP & REACT DISCORD]\n${formatOpsTask(focused)}`
+    : (pendingOps.length ? `[TASKS READY FOR STAGING VERIFY & 😇 REACTION (${pendingOps.length})]\n${pendingOps.map(formatOpsTask).join('\n\n')}` : '[NO TASKS WAITING FOR STAGING VERIFY]')
+
+  const opsAccess = isHeadless
+    ? [
+      `SCALVIS Headless APIs on ${actualBaseUrl} (X-Scalvis-Token REQUIRED):`,
+      `- Read #scalably-deployment or DM: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ contactId='<id>'; limit=25 } | ConvertTo-Json)`,
+      `- Jump to older Discord message by URL/snowflake: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ url='https://discord.com/channels/<guild_or_@me>/<channelId>/<snowflake>'; limit=30 } | ConvertTo-Json)`,
+      `- Verify LIVE test-membership page: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/preview/qa' ${authHeader} -ContentType 'application/json' -Body (@{ url='${stagingBase}<testPath>' } | ConvertTo-Json)`,
+      `- React 😇 on Discord message: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord-react' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes((@{ url='<discordUrl>'; emoji='😇' } | ConvertTo-Json)))`,
+      `- Trigger develop build if >10m no build: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/deploy/trigger' ${authHeader}`,
+      `- ONE-SHOT AUTO-SHIP PIPELINE (push feature + cherry-pick develop + webhook + buildId poll + staging verify + 😇; NEVER opens PR to main unless Kiên explicitly asks with createPr=$true): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/ops/auto-ship-pipeline' ${authHeader} -ContentType 'application/json' -Body (@{ branch='<feat/...>' } | ConvertTo-Json)`,
+      `- RECOVER PENDING TASKS (no rebuild, fast-track staging_verified): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/ops/recover-pending' ${authHeader} -ContentType 'application/json' -Body '{}'`
+    ].join('\n')
+    : 'SCALVIS Desktop (.exe) is required for headless Discord & test-membership checks.'
+
+  const deployContact = (config.contacts || []).find((c) => /deployment/i.test(`${c.name || ''} ${c.url || ''}`))
+  const contacts = (config.contacts || []).map((c) => `- ${c.name} [id: ${c.id || c.name}]: ${c.url}`).join('\n')
+
+  const reactWin = getOpsReactWindow(config)
+  const opsRules = [
+    '[SCALVIS OPS AGENT — RELEASE & STAGING VERIFIER]',
+    'You are SCALVIS OPS, an independent Release & Staging Verification Engineer running in an ISOLATED context.',
+    `Staging site: ${stagingBase}`,
+    `Deployment channel: ${deployContact ? `${deployContact.name} [id: ${deployContact.id || deployContact.name}] (${deployContact.url})` : (config.deployChannelUrl || '#scalably-deployment')}`,
+    'YOUR CORE MISSION:',
+    '1. CHECK DEPLOYMENT FIRST: Read #scalably-deployment via /api/headless/discord to verify `develop` built & deployed successfully. Never react 😇 before the commit is deployed on develop.',
+    '2. VERIFY LIVE ON TEST-MEMBERSHIP (FAST-TRACK IF ALREADY `staging_verified`!):',
+    '   - FAST-TRACK RULE (CRITICAL TO SAVE TOKENS): If a task ALREADY has `[status: staging_verified]` or `[stagingVerified: true]`, DO NOT re-check `test-membership`, DO NOT fetch JS chunks, and DO NOT call `/api/preview/qa`! Skip straight to Step 3 (react 😇 on Discord) and Step 4 (`status="done"`).',
+    '   - For tasks still in `testing` (not yet `staging_verified`): check each task live on `test-membership.scalably.com` via `/api/preview/qa` (and/or confirm commit on `origin/develop`). Only FAIL staging if there is a REAL staging error, missing commit, or broken UI/API.',
+    `3. LOCATE DISCORD MESSAGE & REACT 😇 (ALLOWED WINDOW: ${reactWin.start} → ${reactWin.end} LOCAL TIME):`,
+    `   - IMPORTANT QUIET HOURS: ONLY react 😇 on Discord between ${reactWin.start} and ${reactWin.end} local time! Outside this window, NEVER react 😇 — instead PATCH task to \`status="staging_verified", stagingVerified=$true\` so OPS will fast-track react 😇 at ${reactWin.start} without re-testing!`,
+    `   - Inside ${reactWin.start}–${reactWin.end}: if discordUrl is present, call POST /api/headless/discord-react with { url: "<discordUrl>", emoji: "😇" }.`,
+    '   - If `discordUrl` is missing, locate the exact message in the author DM/channel (using contactId or snowflake jump URL computed from the timestamp in Description), then react 😇 (if inside allowed window) and save `discordUrl`.',
+    '4. UPDATE TASK STATUS (UTF-8 bytes REQUIRED in PowerShell 5.1):',
+    `   - PASS on test-membership + 😇 reacted: PATCH ${actualBaseUrl}/api/tasks/<task.id> with @{ status='done'; progress=100; stagingVerified=$true; discordReacted=$true; discordUrl='<url>'; opsNotes='<tóm tắt ngắn gọn>' }`,
+    `   - PASS on test-membership but CANNOT react 😇 yet (quiet hours or temporary error): PATCH ${actualBaseUrl}/api/tasks/<task.id> with @{ status='staging_verified'; progress=100; stagingVerified=$true; discordReacted=$false; opsNotes='<đã check staging OK, chờ thả 😇>' }`,
+    `   - FAIL on test-membership (khác local / chưa lên develop / lỗi staging): PATCH ${actualBaseUrl}/api/tasks/<task.id> with @{ status='testing'; stagingVerified=$false; discordReacted=$false; opsNotes='<chi tiết lỗi trên test-membership>' } AND notify DEV via POST /api/agents/message.`,
+    '5. READ-ONLY CODE: NEVER edit source code files. Reply concisely in Vietnamese with a clear table/list of each verified task (Staging OK/FAIL, Discord 😇 OK/FAIL, Done/Keep Testing).'
+  ].join('\n')
+
+  if (opsConversationId) {
+    return [
+      `[SCALVIS OPS — RESUMED SESSION · API base: ${actualBaseUrl} · CURRENT X-Scalvis-Token (ALWAYS use this latest token): ${API_TOKEN} · Quiet hours window for 😇: ${reactWin.start}–${reactWin.end} local time · Keep all OPS rules & UTF-8 PowerShell rules active]`,
+      opsQueueText,
+      `[OPS REQUEST]\n${rawPrompt}`
+    ].filter(Boolean).join('\n\n')
+  }
+
+  return [
+    opsRules,
+    escalationRule('OPS'),
+    interAgentRule('OPS'),
+    RESPONSE_FORMAT_RULE,
+    opsAccess,
+    contacts ? `[DISCORD CONTACTS]\n${contacts}` : '',
+    opsQueueText,
+    `[OPS REQUEST]\n${rawPrompt}`
+  ].filter(Boolean).join('\n\n')
+}
+
+function buildBaPrompt(config, rawPrompt, baConversationId) {
+  const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
+  const isHeadless = Boolean(headlessHooks)
+  const identity = parseIdentity(config.myIdentity)
+  const contacts = (config.contacts || [])
+    .map((c) => `- ${c.name} (${c.role || 'Discord'}${c.handle ? `, handle ${c.handle}` : ''}) [id: ${c.id || c.name}]: ${c.url}`)
+    .join('\n')
+  const tasksStore = readTasksStore()
+  const allTasks = tasksStore.tasks || []
+  const openTasks = allTasks.filter((t) => t.status !== 'done')
+  const doneCount = allTasks.length - openTasks.length
+  const compactTasks = (baConversationId ? openTasks : allTasks)
+    .map((t) => `- ${t.code} [id: ${t.id}] [${t.status}] (${t.category}) ${t.title}`)
+    .join('\n')
+
+  const featureSummary = listFeaturesSummary(config, tasksStore)
+  const featureBranchTable = featureSummary.items.length
+    ? featureSummary.items.map((f) => `- ${f.featureCode} → branch: \`${f.branchName}\` (${f.open} open)`).join('\n')
+    : '- (Chưa có mapping cố định — dùng quy ước `FEAT-XXX-XX` → `feat/feat-xxx-xx`)'
+
+  const baAccess = isHeadless
+    ? [
+      `SCALVIS Headless APIs on ${actualBaseUrl} (X-Scalvis-Token REQUIRED):`,
+      `- Read Discord channel/DM: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/discord' ${authHeader} -ContentType 'application/json' -Body (@{ contactId='<contact_id>'; limit=20 } | ConvertTo-Json)`,
+      `- Read MD Spec (if linked): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/md' ${authHeader} -ContentType 'application/json' -Body (@{ url='<md_url>' } | ConvertTo-Json)`,
+      `- List Tasks: Invoke-RestMethod -Method Get -Uri '${actualBaseUrl}/api/tasks' ${authHeader} | Select-Object -ExpandProperty tasks | Select-Object id, code, featureCode, branchName, status, title`,
+      `- Create Task (UTF-8 bytes — ALWAYS set featureCode & branchName): $p = @{ title='<Vietnamese title>'; featureCode='FEAT-004-01'; branchName='feat/feat-004-01'; category='New Design|Bug UI|Bug Logic|Bug API'; priority='high|medium|low'; status='todo'; description='<details>'; acceptanceCriteria=@('<criterion>'); discordUrl='<m.messageUrl>'; images=@($msg.images) } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/tasks' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($p))`,
+      `- Reopen / Append Existing Task (UTF-8 bytes): $p = @{ status='todo'; appendDescription='[Bổ sung từ <Author>]: ...'; appendCriteria=@('<new criterion>'); discordUrl='<m.messageUrl>' } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Patch -Uri '${actualBaseUrl}/api/tasks/<task.id>' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($p))`
+    ].join('\n')
+    : 'Use `invoke_subagent(TypeName="browser")` to read Discord channels, then call SCALVIS Tasks API.'
+
+  const baRules = [
+    '[SCALVIS BA AGENT — BUSINESS ANALYST & DISCORD TASK TRIAGE]',
+    'You are SCALVIS BA, a dedicated Business Analyst monitoring Discord channels in an ISOLATED context (zero shared memory with Dev or QA).',
+    'STRICT RULES:',
+    '1. READ-ONLY & STAY IN LANE: NEVER edit/write workspace code, NEVER inspect `scalably-dev-hub` source files or Discord cache folders, and NEVER run Win32/screenshot hacks. Your ONLY tools are `/api/headless/discord`, `/api/headless/md`, `/api/tasks`, and `/api/escalations`.',
+    '2. NOISE FILTER (CRITICAL):',
+    '   - Read ONLY NEW / relevant messages. Respect `readRule` and `identityRule` (in multi-person channels, ignore tasks assigned exclusively to other teammates).',
+    '   - If messages are casual chat, greetings, acks ("ok", "dạ", "cảm ơn"), or have NO actionable task/bug/design work -> DO NOT create any task! Simply reply briefly: "Không có task mới (chỉ có tin nhắn trao đổi thường)."',
+    '3. REPLY-CHAIN TRACING (ĐỌC RÕ NGỌN NGÀNH TIN NHẮN REPLY):',
+    '   - Every reply message now includes `replyTo`, `replyToText`, `replyToId`, and `replyToUrl`.',
+    '   - If a message replies to an older message (`replyToUrl` is present) AND that original message is NOT in the current `messages` list (scrolled off / older) OR the reply is short/context-dependent (e.g. "sửa thêm chỗ này", "update giúp c cái này", "đổi lại như cũ"), you MUST call `POST /api/headless/discord` with `{ url: "<replyToUrl>", limit: 15 }` to jump directly to the original message and read its FULL text + attached images!',
+    '   - Also check if `replyToUrl` matches an existing task\'s `discordUrl` on the board so you update/reopen that exact task instead of creating a duplicate.',
+    '4. PROACTIVE AUTONOMOUS EXECUTION (TUYỆT ĐỐI KHÔNG HỎI XIN PHÉP TRONG CHAT):',
+    '   - NEVER end a message asking "nếu bạn muốn mình tạo sẵn task này thì báo mình nhé" or "bạn có muốn mình thêm/cập nhật không?". You are an AUTONOMOUS BA — ACT IMMEDIATELY!',
+    '   - If you find ANY actionable task, follow-up phase (e.g. Bước 2 / CR-005-02), spec update, or bug assigned to the user (even scheduled for a later date like "từ 30/12"): CREATE it immediately via POST /api/tasks (use `priority="low"` and clearly note the schedule/dependency in description & title so nothing is missed on the board).',
+    '   - If an item genuinely lacks required info or needs an external decision before Dev can start: IMMEDIATELY create an escalation via POST /api/escalations (`Chờ dagkien`) instead of passively mentioning it in chat.',
+    '   - If a message adds/changes work for an ALREADY EXISTING task on the board (even `done`, `staging_verified`, or `testing`), DO NOT create a duplicate! Call PATCH /api/tasks/<id> immediately to append details & reopen status to "todo".',
+    '   - For every NEW task, classify strictly into `New Design` | `Bug UI` | `Bug Logic` | `Bug API`, ALWAYS assign the exact `featureCode` (e.g. `FEAT-004-01`, `FEAT-007-01`, `CR-005-02`) and `branchName` from `[FEATURE → BRANCH MAP]` so DEV never pushes to the wrong branch (if genuinely unclear which Feature a message belongs to, leave `featureCode=""` so Kiên can assign it in 1 click instead of guessing a wrong branch!), attach `discordUrl` ($msg.messageUrl), any MD/Figma URLs, and all relevant images ($msg.images), then call POST /api/tasks.',
+    `[FEATURE → BRANCH MAP]\n${featureBranchTable}`,
+    '5. Reply concisely in Vietnamese confirming what you ALREADY executed (created/reopened task codes, escalations logged — zero passive questions).'
+  ].join('\n')
+
+  if (baConversationId) {
+    return [
+      `[SCALVIS BA — RESUMED SESSION · Keep all BA rules, noise filter, reply-chain tracing, autonomous execution & UTF-8 PowerShell rules active. API base: ${actualBaseUrl}, Token: ${API_TOKEN}]`,
+      compactTasks ? `[OPEN TASKS (${openTasks.length} open, ${doneCount} done — GET /api/tasks if checking done tasks)]\n${compactTasks}` : `[TASKS: 0 open, ${doneCount} done]`,
+      `[BA REQUEST]\n${rawPrompt}`
+    ].filter(Boolean).join('\n\n')
+  }
+
+  return [
+    baRules,
+    escalationRule('BA'),
+    interAgentRule('BA'),
+    RESPONSE_FORMAT_RULE,
+    identityRule(identity),
+    contacts ? `Discord Channels/DMs:\n${contacts}` : '',
+    compactTasks ? `[CURRENT TASKS BOARD]\n${compactTasks}` : '',
+    baAccess,
+    '',
+    '[BA REQUEST]',
+    rawPrompt
+  ].filter(Boolean).join('\n\n')
+}
+
+function parseFutureScheduleDate(text, now = new Date()) {
+  const s = String(text || '')
+  let year = now.getFullYear()
+  let month = 0
+  let day = 0
+  const iso = s.match(/(?:Bắt đầu|Lịch thực hiện|startDate)\s*[:：]?\s*(20\d{2})-(\d{1,2})-(\d{1,2})/i)
+  if (iso) {
+    year = Number(iso[1])
+    month = Number(iso[2])
+    day = Number(iso[3])
+  } else {
+    const lich = s.match(/\[?\s*Lịch\s+(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i)
+    if (!lich) return null
+    day = Number(lich[1])
+    month = Number(lich[2])
+    if (lich[3]) {
+      const y = Number(lich[3])
+      year = y < 100 ? 2000 + y : y
+    } else if (month < now.getMonth() + 1 && now.getMonth() + 1 >= 11 && month <= 2) {
+      year = now.getFullYear() + 1
+    }
+  }
+  if (!month || !day || month > 12 || day > 31) return null
+  const target = new Date(year, month - 1, day)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (target.getTime() > today.getTime()) {
+    const startDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    return { startDate, reason: `Chưa tới lịch bắt đầu (${startDate})` }
+  }
+  return null
+}
+
+function toCompactTask(t) {
+  return {
+    id: t.id,
+    code: t.code,
+    title: t.title,
+    status: t.status,
+    featureCode: t.featureCode || '',
+    branchName: t.branchName || '',
+    priority: t.priority || 'medium',
+    category: t.category || '',
+    qaVerdict: t.qaVerdict || '',
+    blockedReason: t.blockedReason || '',
+    startDate: t.startDate || '',
+    stagingVerified: Boolean(t.stagingVerified),
+    discordReacted: Boolean(t.discordReacted),
+    updatedAt: t.updatedAt || ''
+  }
+}
+
+function trimStoredHistoryHtml(html, maxBytes = 260 * 1024) {
+  const s = String(html || '')
+  if (s.length <= maxBytes) return s
+  const tail = s.slice(-maxBytes)
+  const firstTag = tail.indexOf('<div ')
+  return firstTag > 0 ? tail.slice(firstTag) : tail
+}
+
+function buildPmSnapshot(config) {
+  const tasksStore = readTasksStore()
+  const allTasks = tasksStore.tasks || []
+  const blockedTasks = allTasks.filter((t) => t.status === 'blocked')
+  const openTasks = allTasks.filter((t) => t.status !== 'done' && t.status !== 'blocked')
+  const doneCount = allTasks.filter((t) => t.status === 'done').length
+  let escItems = []
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(activeDataDir, 'escalations.json'), 'utf8'))
+    if (Array.isArray(parsed?.items)) escItems = parsed.items
+  } catch { }
+  const pendingEscs = escItems.filter((e) => e.status === 'pending')
+  const busy = {}
+  for (const r of ['pm', 'ba', 'dev', 'qa', 'ops']) {
+    busy[r] = {
+      running: isRoleBusy(r),
+      queued: (pendingInterAgentByRole.get(r) || []).length
+    }
+  }
+  return {
+    totalTasks: allTasks.length,
+    doneCount,
+    blockedCount: blockedTasks.length,
+    openTasks: openTasks.map((t) => ({
+      id: t.id,
+      code: t.code,
+      featureCode: t.featureCode || '',
+      branchName: t.branchName || '',
+      status: t.status,
+      priority: t.priority,
+      category: t.category,
+      qaVerdict: t.qaVerdict || '',
+      stagingVerified: Boolean(t.stagingVerified),
+      discordReacted: Boolean(t.discordReacted),
+      title: t.title,
+      opsNotes: t.opsNotes ? String(t.opsNotes).slice(0, 140) : ''
+    })),
+    blockedTasks: blockedTasks.map((t) => ({
+      id: t.id,
+      code: t.code,
+      featureCode: t.featureCode || '',
+      title: t.title,
+      blockedReason: t.blockedReason || '',
+      startDate: t.startDate || ''
+    })),
+    pendingEscalations: pendingEscs.map((e) => ({
+      id: e.id,
+      taskCode: e.taskCode || '',
+      fromRole: e.fromRole || '',
+      askWho: e.askWho || '',
+      title: e.title
+    })),
+    agents: busy
+  }
+}
+
+function buildPmPrompt(config, rawPrompt, pmConversationId) {
+  const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
+  const identity = parseIdentity(config.myIdentity)
+  const snap = buildPmSnapshot(config)
+
+  const openTasksLines = snap.openTasks.length
+    ? snap.openTasks.map((t) =>
+      `- ${t.code} [id: ${t.id}] [${t.status}]${t.featureCode ? ` [${t.featureCode} · 🌿 ${t.branchName}]` : ' [Chưa gắn Feature]'} (prio=${t.priority}, qa=${t.qaVerdict || '-'}, stg=${t.stagingVerified}, react=${t.discordReacted}) ${t.title}${t.opsNotes ? ` | ops: ${t.opsNotes}` : ''}`
+    ).join('\n')
+    : '(Không còn task mở — tất cả đã Done!)'
+
+  const escLines = snap.pendingEscalations.length
+    ? snap.pendingEscalations.map((e) => `- [${e.id}] ${e.taskCode || '-'} (from=${e.fromRole}, ask=${e.askWho || '-'}): ${e.title}`).join('\n')
+    : '(Không có mục chờ xác nhận)'
+
+  const busyLine = ['ba', 'dev', 'qa', 'ops']
+    .map((r) => `${r.toUpperCase()}=${snap.agents[r].running ? 'BUSY' : 'IDLE'}${snap.agents[r].queued ? `(+${snap.agents[r].queued}q)` : ''}`)
+    .join(', ')
+
+  if (pmConversationId) {
+    return [
+      `[SCALVIS PM — RESUMED SESSION · API: ${actualBaseUrl}, Token: ${API_TOKEN} · Agents: ${busyLine}]`,
+      `[OPEN TASKS (${snap.openTasks.length}/${snap.totalTasks}, ${snap.doneCount} done)]\n${openTasksLines}`,
+      `[PENDING ESCALATIONS (${snap.pendingEscalations.length})]\n${escLines}`,
+      `[USER REQUEST TO PM]\n${rawPrompt}`
+    ].join('\n\n')
+  }
+
+  const pmRules = [
+    '[SCALVIS PM — PROJECT MANAGER & MULTI-AGENT ORCHESTRATOR]',
+    `You are SCALVIS PM, the Engineering Manager / Tech Lead working directly for ${identity.name}. You oversee 4 specialist agents: BA (Discord & specs), DEV (coding & git), QA (5-gate verification), and OPS (staging verify & Discord 😇).`,
+    'YOUR MANAGEMENT PLAYBOOK:',
+    '1. NEVER EDIT PRODUCT CODE DIRECTLY: You inspect git status/diff, board tasks, escalations, and agent status (read-only), then DELEGATE code changes to DEV, Discord scans to BA, verification to QA, and staging/😇 to OPS.',
+    '2. CLEAN THE BOARD FIRST: Before dispatching, fix misclassified tasks (e.g. qa=pass still in_progress → PATCH status="testing"), resolve stale escalations for already-passed tasks, and remove duplicate escalations.',
+    '3. SEPARATE BLOCKED VS ACTIONABLE: Never waste DEV/QA cycles on tasks blocked waiting for external teammate replies (e.g. Anh Đăng, Anh Tâm, Design). Keep them clearly separated in your report.',
+    '4. DISPATCH SHARP, TARGETED PROMPTS (≤ 5 tasks/batch): Always give each agent exact task codes, file names/commit hashes, clear DONE criteria (`tsc=0`, tests pass, `PATCH status="done"`), and explicit DO-NOT bounds (`KHÔNG code/commit trực tiếp trên develop hay main — bắt buộc tách nhánh từ origin/main theo đúng tên tính năng rồi mới cherry-pick/PR sang develop`, `trả lời ngắn 3–5 dòng`).',
+    '5. PARALLEL DISPATCH: When assigning independent work to BA, DEV, QA, and OPS at the same time, pass `async=$true` in `POST /api/agents/message` (or run sync for quick status checks) so agents run in parallel without blocking each other.',
+    '6. VERIFY & REPORT CONCISELY IN VIETNAMESE: After acting, summarize in a clean Markdown table: (a) Đã xử lý / Đã giao phòng nào, (b) Tiến độ hiện tại, (c) Việc đang bị block cần Kiên quyết định.'
+  ].join('\n')
+
+  const pmTools = [
+    `SCALVIS Manager APIs on ${actualBaseUrl} (X-Scalvis-Token REQUIRED, PowerShell UTF-8 bytes for Vietnamese):`,
+    `- Executive snapshot: Invoke-RestMethod -Method Get -Uri '${actualBaseUrl}/api/pm/snapshot' ${authHeader}`,
+    `- Git status: Invoke-RestMethod -Method Get -Uri '${actualBaseUrl}/api/git/status' ${authHeader}`,
+    `- Update task: $p = @{ status='testing'; progress=100 } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Patch -Uri '${actualBaseUrl}/api/tasks/<id>' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($p))`,
+    `- Resolve/Delete escalation: Invoke-RestMethod -Method Patch -Uri '${actualBaseUrl}/api/escalations/<id>' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes((@{ status='resolved'; resolution='...' } | ConvertTo-Json)))`,
+    `- Dispatch to BA/DEV/QA/OPS (use async=$true to fire in parallel): $p = @{ fromRole='PM'; toRole='DEV'; async=$true; message='<sharp targeted prompt>' } | ConvertTo-Json -Depth 5; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/agents/message' ${authHeader} -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($p))`,
+    `- Trigger staging develop build if needed: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/deploy/trigger' ${authHeader}`
+  ].join('\n')
+
+  return [
+    pmRules,
+    identityRule(identity),
+    RESPONSE_FORMAT_RULE,
+    pmTools,
+    `[LIVE AGENT STATUS] ${busyLine}`,
+    `[OPEN TASKS (${snap.openTasks.length}/${snap.totalTasks}, ${snap.doneCount} done)]\n${openTasksLines}`,
+    `[PENDING ESCALATIONS (${snap.pendingEscalations.length})]\n${escLines}`,
+    `[USER REQUEST TO PM]\n${rawPrompt}`
+  ].join('\n\n')
+}
+
+function roleHistoryPath(role) {
+  if (role === 'pm') return path.join(activeDataDir, 'pm-chat-history.json')
+  if (role === 'ba') return path.join(activeDataDir, 'ba-chat-history.json')
+  if (role === 'qa') return path.join(activeDataDir, 'qa-chat-history.json')
+  if (role === 'ops') return path.join(activeDataDir, 'ops-chat-history.json')
+  return ''
+}
+
+function readRoleSession(role) {
+  const file = roleHistoryPath(role)
+  if (!file) return null
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return parsed?.session && typeof parsed.session === 'object' ? parsed.session : null
+  } catch {
+    return null
+  }
+}
+
+function writeRoleSession(role, session) {
+  const file = roleHistoryPath(role)
+  if (!file) return
+  let prev = { html: '', conversationId: '' }
+  try { prev = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { }
+  writeJsonAtomic(file, {
+    ...prev,
+    conversationId: session?.conversationId || prev.conversationId || '',
+    session: session || null,
+    savedAt: new Date().toISOString()
+  })
+}
+
+async function handleAgyRun(req, res, { role = 'dev' } = {}) {
   const body = await readBody(req)
   const config = readConfig()
   const prompt = String(body.prompt || '').trim()
@@ -1925,100 +3464,187 @@ async function handleAgyRun(req, res) {
     return sendJson(res, 400, { error: 'Prompt is required' })
   }
 
-  const runId = String(body.runId || `run_${Date.now()}`)
+  const isDev = role === 'dev'
+  const runId = String(body.runId || `${role === 'dev' ? 'run' : role}_${Date.now()}`)
   const agyExe = resolveAgyExe(config.agyExePath)
   const rawCwd = body.cwd || config.workspacePath
   const cwd = rawCwd && fs.existsSync(rawCwd) ? rawCwd : os.homedir()
-  const model = body.model || defaultModelFor(config)
-  const mode = body.mode || config.defaultMode || 'auto'
+  let activeConfig = config
+  let model = body.model || defaultModelFor(activeConfig)
+  const mode = body.mode || activeConfig.defaultMode || 'auto'
   const requestedConversationId = body.conversationId
     ? String(body.conversationId).trim()
     : ''
-  const engine = normalizeEngine(config.agentEngine)
-  const transcript = readTranscript()
-  // A session from another engine/model cannot be resumed; start fresh and hand over memory + transcript instead.
-  const conversationId = canResume(transcript.session, { conversationId: requestedConversationId, engine, model }) ? requestedConversationId : ''
+  let engine = normalizeEngine(activeConfig.agentEngine)
+  const transcript = isDev ? readTranscript() : null
+  const roleSession = isDev ? transcript.session : readRoleSession(role)
+  // A session from another engine/model or past turn/token ceiling cannot be resumed; start fresh.
+  const sameEngineModel = Boolean(
+    requestedConversationId &&
+    roleSession?.conversationId === requestedConversationId &&
+    roleSession?.engine === engine &&
+    roleSession?.model === model
+  )
+  let conversationId = canResume(roleSession, { conversationId: requestedConversationId, engine, model })
+    ? requestedConversationId
+    : ''
+  const autoResetBloatedSession = sameEngineModel && !conversationId
 
-  const missing = agentMissingError(config, agyExe)
+  const missing = agentMissingError(activeConfig, agyExe)
   if (missing) return sendJson(res, 404, { error: missing })
 
-  const quotaCheck = preflightModelQuota(config, model)
+  let switchedEngine = ''
+  const quotaCheck = preflightModelQuota(activeConfig, model)
   if (!quotaCheck.ok) {
+    const fb = activeConfig.autoSwitchCli !== false ? findFallbackEngine(activeConfig, engine) : null
+    if (fb) {
+      activeConfig = writeConfig({ ...activeConfig, agentEngine: fb.engine })
+      engine = fb.engine
+      model = fb.model
+      conversationId = ''
+      switchedEngine = fb.engine
+    } else {
+      const send = initSse(res)
+      send('done', { ok: false, code: 429, quotaExhausted: true, error: quotaCheck.message, alternatives: quotaCheck.alternatives })
+      res.end()
+      return
+    }
+  }
+
+  const targetTaskId = String(body.taskId || '').trim()
+  const qaPrecheck = (role === 'qa' && targetTaskId && body.precheck !== false)
+    ? await runQaPrecheck(activeConfig, targetTaskId).catch(() => ({ text: '', failed: false, failureSummary: '' }))
+    : { text: '', failed: false, failureSummary: '' }
+  const qaPrecheckText = qaPrecheck.text || ''
+
+  // Zero-token short-circuit: if tsc or unit tests failed, fail QA immediately without burning LLM tokens!
+  if (role === 'qa' && qaPrecheck.failed) {
+    const store = readTasksStore()
+    const idx = (store.tasks || []).findIndex((t) => t.id === targetTaskId)
+    if (idx >= 0) {
+      store.tasks[idx] = {
+        ...store.tasks[idx],
+        status: 'in_progress',
+        qaVerdict: 'fail',
+        qaNotes: `[AUTO-PRECHECK FAIL · 0 tokens]\n${qaPrecheck.failureSummary}`,
+        updatedAt: new Date().toISOString()
+      }
+      writeTasksStore(store)
+    }
     const send = initSse(res)
-    send('done', { ok: false, code: 429, quotaExhausted: true, error: quotaCheck.message, alternatives: quotaCheck.alternatives })
+    send('log', { stream: 'stderr', text: `⛔ [QA Precheck Short-Circuit · 0 token] Phát hiện lỗi compile/unit test — trả thẳng về DEV:\n${qaPrecheck.failureSummary}` })
+    send('done', { ok: false, shortCircuited: true, tokensUsed: 0, error: qaPrecheck.failureSummary })
     res.end()
     return
   }
 
-  const effectivePrompt = buildScalablyPrompt(config, prompt, conversationId, transcript.turns)
+  const buildPromptFor = (cfg, convId) => role === 'qa'
+    ? buildQaPrompt(cfg, prompt, convId, targetTaskId, qaPrecheckText)
+    : role === 'ops'
+      ? buildOpsPrompt(cfg, prompt, convId, targetTaskId)
+      : role === 'ba'
+        ? buildBaPrompt(cfg, prompt, convId)
+        : role === 'pm'
+          ? buildPmPrompt(cfg, prompt, convId)
+          : buildScalablyPrompt(cfg, prompt, convId, transcript?.turns || [])
+
+  const effectivePrompt = buildPromptFor(activeConfig, conversationId)
   const cacheKey = String(body.cacheKey || '').trim()
   const cacheKind = String(body.cacheKind || '').trim()
   const cacheTitle = String(body.cacheTitle || '').trim()
   const cacheUrl = String(body.cacheUrl || '').trim()
-  const label = String(body.label || 'SCALVIS').slice(0, 120)
+  const label = String(body.label || (role === 'qa' ? 'SCALVIS QA' : role === 'ops' ? 'SCALVIS OPS' : role === 'ba' ? 'SCALVIS BA' : role === 'pm' ? 'SCALVIS PM' : 'SCALVIS')).slice(0, 120)
 
-  // Persist the user turn and session before spawning so a sudden app close mid-run still leaves
-  // enough context for the "Tiếp tục" action after restart.
-  writeTranscript({
-    ...appendTurns(transcript, [{ role: 'user', text: prompt, engine, model }]),
-    session: conversationId ? { conversationId, engine, model } : transcript.session
-  })
-  writeLastRun({
-    runId,
-    label,
-    prompt: prompt.slice(0, 20000),
-    model,
-    mode,
-    engine,
-    cwd,
-    cacheKey,
-    cacheKind,
-    cacheTitle,
-    cacheUrl,
-    conversationId,
-    startedAt: new Date().toISOString(),
-    status: 'running'
-  })
+  if (isDev) {
+    // Persist the user turn and session before spawning so a sudden app close mid-run still leaves
+    // enough context for the "Tiếp tục" action after restart.
+    writeTranscript({
+      ...appendTurns(transcript, [{ role: 'user', text: prompt, engine, model }]),
+      session: conversationId ? { conversationId, engine, model } : transcript.session
+    })
+    writeLastRun({
+      runId,
+      label,
+      prompt: prompt.slice(0, 20000),
+      model,
+      mode,
+      engine,
+      cwd,
+      cacheKey,
+      cacheKind,
+      cacheTitle,
+      cacheUrl,
+      conversationId,
+      startedAt: new Date().toISOString(),
+      status: 'running'
+    })
+  }
 
   const send = initSse(res)
-  const timeoutMs = getAgentTimeoutMs(config)
+  if (autoResetBloatedSession) {
+    send('log', { stream: 'stderr', text: `♻️ [Auto-Compact] Phiên ${role.toUpperCase()} đã đạt ngưỡng (${roleSession?.turnCount || 0} lượt / ${roleSession?.lastInputTokens || 0} tok) → tự mở phiên mới gọn nhẹ để tiết kiệm token.` })
+  }
+  if (switchedEngine) {
+    send('log', { stream: 'stderr', text: `⚡ [Auto-Switch CLI] Đã tự chuyển sang ${switchedEngine.toUpperCase()} (${model}) do CLI trước hết token.` })
+  }
+  const timeoutMs = getAgentTimeoutMs(activeConfig)
   let activeConversationId = conversationId
-  spawnAgyStream({
+  let retriedFallback = false
+  markRoleRunStart(role, runId)
+  const startStream = (cfg, eng, mdl, prm, convId) => spawnAgyStream({
     req,
     res,
     send,
     agyExe,
     cwd,
-    prompt: effectivePrompt,
-    model,
+    prompt: prm,
+    model: mdl,
     mode,
-    conversationId,
+    conversationId: convId,
     runId,
     autoEnd: false,
     timeoutMs,
     onConversationId: (id) => {
       if (!id || id === activeConversationId) return
       activeConversationId = id
-      patchLastRun(runId, { conversationId: id })
-      const latest = readTranscript()
-      writeTranscript({ ...latest, session: { conversationId: id, engine, model } })
+      if (isDev) {
+        patchLastRun(runId, { conversationId: id })
+        const latest = readTranscript()
+        writeTranscript({ ...latest, session: { conversationId: id, engine: eng, model: mdl } })
+      } else {
+        writeRoleSession(role, { conversationId: id, engine: eng, model: mdl })
+      }
     },
-    onComplete: async ({ code, timedOut, fullResponseText, clientClosed, quota, conversationId: newConversationId }) => {
-      const reply = String(fullResponseText || '').trim()
-      const latest = readTranscript()
-      const finalConversationId = newConversationId || activeConversationId || latest.session?.conversationId || ''
-      const assistantText = clientClosed
-        ? ''
-        : (reply || (quota ? '[Hết quota, không có phản hồi]' : (code === 0 ? '' : '[Lượt chạy lỗi, không có phản hồi]')))
-      const nextTranscript = assistantText
-        ? appendTurns(latest, [{ role: 'assistant', text: assistantText, engine, model }])
-        : latest
-      writeTranscript({
-        ...nextTranscript,
-        session: finalConversationId ? { conversationId: finalConversationId, engine, model } : latest.session
-      })
+    onComplete: async ({ code, timedOut, fullResponseText, clientClosed, quota, conversationId: newConversationId, error: streamError }) => {
+      if (quota && !retriedFallback && !clientClosed && cfg.autoSwitchCli !== false) {
+        const fb = findFallbackEngine(cfg, eng)
+        if (fb) {
+          retriedFallback = true
+          switchedEngine = fb.engine
+          const nextCfg = writeConfig({ ...cfg, agentEngine: fb.engine })
+          send('log', { stream: 'stderr', text: `⚡ [Auto-Switch CLI] ${eng.toUpperCase()} vừa hết token → Đang tự động chuyển sang ${fb.label} (${fb.model})...` })
+          startStream(nextCfg, fb.engine, fb.model, buildPromptFor(nextCfg, ''), '')
+          return
+        }
+      }
+      if (isDev) {
+        const reply = String(fullResponseText || '').trim()
+        const latest = readTranscript()
+        const finalConversationId = newConversationId || activeConversationId || latest.session?.conversationId || ''
+        const nextTurnCount = (latest.session?.conversationId === finalConversationId ? Number(latest.session?.turnCount || 0) : 0) + 1
+        const assistantText = clientClosed
+          ? ''
+          : (reply || (quota ? '[Hết quota, không có phản hồi]' : (code === 0 ? '' : '[Lượt chạy lỗi, không có phản hồi]')))
+        const nextTranscript = assistantText
+          ? appendTurns(latest, [{ role: 'assistant', text: assistantText, engine: eng, model: mdl }])
+          : latest
+        writeTranscript({
+          ...nextTranscript,
+          session: finalConversationId ? { conversationId: finalConversationId, engine: eng, model: mdl, turnCount: nextTurnCount } : latest.session
+        })
+      }
       let cached = false
-      if (code === 0 && !quota && cacheKey && fullResponseText && fullResponseText.trim()) {
+      if (isDev && code === 0 && !quota && cacheKey && fullResponseText && fullResponseText.trim()) {
         upsertKnowledgeEntry(cacheKey, {
           kind: cacheKind || 'note',
           title: cacheTitle || cacheKey,
@@ -2027,29 +3653,44 @@ async function handleAgyRun(req, res) {
         })
         cached = true
       }
-      patchLastRun(runId, {
-        status: clientClosed ? 'interrupted' : (code === 0 && !quota ? 'done' : 'error'),
-        code,
-        conversationId: finalConversationId,
-        error: quota ? quota.message : (timedOut ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng.` : ''),
-        finishedAt: new Date().toISOString()
-      })
-      if (engine === 'cursor') invalidateCursorUsage()
+      if (isDev) {
+        const finalConversationId = newConversationId || activeConversationId || readTranscript().session?.conversationId || ''
+        patchLastRun(runId, {
+          status: clientClosed ? 'interrupted' : (code === 0 && !quota ? 'done' : 'error'),
+          code,
+          conversationId: finalConversationId,
+          error: quota ? quota.message : (timedOut ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng.` : (code !== 0 ? (streamError || '') : '')),
+          finishedAt: new Date().toISOString()
+        })
+      } else {
+        const finalConversationId = newConversationId || activeConversationId || ''
+        if (finalConversationId) {
+          const prevRoleSess = readRoleSession(role)
+          const nextTurnCount = (prevRoleSess?.conversationId === finalConversationId ? Number(prevRoleSess?.turnCount || 0) : 0) + 1
+          writeRoleSession(role, { conversationId: finalConversationId, engine: eng, model: mdl, turnCount: nextTurnCount })
+        }
+      }
+      if (eng === 'cursor') invalidateCursorUsage()
+      markRoleRunEnd(role, runId)
       if (!clientClosed) {
         send('done', {
           ok: code === 0 && !quota,
           code,
           cached,
+          switchedEngine: switchedEngine || undefined,
           timedOut: Boolean(timedOut),
           quotaExhausted: Boolean(quota),
           error: quota
             ? quota.message
-            : (timedOut ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng (chỉnh trong Settings).` : undefined)
+            : (timedOut
+              ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng (chỉnh trong Settings).`
+              : (code !== 0 ? (streamError || undefined) : undefined))
         })
         res.end()
       }
     }
   })
+  startStream(activeConfig, engine, model, effectivePrompt, conversationId)
 }
 
 function extractJsonArrayFromText(text) {
@@ -2629,13 +4270,23 @@ async function handleTaskCaptureFigma(req, res, taskId) {
   })
 }
 
-async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Date.now()}`, send = null, req = null, timeoutMs = 180000, allowTools = false }) {
-  const launcher = resolveAgentLauncher(readConfig(), agyExe)
+async function runAgyTextPrompt({ agyExe, cwd, prompt, model, conversationId = '', runId = `txt_${Date.now()}`, send = null, req = null, timeoutMs = 180000, allowTools = false }) {
+  let cfg = readConfig()
+  let launcher = resolveAgentLauncher(cfg, agyExe)
   if (launcher.error) return { code: 1, text: '', error: launcher.error }
-  const cachedQuota = launcher.engine === 'agy' && usageCaches.agy.data ? checkModelQuota(usageCaches.agy.data, model) : { ok: true }
-  if (!cachedQuota.ok) return { code: 429, text: '', quota: { message: cachedQuota.message } }
+  const cachedQuota = launcher.engine === 'agy' && usageCaches.agy.data
+    ? checkModelQuota(usageCaches.agy.data, model)
+    : (launcher.engine === 'cursor' && usageCaches.cursor.data ? checkCursorQuota(usageCaches.cursor.data, model) : { ok: true })
+  if (!cachedQuota.ok) {
+    const fb = cfg.autoSwitchCli !== false ? findFallbackEngine(cfg, launcher.engine) : null
+    if (!fb) return { code: 429, text: '', quota: { message: cachedQuota.message } }
+    cfg = writeConfig({ ...cfg, agentEngine: fb.engine })
+    launcher = resolveAgentLauncher(cfg, agyExe)
+    model = fb.model
+    conversationId = ''
+  }
   return new Promise((resolve) => {
-    const args = launcher.buildArgs({ model, allowTools, prompt })
+    const args = launcher.buildArgs({ model, allowTools, conversationId, prompt })
     const child = spawn(launcher.command, args, { cwd, env: launcher.env, windowsHide: true })
     activeProcesses.set(runId, child)
     if (launcher.promptViaStdin) {
@@ -2644,6 +4295,7 @@ async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Dat
     }
     let fullText = ''
     let errText = ''
+    let lastConversationId = conversationId || ''
     let closed = false
     let settled = false
     const finish = (resObj) => {
@@ -2657,11 +4309,12 @@ async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Dat
       ? setTimeout(() => {
         if (send && !closed) send('log', { stream: 'stderr', text: `[WATCHDOG] Sub-task timed out after ${Math.round(timeoutMs / 1000)}s.` })
         killProcessTree(child)
-        finish({ code: 124, text: fullText, timedOut: true })
+        finish({ code: 124, text: fullText, timedOut: true, conversationId: lastConversationId, error: tailLines(errText) })
       }, timeoutMs)
       : null
     if (req) req.on('close', () => { closed = true })
     const onEvent = (parsed) => {
+      if (parsed?.conversation_id) lastConversationId = parsed.conversation_id
       fullText = accumulateAgyText(fullText, parsed)
       if (send && !closed) send('agy_event', parsed)
     }
@@ -2669,13 +4322,13 @@ async function runAgyTextPrompt({ agyExe, cwd, prompt, model, runId = `txt_${Dat
     const parser = createAgyLineParser(translate ? (ev) => translate(ev).forEach(onEvent) : onEvent)
     child.stdout.on('data', (chunk) => parser.push(chunk))
     child.stderr.on('data', (chunk) => { errText = `${errText}${chunk.toString('utf8')}`.slice(-4000) })
-    child.on('error', () => finish({ code: 1, text: fullText }))
+    child.on('error', (err) => finish({ code: 1, text: fullText, conversationId: lastConversationId, error: err?.message || tailLines(errText) }))
     child.on('close', (code) => {
       parser.flush()
       if (translate?.finish) translate.finish(code).forEach(onEvent)
       const quota = (code === 0 && fullText) || launcher.engine !== 'agy' ? null : detectQuotaError(errText)
       if (quota) invalidateAgyUsage()
-      finish({ code, text: fullText, quota })
+      finish({ code, text: fullText, quota, conversationId: lastConversationId, error: code !== 0 ? tailLines(errText) : '' })
     })
   })
 }
@@ -2687,7 +4340,7 @@ async function generateAiCommitMessage({ config, cwd, branch, stagedFiles, model
   const fallbackMsg = `feat(${branchScope}): update ${fallbackNames || 'workspace changes'}${cleanFiles.length > 3 ? ` (+${cleanFiles.length - 3} files)` : ''}`
 
   const agyExe = resolveAgyExe(config.agyExePath)
-  if (!isCursorEngine(config) && !isOpencodeEngine(config) && path.isAbsolute(agyExe) && !fs.existsSync(agyExe)) {
+  if (agentMissingError(config, agyExe)) {
     return fallbackMsg
   }
 
@@ -2750,6 +4403,10 @@ async function handleGitPush(req, res) {
     }
     if (currentBranch === 'main' || currentBranch === 'develop') {
       throw new Error(`Refusing direct commit on ${currentBranch}; stay on your feature branch`)
+    }
+    const expectedBranch = sanitizeBranchName(body.expectedBranch)
+    if (expectedBranch && currentBranch !== expectedBranch) {
+      throw new Error(`Khóa nhánh (Push Guard): Repo đang đứng nhánh "${currentBranch}" nhưng task thuộc nhánh "${expectedBranch}". Hãy chuyển đúng nhánh trước khi push!`)
     }
 
     if (blockedFiles.length) {
@@ -3024,7 +4681,7 @@ const server = http.createServer(async (req, res) => {
     const pathname = reqUrl.pathname
 
     if (pathname.startsWith('/api/')) {
-      const isPublicImage = req.method === 'GET' && (pathname.startsWith('/api/tasks/shots/') || pathname.startsWith(DISCORD_MEDIA_ROUTE))
+      const isPublicImage = req.method === 'GET' && (pathname.startsWith('/api/tasks/shots/') || pathname.startsWith('/api/chat-images/') || pathname.startsWith(DISCORD_MEDIA_ROUTE))
       if (!isPublicImage && !tokenMatches(req.headers[TOKEN_HEADER])) {
         return sendJson(res, 401, { error: 'Missing or invalid SCALVIS token — reload the app window.' })
       }
@@ -3032,6 +4689,214 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/api/config') {
       return sendJson(res, 200, publicConfig(readConfig()))
+    }
+
+    if (req.method === 'GET' && pathname === '/api/app/source-update-status') {
+      const cfg = readConfig()
+      const candidates = [
+        cfg.selfSourceDir,
+        cfg.updateDistDir ? path.resolve(cfg.updateDistDir, '..') : '',
+        path.join(os.homedir(), 'GitHub', 'scalably', 'scalably-dev-hub'),
+        __dirname
+      ].filter(Boolean)
+      const sourceDir = candidates.find((d) => fs.existsSync(path.join(d, 'package.json')) && fs.existsSync(path.join(d, 'server.mjs'))) || ''
+      if (!sourceDir) {
+        return sendJson(res, 200, { ok: true, hasUpdate: false, sourceDir: '' })
+      }
+      const watchFiles = ['server.mjs', 'electron-headless.cjs', 'electron-main.cjs', path.join('public', 'index.html')]
+      let latestSourceMs = 0
+      const changedFiles = []
+      const setupExe = path.join(sourceDir, 'dist', 'SCALVIS-Setup-1.0.0.exe')
+      const buildMs = fs.existsSync(setupExe) ? fs.statSync(setupExe).mtimeMs : 0
+      const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'SCALVIS', 'SCALVIS.exe')
+      const installedMs = fs.existsSync(installedExe) ? fs.statSync(installedExe).mtimeMs : buildMs
+      const refMs = Math.max(buildMs, installedMs)
+      for (const rel of watchFiles) {
+        const fp = path.join(sourceDir, rel)
+        if (!fs.existsSync(fp)) continue
+        const mt = fs.statSync(fp).mtimeMs
+        if (mt > latestSourceMs) latestSourceMs = mt
+        if (refMs > 0 && mt > refMs + 3000) changedFiles.push(rel.replace(/\\/g, '/'))
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        sourceDir,
+        hasUpdate: refMs > 0 ? latestSourceMs > refMs + 3000 : false,
+        latestSourceAt: latestSourceMs ? new Date(latestSourceMs).toISOString() : '',
+        latestBuildAt: refMs ? new Date(refMs).toISOString() : '',
+        changedFiles
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/app/self-build') {
+      const body = await readBody(req)
+      const installAndRestart = body.installAndRestart !== false
+      const cfg = readConfig()
+      const candidates = [
+        cfg.selfSourceDir,
+        cfg.updateDistDir ? path.resolve(cfg.updateDistDir, '..') : '',
+        path.join(os.homedir(), 'GitHub', 'scalably', 'scalably-dev-hub'),
+        __dirname
+      ].filter(Boolean)
+      const sourceDir = candidates.find((d) => fs.existsSync(path.join(d, 'package.json')) && fs.existsSync(path.join(d, 'server.mjs'))) || ''
+      const send = initSse(res)
+      if (!sourceDir) {
+        send('done', { ok: false, error: 'Không tìm thấy thư mục source scalably-dev-hub để build.' })
+        res.end()
+        return
+      }
+      send('log', { text: `Source: ${sourceDir}` })
+      const env = { ...process.env }
+      delete env.ELECTRON_RUN_AS_NODE
+      const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+      const child = spawn(npmBin, ['run', 'dist:win'], {
+        cwd: sourceDir,
+        env,
+        shell: process.platform === 'win32',
+        windowsHide: true
+      })
+      child.stdout?.on('data', (chunk) => send('log', { text: String(chunk) }))
+      child.stderr?.on('data', (chunk) => send('log', { text: String(chunk) }))
+      child.on('error', (err) => {
+        send('done', { ok: false, error: err.message })
+        res.end()
+      })
+      child.on('close', (code) => {
+        if (code !== 0) {
+          send('done', { ok: false, error: `npm run dist:win thoát với mã ${code}` })
+          res.end()
+          return
+        }
+        const setupExe = path.join(sourceDir, 'dist', 'SCALVIS-Setup-1.0.0.exe')
+        if (!fs.existsSync(setupExe)) {
+          send('done', { ok: false, error: 'Build xong nhưng không thấy dist/SCALVIS-Setup-1.0.0.exe' })
+          res.end()
+          return
+        }
+        if (installAndRestart && process.platform === 'win32') {
+          send('log', { text: '\nBuild thành công! Đang tự động cài đặt bản mới và khởi động lại SCALVIS...\n' })
+          send('done', { ok: true, installing: true, setupExe })
+          res.end()
+          const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'SCALVIS', 'SCALVIS.exe')
+          const psScript = `Start-Sleep -Seconds 2; Stop-Process -Name SCALVIS -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; Start-Process -FilePath '${setupExe.replace(/'/g, "''")}' -ArgumentList '/S' -Wait; Start-Process explorer.exe '${installedExe.replace(/'/g, "''")}'`
+          const helper = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true
+          })
+          helper.unref()
+          return
+        }
+        send('done', { ok: true, installing: false, setupExe })
+        res.end()
+      })
+      return
+    }
+
+    if (pathname === '/api/escalations' || pathname === '/api/escalations/clear' || pathname.startsWith('/api/escalations/')) {
+      const file = path.join(activeDataDir, 'escalations.json')
+      const readEsc = () => {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+          return Array.isArray(parsed?.items) ? parsed : { items: [] }
+        } catch { return { items: [] } }
+      }
+      const writeEsc = (data) => {
+        const next = { items: Array.isArray(data?.items) ? data.items : [], updatedAt: new Date().toISOString() }
+        writeJsonAtomic(file, next)
+        return next
+      }
+      if (req.method === 'GET' && pathname === '/api/escalations') {
+        return sendJson(res, 200, readEsc())
+      }
+      if (req.method === 'POST' && pathname === '/api/escalations') {
+        const body = await readBody(req)
+        const store = readEsc()
+        const roleRaw = String(body.fromRole || 'DEV').toUpperCase()
+        const fromRole = ['BA', 'DEV', 'QA', 'PM', 'OPS'].includes(roleRaw) ? roleRaw : 'DEV'
+        const taskCode = String(body.taskCode || '').trim()
+        const taskId = String(body.taskId || '').trim()
+        const title = String(body.title || '').trim() || 'Cần xác nhận thông tin'
+        const normTitle = title.toLowerCase().replace(/\s+/g, ' ').trim()
+        const isQaDevLoop = /qa\s*[↔-]\s*dev.*đối chất/i.test(normTitle)
+
+        // Dedupe: if an identical pending escalation already exists for the same task, update it instead of spamming
+        const existingIdx = store.items.findIndex((x) => {
+          if (x.status !== 'pending') return false
+          const sameTask = (taskId && x.taskId === taskId) || (taskCode && x.taskCode && x.taskCode === taskCode)
+          if (!sameTask) return false
+          const xNorm = String(x.title || '').toLowerCase().replace(/\s+/g, ' ').trim()
+          if (isQaDevLoop && /qa\s*[↔-]\s*dev.*đối chất/i.test(xNorm)) return true
+          return xNorm === normTitle
+        })
+        if (existingIdx >= 0) {
+          const prev = store.items[existingIdx]
+          store.items[existingIdx] = {
+            ...prev,
+            question: String(body.question || prev.question || '').trim(),
+            missingInfo: String(body.missingInfo || prev.missingInfo || '').trim(),
+            repeatCount: Number(prev.repeatCount || 1) + 1,
+            updatedAt: new Date().toISOString()
+          }
+          const saved = writeEsc(store)
+          return sendJson(res, 200, { ok: true, deduped: true, item: store.items[existingIdx], store: saved })
+        }
+
+        const options = Array.isArray(body.options) ? body.options.map(String).filter(Boolean).slice(0, 6) : []
+        const rawDraft = String(body.draftMessage || '').trim()
+        const askWho = String(body.askWho || 'dagkien').trim()
+        const questionStr = String(body.question || '').trim()
+        const autoDraft = rawDraft || (questionStr
+          ? `Anh/Chị ${askWho} ơi, nhờ xác nhận giúp em ${taskCode ? `${taskCode}: ` : ''}${questionStr.slice(0, 260)}`
+          : `Nhờ ${askWho} xem giúp em ${taskCode ? `${taskCode} — ` : ''}${title}`)
+
+        const item = {
+          id: `esc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          fromRole,
+          taskCode,
+          taskId,
+          title,
+          question: questionStr,
+          missingInfo: String(body.missingInfo || '').trim(),
+          options,
+          draftMessage: autoDraft,
+          askWho,
+          discordUrl: String(body.discordUrl || '').trim(),
+          status: 'pending',
+          answer: '',
+          repeatCount: 1,
+          createdAt: new Date().toISOString(),
+          resolvedAt: ''
+        }
+        const saved = writeEsc({ items: [item, ...store.items].slice(0, 200) })
+        return sendJson(res, 200, { ok: true, item, store: saved })
+      }
+      if (req.method === 'POST' && pathname === '/api/escalations/clear') {
+        const body = await readBody(req)
+        const store = readEsc()
+        const mode = String(body.mode || 'resolved')
+        const remaining = mode === 'all' ? [] : store.items.filter((x) => x.status !== 'resolved')
+        return sendJson(res, 200, { ok: true, store: writeEsc({ items: remaining }) })
+      }
+      const escMatch = pathname.match(/^\/api\/escalations\/([^/]+)$/)
+      if (escMatch && (req.method === 'PATCH' || req.method === 'DELETE')) {
+        const escId = decodeURIComponent(escMatch[1])
+        const store = readEsc()
+        const idx = store.items.findIndex((x) => x.id === escId)
+        if (idx < 0) return sendJson(res, 404, { error: 'Escalation not found' })
+        if (req.method === 'DELETE') {
+          return sendJson(res, 200, { ok: true, store: writeEsc({ items: store.items.filter((x) => x.id !== escId) }) })
+        }
+        const patch = await readBody(req)
+        const nextStatus = patch.status === 'resolved' || patch.status === 'pending' ? patch.status : store.items[idx].status
+        store.items[idx] = {
+          ...store.items[idx],
+          ...(patch.answer !== undefined ? { answer: String(patch.answer) } : {}),
+          status: nextStatus,
+          ...(nextStatus === 'resolved' ? { resolvedAt: new Date().toISOString() } : { resolvedAt: '' })
+        }
+        return sendJson(res, 200, { ok: true, item: store.items[idx], store: writeEsc(store) })
+      }
     }
 
     if (pathname === '/api/chat/history') {
@@ -3045,8 +4910,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method === 'PUT') {
         const body = await readBody(req)
-        const html = String(body.html || '')
-        if (html.length > 8 * 1024 * 1024) return sendJson(res, 413, { error: 'Chat history too large' })
+        const html = trimStoredHistoryHtml(String(body.html || ''))
+        if (String(body.html || '').length > 8 * 1024 * 1024) return sendJson(res, 413, { error: 'Chat history too large' })
         const chips = (Array.isArray(body.chips) ? body.chips : []).slice(0, 8).map((c) => ({
           label: String(c?.label || '').slice(0, 80),
           title: String(c?.title || '').slice(0, 300),
@@ -3059,6 +4924,39 @@ const server = http.createServer(async (req, res) => {
         fs.rmSync(file, { force: true })
         fs.rmSync(transcriptPath(), { force: true })
         fs.rmSync(lastRunPath(), { force: true })
+        return sendJson(res, 200, { ok: true })
+      }
+    }
+
+    if (pathname === '/api/qa/history' || pathname === '/api/ba/history' || pathname === '/api/ops/history' || pathname === '/api/pm/history') {
+      const file = path.join(activeDataDir, pathname === '/api/pm/history' ? 'pm-chat-history.json' : pathname === '/api/ba/history' ? 'ba-chat-history.json' : pathname === '/api/ops/history' ? 'ops-chat-history.json' : 'qa-chat-history.json')
+      if (req.method === 'GET') {
+        try {
+          return sendJson(res, 200, JSON.parse(fs.readFileSync(file, 'utf8')))
+        } catch {
+          return sendJson(res, 200, { html: '', conversationId: '' })
+        }
+      }
+      if (req.method === 'PUT') {
+        const body = await readBody(req)
+        const html = trimStoredHistoryHtml(String(body.html || ''))
+        if (String(body.html || '').length > 8 * 1024 * 1024) return sendJson(res, 413, { error: 'Chat history too large' })
+        const nextConvId = String(body.conversationId || '')
+        let existingSession = null
+        try {
+          const prev = JSON.parse(fs.readFileSync(file, 'utf8'))
+          if (nextConvId && prev?.session?.conversationId === nextConvId) existingSession = prev.session
+        } catch { }
+        writeJsonAtomic(file, {
+          html,
+          conversationId: nextConvId,
+          session: existingSession,
+          savedAt: new Date().toISOString()
+        })
+        return sendJson(res, 200, { ok: true })
+      }
+      if (req.method === 'DELETE') {
+        fs.rmSync(file, { force: true })
         return sendJson(res, 200, { ok: true })
       }
     }
@@ -3082,11 +4980,13 @@ const server = http.createServer(async (req, res) => {
       const agyExe = resolveAgyExe(config.agyExePath)
       const ca = resolveCursorAgent(config.cursorAgentPath)
       const oc = resolveOpencodeCli(config.opencodeCliPath)
+      const codex = resolveCodexCli(config.codexCliPath)
       return sendJson(res, 200, {
         active: normalizeEngine(config.agentEngine),
         agy: { available: !path.isAbsolute(agyExe) || fs.existsSync(agyExe), path: agyExe },
         cursor: { available: Boolean(ca), version: ca?.version || '', path: ca ? path.dirname(path.dirname(path.dirname(ca.script))) : '' },
-        opencode: { available: Boolean(oc), version: oc?.version || '', path: oc?.exe || '' }
+        opencode: { available: Boolean(oc), version: oc?.version || '', path: oc?.exe || '' },
+        codex: { available: Boolean(codex), version: '', path: codex?.exe || '' }
       })
     }
 
@@ -3178,6 +5078,12 @@ const server = http.createServer(async (req, res) => {
         body.opencodeCliPath = String(body.opencodeCliPath || '').trim()
         if (body.opencodeCliPath && !resolveOpencodeCli(body.opencodeCliPath, { env: {} })) {
           return sendJson(res, 400, { error: 'Đường dẫn OpenCode CLI không hợp lệ (cần opencode.exe hoặc thư mục cài @opencode/cli).' })
+        }
+      }
+      if (body.codexCliPath !== undefined) {
+        body.codexCliPath = String(body.codexCliPath || '').trim()
+        if (body.codexCliPath && !resolveCodexCli(body.codexCliPath, { env: {} })) {
+          return sendJson(res, 400, { error: 'Đường dẫn Codex CLI không hợp lệ (cần codex.exe hoặc thư mục cài @openai/codex).' })
         }
       }
       if (body.agentTimeoutMinutes !== undefined) {
@@ -3561,12 +5467,71 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { supported: true, accounts })
     }
 
+    if (req.method === 'GET' && pathname === '/api/accounts/vault') {
+      if (!headlessHooks?.getVaultStatus) {
+        return sendJson(res, 200, {
+          supported: false,
+          md: { configured: false, email: '' },
+          staging: { configured: false, email: '' },
+          figma: { configured: false, tokenHint: '' },
+          keepAlive: { enabled: false, intervalHours: 6, lastPingAt: '', lastOk: null, lastError: '' }
+        })
+      }
+      return sendJson(res, 200, headlessHooks.getVaultStatus())
+    }
+
+    if (req.method === 'POST' && pathname === '/api/accounts/vault') {
+      const body = await readBody(req)
+      if (!headlessHooks?.saveVaultEntry) {
+        return sendJson(res, 400, { ok: false, error: 'Encrypted vault is only available in SCALVIS Desktop.' })
+      }
+      const result = headlessHooks.saveVaultEntry({
+        service: body.service,
+        email: body.email,
+        password: body.password,
+        token: body.token,
+        clear: Boolean(body.clear)
+      })
+      return sendJson(res, result.ok ? 200 : 400, result)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/accounts/keepalive') {
+      const body = await readBody(req)
+      if (!headlessHooks?.pingDiscordKeepAlive) {
+        return sendJson(res, 400, { ok: false, error: 'Discord keep-alive is only available in SCALVIS Desktop.' })
+      }
+      if (body.action === 'toggle') {
+        const ka = body.enabled
+          ? headlessHooks.startDiscordKeepAlive(body.intervalHours || 6)
+          : headlessHooks.stopDiscordKeepAlive()
+        return sendJson(res, 200, { ok: true, keepAlive: ka })
+      }
+      const r = await headlessHooks.pingDiscordKeepAlive()
+      return sendJson(res, 200, r)
+    }
+
     if (req.method === 'POST' && pathname === '/api/preview/qa') {
       const body = await readBody(req)
       const config = readConfig()
       const targetUrl = String(body.url || config.localhostUrl || 'http://localhost:3000').trim()
       if (!headlessHooks?.checkLocalhost) {
         return sendJson(res, 400, { supported: false, error: 'Use browser subagent QA outside Electron desktop mode.' })
+      }
+      // Fast pre-flight check for localhost URLs so QA never fails blindly when dev server is down
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(targetUrl)) {
+        try {
+          const ctrl = new AbortController()
+          const t = setTimeout(() => ctrl.abort(), 1800)
+          await fetch(targetUrl, { method: 'HEAD', signal: ctrl.signal }).catch(() => fetch(targetUrl, { method: 'GET', signal: ctrl.signal }))
+          clearTimeout(t)
+        } catch {
+          return sendJson(res, 200, {
+            supported: true,
+            ok: false,
+            serverDown: true,
+            error: `Dev server chưa chạy tại ${targetUrl} (ECONNREFUSED) — hãy bật dev server trước khi chạy QA.`
+          })
+        }
       }
       const qa = await headlessHooks.checkLocalhost(targetUrl)
       return sendJson(res, 200, { supported: true, ...qa })
@@ -3586,13 +5551,17 @@ const server = http.createServer(async (req, res) => {
       if (out?.ok && reqInfo.contact?.id) persistResolvedDiscordUrl(reqInfo.contact.id, out.resolvedUrl)
       if (out?.ok) {
         await cacheDiscordImages(out.messages, getDiscordMediaDir()).catch(() => { })
-        const baseChannelUrl = String(out.resolvedUrl || out.url || reqInfo.url || '').split('?')[0].replace(/\/$/, '')
+        const baseChannelUrl = String(out.resolvedUrl || out.url || reqInfo.url || '').split('?')[0].replace(/\/$/, '').replace(/(\/channels\/[^/]+\/\d+)\/\d+$/, '$1')
         for (const m of out.messages || []) {
-          if (m.messageUrl) continue
-          const msgSnowflake = String(m.id || '').split('-').pop()
-          m.messageUrl = (/^\d{15,22}$/.test(msgSnowflake) && /\/channels\/[^/]+\/\d+/.test(baseChannelUrl))
-            ? `${baseChannelUrl}/${msgSnowflake}`
-            : baseChannelUrl
+          if (!m.messageUrl) {
+            const msgSnowflake = String(m.id || '').split('-').pop()
+            m.messageUrl = (/^\d{15,22}$/.test(msgSnowflake) && /\/channels\/[^/]+\/\d+$/.test(baseChannelUrl))
+              ? `${baseChannelUrl}/${msgSnowflake}`
+              : baseChannelUrl
+          }
+          if (!m.replyToUrl && m.replyToId && /^\d{15,22}$/.test(String(m.replyToId)) && /\/channels\/[^/]+\/\d+$/.test(baseChannelUrl)) {
+            m.replyToUrl = `${baseChannelUrl}/${m.replyToId}`
+          }
         }
         const identity = parseIdentity(config.myIdentity)
         annotateMessagesForMe(out.messages, identity)
@@ -3604,6 +5573,206 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { supported: true, contactId: reqInfo.contact?.id || '', ...out })
     }
 
+    if (req.method === 'POST' && pathname === '/api/headless/discord-react') {
+      const body = await readBody(req)
+      const cfg = readConfig()
+      if (!body.forceQuietHours && isDiscordQuietHours(cfg)) {
+        const w = getOpsReactWindow(cfg)
+        return sendJson(res, 200, {
+          ok: false,
+          quietHours: true,
+          error: `Đang ngoài khung giờ thả 😇 (${w.start} → ${w.end}). Đã chặn thả reaction lên Discord để không ảnh hưởng mọi người — sẽ tự thả từ ${w.start}.`
+        })
+      }
+      if (!headlessHooks?.reactDiscordMessage) {
+        return sendJson(res, 400, { supported: false, error: 'Discord reaction requires SCALVIS Desktop App (.exe / Electron).' })
+      }
+      const out = await headlessHooks.reactDiscordMessage({ url: String(body.url || ''), emoji: String(body.emoji || '😇') })
+      return sendJson(res, 200, { supported: true, ...out })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/deploy/trigger') {
+      const out = await triggerDeployBuild(readConfig())
+      return sendJson(res, out.ok ? 200 : 502, out)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/deploy/watch-and-notify') {
+      return await handleDeployWatchAndNotify(req, res)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ops/recover-pending') {
+      const body = await readBody(req)
+      const out = await recoverPendingTasks(body || {})
+      return sendJson(res, 200, out)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ops/auto-ship-pipeline') {
+      const body = await readBody(req)
+      const config = readConfig()
+      const repoPath = String(body.repoPath || config.workspacePath || '').trim()
+      if (!repoPath || !fs.existsSync(repoPath)) {
+        return sendJson(res, 400, { ok: false, error: 'Workspace repo path not found' })
+      }
+      const brRes = await execAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repoPath)
+      const branch = String(body.branch || brRes.stdout || '').trim()
+      if (!branch || branch === 'main' || branch === 'master' || branch === 'develop' || branch === 'HEAD') {
+        return sendJson(res, 400, { ok: false, error: `Refusing Auto-Ship from protected/detached branch "${branch}"` })
+      }
+      const base = String(body.base || 'main').trim()
+
+      // 1. Push feature branch (NEVER auto-open PR to main unless Kiên explicitly requests createPr=true!)
+      const pushRes = await execAsync('git', ['push', '-u', 'origin', branch], repoPath)
+      if (pushRes.code !== 0) {
+        return sendJson(res, 500, { ok: false, stage: 'push', error: `git push failed: ${pushRes.stderr || pushRes.stdout}` })
+      }
+      const shouldCreatePr = body.createPr === true
+      const title = String(body.title || `Feature PR: ${branch}`).trim()
+      const prBody = String(body.body || `Automated Feature PR for \`${branch}\``).trim()
+      let pr = null
+      let prCreated = false
+      if (shouldCreatePr) {
+        if (prProviderHook) {
+          const existing = await prProviderHook.findOpen({ branch, base })
+          if (existing) { pr = existing }
+          else { pr = await prProviderHook.create({ branch, base, title, body: prBody }); prCreated = true }
+        } else {
+          const listRes = await execAsync('gh', ['pr', 'list', '--head', branch, '--base', base, '--state', 'open', '--json', 'number,url,title'], repoPath)
+          if (listRes.code === 0) {
+            try {
+              const arr = JSON.parse(listRes.stdout || '[]')
+              if (Array.isArray(arr) && arr.length) pr = arr[0]
+            } catch {}
+          }
+          if (!pr) {
+            const cRes = await execAsync('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', prBody], repoPath)
+            if (cRes.code !== 0) return sendJson(res, 500, { ok: false, stage: 'pr', error: `gh pr create failed: ${cRes.stderr || cRes.stdout}` })
+            pr = { url: (cRes.stdout || '').trim().split(/\r?\n/).pop() || '', title }
+            prCreated = true
+          }
+        }
+      }
+
+      // 2. Cherry-pick missing commits onto origin/develop via isolated worktree
+      let cherryPickedCount = 0
+      let cherrySha = null
+      if (body.skipCherryPick !== true) {
+        await execAsync('git', ['fetch', 'origin', 'main', 'develop'], repoPath)
+        const pending = await listCommitsMissingOnDevelop(repoPath)
+        if (pending.ok && pending.shas.length > 0) {
+          const noopSend = () => {}
+          const step = makeStepper(noopSend, repoPath)
+          const cherry = await cherryPickIntoDevelop({ repoPath, step, send: noopSend, shas: pending.shas })
+          cherryPickedCount = cherry.picked.length
+          cherrySha = cherry.cherrySha
+        }
+      }
+
+      // 3. Trigger staging build webhook & wait for new buildId
+      const stagingBase = String(body.stagingBaseUrl || config.stagingBaseUrl || 'https://test-membership.scalably.com').replace(/\/$/, '')
+      const baselineProbe = await fetchStagingBuildId(stagingBase)
+      const baselineBuildId = baselineProbe.buildId || ''
+      const trig = await triggerDeployBuild(config)
+      const pollMs = Math.max(50, Number(body.pollIntervalMs || 15000))
+      const maxWaitMs = Math.max(3000, Number(body.maxWaitMs || 15 * 60 * 1000))
+      const t0 = Date.now()
+      let newBuildId = ''
+      while ((Date.now() - t0) < maxWaitMs) {
+        if (baselineBuildId) {
+          const probe = await fetchStagingBuildId(stagingBase)
+          if (probe.ok && probe.buildId && probe.buildId !== baselineBuildId) {
+            newBuildId = probe.buildId
+            break
+          }
+        }
+        await new Promise((r) => setTimeout(r, pollMs))
+      }
+      if (!newBuildId) {
+        return sendJson(res, 504, {
+          ok: false,
+          stage: 'deploy-wait',
+          branch,
+          pr,
+          prCreated,
+          cherryPickedCount,
+          cherrySha,
+          triggerOk: Boolean(trig.ok),
+          error: 'Đã push PR & cherry-pick develop nhưng hết thời gian chờ staging đổi buildId.'
+        })
+      }
+
+      // 4. Verify live staging + react 😇 + mark Done + auto-resolve escalations
+      const recovery = await recoverPendingTasks({
+        taskIds: body.taskIds,
+        stagingBaseUrl: stagingBase,
+        forceQuietHours: Boolean(body.forceQuietHours)
+      })
+      return sendJson(res, 200, {
+        ok: true,
+        branch,
+        pr,
+        prCreated,
+        prSkipped: !shouldCreatePr,
+        cherryPickedCount,
+        cherrySha,
+        buildId: newBuildId,
+        recovery,
+        tokensUsed: 0
+      })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/decision-inbox') {
+      const escFile = path.join(activeDataDir, 'escalations.json')
+      let escItems = []
+      try {
+        if (fs.existsSync(escFile)) escItems = JSON.parse(fs.readFileSync(escFile, 'utf8')).items || []
+      } catch {}
+      const pendingDecisions = escItems.filter((e) => e.status === 'pending')
+      const allTasks = readTasksStore().tasks || []
+      const circuitBrokenTasks = allTasks.filter((t) => t.status === 'blocked' && Number(t.qaFailCount || 0) >= 2)
+      const readyToShipTasks = allTasks.filter((t) =>
+        (t.status === 'testing' || t.status === 'staging_verified') && (t.qaVerdict === 'pass' || t.status === 'staging_verified') && !t.discordReacted
+      )
+      const recentProofCards = allTasks
+        .filter((t) => t.status === 'done')
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+        .slice(0, 10)
+        .map((t) => ({
+          id: t.id,
+          code: t.code,
+          title: t.title,
+          stagingVerified: Boolean(t.stagingVerified),
+          discordReacted: Boolean(t.discordReacted),
+          figmaUrl: t.figmaUrl || '',
+          screenshotUrl: t.screenshotUrl || '',
+          beforeScreenshotUrl: t.beforeScreenshotUrl || '',
+          afterScreenshotUrl: t.afterScreenshotUrl || '',
+          updatedAt: t.updatedAt || ''
+        }))
+      return sendJson(res, 200, {
+        ok: true,
+        tokensUsed: 0,
+        counts: {
+          pendingDecisions: pendingDecisions.length,
+          circuitBroken: circuitBrokenTasks.length,
+          readyToShip: readyToShipTasks.length,
+          recentProofs: recentProofCards.length
+        },
+        pendingDecisions,
+        circuitBrokenTasks,
+        readyToShipTasks,
+        recentProofCards
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/discord/catchup') {
+      const body = await readBody(req)
+      const cfg = readConfig()
+      const contactKey = String(body.contactKey || body.contactId || 'default').trim()
+      const contact = body.contact || (cfg.contacts || []).find((c) => (c.id || c.name) === contactKey) || { url: String(body.channelUrl || '') }
+      const out = processDiscordCatchupBatch(cfg, contactKey, contact, body.messages || [])
+      return sendJson(res, 200, out)
+    }
+
     if (req.method === 'POST' && pathname === '/api/headless/md') {
       const body = await readBody(req)
       const config = readConfig()
@@ -3612,8 +5781,17 @@ const server = http.createServer(async (req, res) => {
       if (!headlessHooks?.readMd) {
         return sendJson(res, 400, { supported: false, error: 'Headless MD reader requires SCALVIS Desktop App (.exe / Electron).' })
       }
+      const forceRefresh = Boolean(body.forceRefresh)
+      const cached = !forceRefresh ? mdReadCache.get(targetUrl) : null
+      if (cached && (Date.now() - cached.ts) < MD_CACHE_TTL_MS) {
+        return sendJson(res, 200, { supported: true, ...cached.data, cached: true })
+      }
       const out = await headlessHooks.readMd({ url: targetUrl })
-      return sendJson(res, 200, { supported: true, ...out })
+      if (out?.ok) {
+        mdReadCache.set(targetUrl, { ts: Date.now(), data: out })
+        if (mdReadCache.size > 40) mdReadCache.delete(mdReadCache.keys().next().value)
+      }
+      return sendJson(res, 200, { supported: true, ...out, cached: false })
     }
 
     if (req.method === 'POST' && pathname === '/api/headless/figma') {
@@ -3656,8 +5834,78 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Tasks breakdown & Figma screenshots APIs
+    if (req.method === 'GET' && pathname === '/api/features') {
+      return sendJson(res, 200, listFeaturesSummary())
+    }
+
+    if (req.method === 'POST' && pathname === '/api/features/branch') {
+      const body = await readBody(req)
+      const featureCode = normalizeFeatureCode(body.featureCode)
+      if (!featureCode) return sendJson(res, 400, { error: 'featureCode is required (vd: FEAT-004-01)' })
+      const cfg = readConfig()
+      const nextMap = { ...(cfg.featureBranches || {}) }
+      if (body.remove) {
+        delete nextMap[featureCode]
+      } else {
+        const branchName = sanitizeBranchName(body.branchName) || defaultBranchForFeature(featureCode)
+        if (!branchName) return sendJson(res, 400, { error: 'Tên nhánh không hợp lệ (không được là main/develop).' })
+        nextMap[featureCode] = branchName
+      }
+      const nextCfg = writeConfig({ ...cfg, featureBranches: nextMap })
+      if (!body.remove && body.syncTasks !== false) {
+        const st = readTasksStore()
+        const updatedTasks = (st.tasks || []).map((t) =>
+          normalizeFeatureCode(t.featureCode) === featureCode
+            ? { ...t, featureCode, branchName: nextMap[featureCode], updatedAt: new Date().toISOString() }
+            : t
+        )
+        writeTasksStore({ ...st, tasks: updatedTasks })
+      }
+      return sendJson(res, 200, { ok: true, config: nextCfg, features: listFeaturesSummary(nextCfg), store: readTasksStore() })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/features/delete') {
+      const body = await readBody(req)
+      const featureCode = normalizeFeatureCode(body.featureCode)
+      if (!featureCode) return sendJson(res, 400, { error: 'featureCode is required' })
+      const cfg = readConfig()
+      const nextMap = { ...(cfg.featureBranches || {}) }
+      delete nextMap[featureCode]
+      const nextCfg = writeConfig({ ...cfg, featureBranches: nextMap })
+      const st = readTasksStore()
+      const before = (st.tasks || []).length
+      const remaining = (st.tasks || []).filter((t) => normalizeFeatureCode(t.featureCode) !== featureCode)
+      const deletedCount = before - remaining.length
+      const saved = writeTasksStore({ ...st, tasks: remaining })
+      return sendJson(res, 200, {
+        ok: true,
+        featureCode,
+        deletedCount,
+        config: nextCfg,
+        features: listFeaturesSummary(nextCfg, saved),
+        store: saved
+      })
+    }
+
     if (req.method === 'GET' && pathname === '/api/tasks') {
-      return sendJson(res, 200, readTasksStore())
+      const store = readTasksStore()
+      const statusParam = String(reqUrl.searchParams.get('status') || '').trim().toLowerCase()
+      const featureParam = String(reqUrl.searchParams.get('feature') || '').trim().toUpperCase()
+      const compact = ['1', 'true', 'yes'].includes(String(reqUrl.searchParams.get('compact') || '').toLowerCase())
+      if (!statusParam && !featureParam && !compact) {
+        return sendJson(res, 200, store)
+      }
+      let list = Array.isArray(store.tasks) ? store.tasks : []
+      if (statusParam === 'open') list = list.filter((t) => t.status !== 'done' && t.status !== 'blocked')
+      else if (statusParam === 'active') list = list.filter((t) => t.status !== 'done')
+      else if (statusParam) list = list.filter((t) => String(t.status || '').toLowerCase() === statusParam)
+      if (featureParam) list = list.filter((t) => String(t.featureCode || '').toUpperCase() === featureParam)
+      return sendJson(res, 200, {
+        ...store,
+        totalAll: (store.tasks || []).length,
+        filteredCount: list.length,
+        tasks: compact ? list.map(toCompactTask) : list
+      })
     }
 
     if (req.method === 'POST' && pathname === '/api/tasks') {
@@ -3669,18 +5917,40 @@ const server = http.createServer(async (req, res) => {
       }
       const nextCode = String(body.code || `TASK-${String(store.tasks.length + 1).padStart(2, '0')}`)
       const resolvedShot = await resolveTaskScreenshotFile(body, nextCode, getTaskShotsDir())
+      let resolvedDiscordUrl = String(body.discordUrl || '').trim()
+      if (!resolvedDiscordUrl) {
+        const descAndTitle = `${body.title || ''} ${body.description || ''}`
+        const mUrl = descAndTitle.match(/https:\/\/discord\.com\/channels\/[^\s)"'>]+/i)
+        if (mUrl) resolvedDiscordUrl = mUrl[0]
+        else {
+          const cfg = readConfig()
+          const matchedContact = (cfg.contacts || []).find((c) => c.url && new RegExp(String(c.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(descAndTitle))
+          if (matchedContact) resolvedDiscordUrl = matchedContact.url
+        }
+      }
+      const futureSched = parseFutureScheduleDate(`${body.title || ''} ${body.description || ''}`)
+      const requestedStatus = ['todo', 'in_progress', 'testing', 'staging_verified', 'done', 'blocked'].includes(body.status) ? body.status : 'todo'
+      const effectiveStatus = (requestedStatus === 'todo' && futureSched) ? 'blocked' : requestedStatus
       const nextTask = {
         id: `task_${Date.now()}_${store.tasks.length + 1}`,
         code: nextCode,
         title: String(body.title || '').trim() || 'New Task',
+        ...(body.featureCode !== undefined ? { featureCode: normalizeFeatureCode(body.featureCode) } : {}),
+        ...(body.branchName !== undefined ? { branchName: sanitizeBranchName(body.branchName) } : {}),
         category: normalizeTaskCategory(body.category || 'New Design'),
         priority: String(body.priority || 'medium'),
-        status: ['todo', 'in_progress', 'testing', 'done'].includes(body.status) ? body.status : 'todo',
+        status: effectiveStatus,
+        ...(body.blockedReason || futureSched?.reason ? { blockedReason: String(body.blockedReason || futureSched?.reason || '') } : {}),
+        ...(body.startDate || futureSched?.startDate ? { startDate: String(body.startDate || futureSched?.startDate || '') } : {}),
         description: String(body.description || ''),
         acceptanceCriteria: Array.isArray(body.acceptanceCriteria) ? body.acceptanceCriteria : [],
         targetFiles: Array.isArray(body.targetFiles) ? body.targetFiles : [],
         figmaUrl: String(body.figmaUrl || ''),
-        discordUrl: String(body.discordUrl || '').trim(),
+        discordUrl: resolvedDiscordUrl,
+        ...(body.testPath !== undefined ? { testPath: String(body.testPath || '').trim() } : {}),
+        ...(body.localhostTestUrl !== undefined ? { localhostTestUrl: String(body.localhostTestUrl || '').trim() } : {}),
+        ...(body.stagingTestUrl !== undefined ? { stagingTestUrl: String(body.stagingTestUrl || '').trim() } : {}),
+        ...(body.qaVerdict !== undefined ? { qaVerdict: String(body.qaVerdict || '').trim() } : {}),
         screenshotFile: resolvedShot
       }
       const saved = writeTasksStore({ ...store, tasks: [...store.tasks, nextTask] })
@@ -3773,6 +6043,42 @@ const server = http.createServer(async (req, res) => {
       return
     }
 
+    if (req.method === 'GET' && pathname.startsWith('/api/chat-images/')) {
+      const fileName = decodeURIComponent(pathname.slice('/api/chat-images/'.length))
+      const safeName = path.basename(fileName)
+      const imgPath = path.join(activeDataDir, 'chat-images', safeName)
+      if (!safeName || !fs.existsSync(imgPath)) {
+        return sendJson(res, 404, { error: 'Chat image not found' })
+      }
+      const ext = path.extname(safeName).toLowerCase()
+      const imgMime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.webp' ? 'image/webp' : ext === '.gif' ? 'image/gif' : 'image/png'
+      res.writeHead(200, { 'Content-Type': imgMime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
+      fs.createReadStream(imgPath).pipe(res)
+      return
+    }
+
+    if (req.method === 'POST' && pathname === '/api/chat-images') {
+      const body = await readBody(req)
+      const dataUrl = String(body.dataUrl || '')
+      const m = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i)
+      if (!m) {
+        return sendJson(res, 400, { error: 'Invalid image data (PNG/JPG/WEBP/GIF expected).' })
+      }
+      const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase()
+      const chatImgDir = path.join(activeDataDir, 'chat-images')
+      fs.mkdirSync(chatImgDir, { recursive: true })
+      const rand = crypto.randomBytes(4).toString('hex')
+      const outName = `chat-${Date.now()}-${rand}.${ext}`
+      const outPath = path.join(chatImgDir, outName)
+      fs.writeFileSync(outPath, Buffer.from(m[2], 'base64'))
+      return sendJson(res, 200, {
+        ok: true,
+        filename: outName,
+        url: `/api/chat-images/${encodeURIComponent(outName)}`,
+        filePath: outPath
+      })
+    }
+
     const shotUploadMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/screenshot$/)
     if (req.method === 'POST' && shotUploadMatch) {
       const taskId = decodeURIComponent(shotUploadMatch[1])
@@ -3792,7 +6098,29 @@ const server = http.createServer(async (req, res) => {
       if (idx < 0) return sendJson(res, 404, { error: 'Task not found' })
       store.tasks[idx] = { ...store.tasks[idx], screenshotFile: outName, updatedAt: new Date().toISOString() }
       const saved = writeTasksStore(store)
-      return sendJson(res, 200, { ok: true, task: saved.tasks[idx], store: saved })
+      const updatedTask = saved.tasks[idx]
+      if (updatedTask && updatedTask.status === 'done') {
+        try {
+          const escFile = path.join(activeDataDir, 'escalations.json')
+          if (fs.existsSync(escFile)) {
+            const escStore = JSON.parse(fs.readFileSync(escFile, 'utf8'))
+            let changed = false
+            for (const it of (escStore.items || [])) {
+              if (it.status === 'pending' && ((it.taskId && it.taskId === updatedTask.id) || (it.taskCode && it.taskCode === updatedTask.code))) {
+                it.status = 'resolved'
+                it.answer = it.answer || `Tự động đóng: ${updatedTask.code} đã hoàn thành (Done).`
+                it.resolvedAt = new Date().toISOString()
+                changed = true
+              }
+            }
+            if (changed) {
+              escStore.updatedAt = new Date().toISOString()
+              writeJsonAtomic(escFile, escStore)
+            }
+          }
+        } catch { }
+      }
+      return sendJson(res, 200, { ok: true, task: updatedTask, store: saved })
     }
 
     const capMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/capture-figma$/)
@@ -3802,6 +6130,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     const taskItemMatch = pathname.match(/^\/api\/tasks\/([^/]+)$/)
+    if (taskItemMatch && req.method === 'GET') {
+      const taskId = decodeURIComponent(taskItemMatch[1])
+      const store = readTasksStore()
+      const found = (store.tasks || []).find((t) => t.id === taskId || String(t.code || '').toLowerCase() === taskId.toLowerCase())
+      if (!found) return sendJson(res, 404, { error: 'Task not found' })
+      return sendJson(res, 200, { ok: true, task: found })
+    }
     if (taskItemMatch && (req.method === 'PATCH' || req.method === 'DELETE')) {
       const taskId = decodeURIComponent(taskItemMatch[1])
       const store = readTasksStore()
@@ -3829,27 +6164,162 @@ const server = http.createServer(async (req, res) => {
           screenshotFile: patch.afterScreenshotFile
         }, `${current.code}-after`, shotsDir)
         : undefined
+      const mainShot = (patch.imageUrl || patch.screenshotUrl || patch.screenshotPath || patch.screenshotFile || (Array.isArray(patch.images) && patch.images.length))
+        ? await resolveTaskScreenshotFile(patch, current.code, shotsDir)
+        : undefined
+      const appendedDesc = patch.appendDescription
+        ? [current.description || '', String(patch.appendDescription).trim()].filter(Boolean).join('\n\n')
+        : undefined
+      const mergedCriteria = Array.isArray(patch.appendCriteria)
+        ? [...new Set([...(current.acceptanceCriteria || []), ...patch.appendCriteria.map(String).filter(Boolean)])]
+        : undefined
+      const isReopenedToTodo = patch.status === 'todo' && current.status !== 'todo'
+      const isEnteringTesting = patch.status === 'testing' && current.status !== 'testing'
+      const reopenReset = isReopenedToTodo
+        ? {
+            qaVerdict: '',
+            qaNotes: '',
+            stagingVerified: false,
+            stagingVerifiedAt: '',
+            discordReacted: false,
+            discordReactedAt: '',
+            opsNotes: '',
+            progress: 0
+          }
+        : isEnteringTesting
+          ? {
+              ...(patch.qaVerdict === undefined ? { qaVerdict: '' } : {}),
+              stagingVerified: false,
+              stagingVerifiedAt: '',
+              discordReacted: false,
+              discordReactedAt: ''
+            }
+          : {}
+      const cfgForCb = readConfig()
+      const maxQaLoops = Math.max(2, Number(cfgForCb.maxQaFailLoops || 2))
+      const nextQaFailCount = patch.qaVerdict === 'fail'
+        ? Number(current.qaFailCount || 0) + 1
+        : (patch.qaVerdict === 'pass' || patch.status === 'done' || patch.discordReacted === true)
+          ? 0
+          : Number(current.qaFailCount || 0)
+      const circuitTripped = patch.qaVerdict === 'fail' && nextQaFailCount >= maxQaLoops
+      const cbReason = circuitTripped
+        ? `Auto-Circuit-Breaker: FAIL QA ${nextQaFailCount} vòng liên tiếp — tạm dừng tránh lặp vô hạn, cần Kiên chốt phương án A/B.`
+        : ''
+
       store.tasks[idx] = {
         ...current,
+        ...reopenReset,
         ...(patch.title !== undefined ? { title: String(patch.title) } : {}),
         ...(patch.code !== undefined ? { code: String(patch.code) } : {}),
+        ...(patch.featureCode !== undefined ? { featureCode: normalizeFeatureCode(patch.featureCode) } : {}),
+        ...(patch.branchName !== undefined ? { branchName: sanitizeBranchName(patch.branchName) } : {}),
         ...(patch.category !== undefined ? { category: String(patch.category) } : {}),
         ...(patch.priority !== undefined ? { priority: String(patch.priority) } : {}),
-        ...(patch.status !== undefined ? { status: String(patch.status) } : {}),
-        ...(patch.description !== undefined ? { description: String(patch.description) } : {}),
+        ...(circuitTripped
+          ? { status: 'blocked', blockedReason: cbReason }
+          : patch.discordReacted === true
+            ? { status: 'done', progress: 100 }
+            : patch.status !== undefined
+              ? { status: String(patch.status) }
+              : {}),
+        ...(patch.discordReacted === true
+          ? {}
+          : patch.progress !== undefined
+            ? { progress: Math.max(0, Math.min(100, Math.round(Number(patch.progress) || 0))) }
+            : patch.qaVerdict === 'pass'
+              ? { progress: 100 }
+              : patch.status === 'done'
+                ? { progress: 100 }
+                : patch.status === 'testing'
+                  ? { progress: 85 }
+                  : patch.status === 'todo'
+                    ? { progress: 0 }
+                    : patch.status === 'in_progress' && current.status === 'todo'
+                      ? { progress: 45 }
+                      : {}),
+        ...(patch.description !== undefined ? { description: String(patch.description) } : (appendedDesc !== undefined ? { description: appendedDesc } : {})),
         ...(patch.figmaUrl !== undefined ? { figmaUrl: String(patch.figmaUrl) } : {}),
         ...(patch.discordUrl !== undefined ? { discordUrl: String(patch.discordUrl).trim() } : {}),
         ...(patch.testPath !== undefined ? { testPath: String(patch.testPath) } : {}),
         ...(patch.localhostTestUrl !== undefined ? { localhostTestUrl: String(patch.localhostTestUrl) } : {}),
         ...(patch.stagingTestUrl !== undefined ? { stagingTestUrl: String(patch.stagingTestUrl) } : {}),
+        ...(patch.qaVerdict !== undefined ? { qaVerdict: String(patch.qaVerdict) } : {}),
+        ...(patch.qaNotes !== undefined ? { qaNotes: String(patch.qaNotes) } : {}),
+        qaFailCount: nextQaFailCount,
+        ...(patch.discordReacted !== undefined ? { discordReacted: Boolean(patch.discordReacted) } : {}),
+        ...(patch.discordReactedAt !== undefined ? { discordReactedAt: String(patch.discordReactedAt) } : {}),
+        ...(patch.stagingVerified !== undefined || patch.status === 'staging_verified'
+          ? { stagingVerified: patch.stagingVerified !== undefined ? Boolean(patch.stagingVerified) : true, stagingVerifiedAt: new Date().toISOString() }
+          : {}),
+        ...(patch.opsNotes !== undefined ? { opsNotes: String(patch.opsNotes) } : {}),
+        ...(!circuitTripped && patch.blockedReason !== undefined ? { blockedReason: String(patch.blockedReason) } : {}),
+        ...(patch.startDate !== undefined ? { startDate: String(patch.startDate) } : {}),
+        ...(!circuitTripped && patch.status && patch.status !== 'blocked' && patch.blockedReason === undefined ? { blockedReason: '' } : {}),
+        ...(mainShot ? { screenshotFile: mainShot } : {}),
         ...(beforeShot ? { beforeScreenshotFile: beforeShot } : {}),
         ...(afterShot ? { afterScreenshotFile: afterShot } : {}),
-        ...(Array.isArray(patch.acceptanceCriteria) ? { acceptanceCriteria: patch.acceptanceCriteria } : {}),
+        ...(Array.isArray(patch.acceptanceCriteria) ? { acceptanceCriteria: patch.acceptanceCriteria } : (mergedCriteria ? { acceptanceCriteria: mergedCriteria } : {})),
         ...(Array.isArray(patch.targetFiles) ? { targetFiles: patch.targetFiles } : {}),
         updatedAt: new Date().toISOString()
       }
       const saved = writeTasksStore(store)
-      return sendJson(res, 200, { ok: true, task: saved.tasks[idx], store: saved })
+      const updatedTask = saved.tasks[idx]
+      if (circuitTripped && updatedTask) {
+        try {
+          const escFile = path.join(activeDataDir, 'escalations.json')
+          const escStore = fs.existsSync(escFile) ? JSON.parse(fs.readFileSync(escFile, 'utf8')) : { items: [] }
+          escStore.items = Array.isArray(escStore.items) ? escStore.items : []
+          const already = escStore.items.find((x) => x.status === 'pending' && x.taskId === updatedTask.id && /circuit-breaker/i.test(String(x.title || '')))
+          if (!already) {
+            escStore.items.unshift({
+              id: `esc_${Date.now()}_cb`,
+              fromRole: 'QA',
+              taskCode: updatedTask.code,
+              taskId: updatedTask.id,
+              title: `${updatedTask.code}: Auto-Circuit-Breaker (FAIL QA ${nextQaFailCount} vòng)`,
+              question: `Task ${updatedTask.code} đã fail QA ${nextQaFailCount} vòng liên tiếp. Lý do mới nhất: ${String(updatedTask.qaNotes || '').slice(0, 220)}`,
+              missingInfo: cbReason,
+              options: [
+                'A: Sửa tiếp theo gợi ý QA (reset vòng đếm & mở khóa task)',
+                'B: Chốt lại scope / hỏi thêm PM hoặc Design trước khi làm tiếp'
+              ],
+              draftMessage: `Anh/Chị ơi, ${updatedTask.code} đang vướng chỗ: ${String(updatedTask.qaNotes || updatedTask.title).slice(0, 180)} — nhờ anh/chị xác nhận giúp em nên đi hướng nào nhé.`,
+              askWho: 'dagkien',
+              discordUrl: updatedTask.discordUrl || '',
+              status: 'pending',
+              answer: '',
+              repeatCount: 1,
+              createdAt: new Date().toISOString(),
+              resolvedAt: ''
+            })
+            escStore.updatedAt = new Date().toISOString()
+            writeJsonAtomic(escFile, escStore)
+          }
+        } catch { }
+      }
+      if (updatedTask && updatedTask.status === 'done') {
+        try {
+          const escFile = path.join(activeDataDir, 'escalations.json')
+          if (fs.existsSync(escFile)) {
+            const escStore = JSON.parse(fs.readFileSync(escFile, 'utf8'))
+            let changed = false
+            for (const it of (escStore.items || [])) {
+              if (it.status === 'pending' && ((it.taskId && it.taskId === updatedTask.id) || (it.taskCode && it.taskCode === updatedTask.code))) {
+                it.status = 'resolved'
+                it.answer = it.answer || `Tự động đóng: ${updatedTask.code} đã hoàn thành (Done).`
+                it.resolvedAt = new Date().toISOString()
+                changed = true
+              }
+            }
+            if (changed) {
+              escStore.updatedAt = new Date().toISOString()
+              writeJsonAtomic(escFile, escStore)
+            }
+          }
+        } catch { }
+      }
+      return sendJson(res, 200, { ok: true, task: updatedTask, store: saved })
     }
 
     if (req.method === 'POST' && pathname === '/api/git/check') {
@@ -3858,6 +6328,87 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/git/test-merge-main') {
       return await handleTestMergeMain(req, res)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/git/prepare-branch') {
+      const body = await readBody(req)
+      const config = readConfig()
+      const repoPath = String(body.repoPath || config.workspacePath || '').trim()
+      if (!repoPath || !fs.existsSync(repoPath)) {
+        return sendJson(res, 400, { ok: false, error: 'Workspace repo path not found' })
+      }
+      const rawBranch = sanitizeBranchName(body.branch || '')
+      if (!rawBranch) {
+        return sendJson(res, 400, { ok: false, error: 'Valid feature branch name is required (cannot be main/develop)' })
+      }
+      const stRes = await execAsync('git', ['status', '--porcelain'], repoPath)
+      const dirtyFiles = String(stRes.stdout || '').trim().split(/\r?\n/).filter(Boolean)
+      if (dirtyFiles.length > 0 && !body.allowDirty) {
+        return sendJson(res, 409, { ok: false, dirty: true, dirtyFiles: dirtyFiles.slice(0, 20), error: `Working tree có ${dirtyFiles.length} file chưa commit — hãy commit/stash trước khi đổi nhánh.` })
+      }
+      await execAsync('git', ['fetch', 'origin', 'main'], repoPath)
+      const existsLocal = await execAsync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${rawBranch}`], repoPath)
+      const checkoutRes = existsLocal.code === 0
+        ? await execAsync('git', ['checkout', rawBranch], repoPath)
+        : await execAsync('git', ['checkout', '-b', rawBranch, 'origin/main'], repoPath)
+      if (checkoutRes.code !== 0) {
+        return sendJson(res, 500, { ok: false, error: `git checkout failed: ${checkoutRes.stderr || checkoutRes.stdout}` })
+      }
+      const shaRes = await execAsync('git', ['rev-parse', '--short', 'HEAD'], repoPath)
+      return sendJson(res, 200, {
+        ok: true,
+        branch: rawBranch,
+        created: existsLocal.code !== 0,
+        head: String(shaRes.stdout || '').trim(),
+        tokensUsed: 0
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/git/ensure-pr') {
+      const body = await readBody(req)
+      const config = readConfig()
+      const repoPath = String(body.repoPath || config.workspacePath || '').trim()
+      if (!repoPath || !fs.existsSync(repoPath)) {
+        return sendJson(res, 400, { ok: false, error: 'Workspace repo path not found' })
+      }
+      const brRes = await execAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repoPath)
+      const branch = String(body.branch || brRes.stdout || '').trim()
+      if (!branch || branch === 'main' || branch === 'master' || branch === 'develop' || branch === 'HEAD') {
+        return sendJson(res, 400, { ok: false, error: `Refusing to open PR from protected/detached branch "${branch}"` })
+      }
+      const base = String(body.base || 'main').trim()
+      const pushRes = await execAsync('git', ['push', '-u', 'origin', branch], repoPath)
+      if (pushRes.code !== 0) {
+        return sendJson(res, 500, { ok: false, error: `git push failed: ${pushRes.stderr || pushRes.stdout}` })
+      }
+      const title = String(body.title || `Feature PR: ${branch}`).trim()
+      const prBody = String(body.body || `Automated Feature PR for \`${branch}\``).trim()
+
+      // Injectable PR provider for isolated demo tests; falls back to `gh` CLI in production
+      if (prProviderHook) {
+        const existing = await prProviderHook.findOpen({ branch, base })
+        if (existing) {
+          return sendJson(res, 200, { ok: true, reused: true, created: false, branch, pr: existing, tokensUsed: 0 })
+        }
+        const created = await prProviderHook.create({ branch, base, title, body: prBody })
+        return sendJson(res, 200, { ok: true, reused: false, created: true, branch, pr: created, tokensUsed: 0 })
+      }
+
+      const listRes = await execAsync('gh', ['pr', 'list', '--head', branch, '--base', base, '--state', 'open', '--json', 'number,url,title'], repoPath)
+      if (listRes.code === 0) {
+        try {
+          const openList = JSON.parse(listRes.stdout || '[]')
+          if (Array.isArray(openList) && openList.length > 0) {
+            return sendJson(res, 200, { ok: true, reused: true, created: false, branch, pr: openList[0], tokensUsed: 0 })
+          }
+        } catch {}
+      }
+      const createRes = await execAsync('gh', ['pr', 'create', '--base', base, '--head', branch, '--title', title, '--body', prBody], repoPath)
+      if (createRes.code !== 0) {
+        return sendJson(res, 500, { ok: false, error: `gh pr create failed: ${createRes.stderr || createRes.stdout}` })
+      }
+      const url = (createRes.stdout || '').trim().split(/\r?\n/).pop() || ''
+      return sendJson(res, 200, { ok: true, reused: false, created: true, branch, pr: { url, title }, tokensUsed: 0 })
     }
 
     if (req.method === 'POST' && pathname === '/api/git/push') {
@@ -4005,6 +6556,16 @@ const server = http.createServer(async (req, res) => {
         const models = curateOpencodeModels(all, { keep: [defaultModelFor(config), reqUrl.searchParams.get('keep')] })
         return sendJson(res, 200, { engine, models, total: all.length, defaultModel: defaultModelFor(config), version: oc.version })
       }
+      if (engine === 'codex') {
+        const codex = resolveCodexCli(config.codexCliPath)
+        if (!codex) return sendJson(res, 200, { engine, models: [], defaultModel: defaultModelFor(config), error: resolveAgentLauncher(config).error })
+        const models = [{ id: 'auto', label: 'Auto (Codex default)' }]
+        const configured = String(config.codexDefaultModel || '').trim()
+        if (configured && configured !== 'auto') models.push({ id: configured, label: `${configured} (configured)` })
+        const keep = String(reqUrl.searchParams.get('keep') || '').trim()
+        if (keep && keep !== 'auto' && keep !== configured) models.push({ id: keep, label: keep })
+        return sendJson(res, 200, { engine, models, defaultModel: defaultModelFor(config), path: codex.exe })
+      }
       const agyExe = resolveAgyExe(config.agyExePath)
       const out = await execAsync(agyExe, ['models'], cwd)
       const models = out.stdout
@@ -4021,6 +6582,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/agy/conversations') {
       const config = readConfig()
       if (isCursorEngine(config)) return sendJson(res, 200, { items: [], engine: 'cursor' })
+      if (isCodexEngine(config)) return sendJson(res, 200, { items: [], engine: 'codex' })
       const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
       if (isOpencodeEngine(config)) {
         const oc = resolveOpencodeCli(config.opencodeCliPath)
@@ -4066,6 +6628,67 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/agy/run') {
       return await handleAgyRun(req, res)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/qa/precheck') {
+      const body = await readBody(req)
+      const precheck = await runQaPrecheck(readConfig(), String(body.taskId || '').trim())
+      return sendJson(res, 200, { ok: true, precheck })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/qa/run') {
+      return await handleAgyRun(req, res, { role: 'qa' })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ba/run') {
+      return await handleAgyRun(req, res, { role: 'ba' })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ops/run') {
+      return await handleAgyRun(req, res, { role: 'ops' })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/pm/snapshot') {
+      return sendJson(res, 200, buildPmSnapshot(readConfig()))
+    }
+
+    if (req.method === 'GET' && pathname === '/api/pm/daily-summary') {
+      const snap = buildPmSnapshot(readConfig())
+      const allTasks = readTasksStore().tasks || []
+      const todayIso = new Date().toISOString().slice(0, 10)
+      const doneToday = allTasks.filter((t) => t.status === 'done' && String(t.discordReactedAt || t.updatedAt || '').startsWith(todayIso))
+      const testingList = snap.openTasks.filter((t) => t.status === 'testing')
+      const activeList = snap.openTasks.filter((t) => t.status === 'in_progress' || t.status === 'todo')
+      const lines = [
+        `### Tổng kết nhanh (${todayIso}) — 0 token`,
+        `- **Hoàn thành:** ${snap.doneCount}/${snap.totalTasks} task (hôm nay: ${doneToday.length}${doneToday.length ? ` — ${doneToday.map((t) => t.code).join(', ')}` : ''})`,
+        `- **Đang xử lý / QA:** ${activeList.length} đang làm, ${testingList.length} chờ QA`,
+        `- **Đang bị chặn (Blocked):** ${snap.blockedCount}${snap.blockedTasks.length ? ` (${snap.blockedTasks.map((t) => t.code).join(', ')})` : ''}`,
+        `- **Chờ xác nhận (Escalation):** ${snap.pendingEscalations.length} mục`
+      ]
+      return sendJson(res, 200, {
+        ok: true,
+        tokensUsed: 0,
+        date: todayIso,
+        metrics: {
+          totalTasks: snap.totalTasks,
+          doneTotal: snap.doneCount,
+          doneToday: doneToday.length,
+          activeCount: activeList.length,
+          testingCount: testingList.length,
+          blockedCount: snap.blockedCount,
+          pendingEscalations: snap.pendingEscalations.length
+        },
+        markdown: lines.join('\n')
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/pm/run') {
+      return await handleAgyRun(req, res, { role: 'pm' })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/agents/message') {
+      return await handleInterAgentMessage(req, res)
     }
 
     if (req.method === 'POST' && pathname === '/api/agy/stop') {
@@ -4136,12 +6759,29 @@ export function stopAllChildren() {
   }
   discordBot.gateway?.stop()
   headlessHooks?.stopAllDiscordWatches?.()
+  if (pendingRecoveryInterval) {
+    clearInterval(pendingRecoveryInterval)
+    pendingRecoveryInterval = null
+  }
 }
 
-function startRealtimeDiscord() {
+let pendingRecoveryInterval = null
+
+function startRealtimeDiscord(isEphemeralTest = false) {
   try { startDiscordBot(readConfig()) } catch { }
   // Give the main window a head start before spinning up hidden Discord windows.
-  setTimeout(() => { try { syncDiscordWatchers(readConfig()) } catch { } }, 4000)
+  setTimeout(() => { try { syncDiscordWatchers(readConfig()) } catch { } }, 4000).unref?.()
+  // Startup + periodic 0-token recovery for tasks verified/passed before app closed or during quiet hours
+  if (!isEphemeralTest && headlessHooks?.checkLocalhost) {
+    setTimeout(() => { recoverPendingTasks().catch(() => { }) }, 15000).unref?.()
+    if (pendingRecoveryInterval) clearInterval(pendingRecoveryInterval)
+    pendingRecoveryInterval = setInterval(() => {
+      if (!isDiscordQuietHours(readConfig())) {
+        recoverPendingTasks().catch(() => { })
+      }
+    }, 15 * 60 * 1000)
+    pendingRecoveryInterval.unref?.()
+  }
 }
 
 export function startServer(options = {}) {
@@ -4153,7 +6793,8 @@ export function startServer(options = {}) {
     pickFolder = null,
     pickFile = null,
     headless = null,
-    updateApp = null
+    updateApp = null,
+    prProvider = null
   } = options
 
   if (userDataDir) {
@@ -4165,6 +6806,7 @@ export function startServer(options = {}) {
   pickFileHook = pickFile
   headlessHooks = headless
   updateAppHook = updateApp
+  prProviderHook = prProvider
   ensureUserConfig()
 
   return new Promise((resolve, reject) => {
@@ -4197,7 +6839,7 @@ export function startServer(options = {}) {
       actualBaseUrl = url
       activePort = actualPort
       console.log(`SCALVIS running at ${url}`)
-      startRealtimeDiscord()
+      startRealtimeDiscord(port === 0)
       resolve({ server, port: actualPort, url })
     })
   })

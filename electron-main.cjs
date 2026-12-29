@@ -76,7 +76,8 @@ if (!gotLock) {
       shutdown()
     })
 
-    await mainWindow.loadURL(`${localBaseUrl}/`)
+    const startPage = process.argv.includes('--settings') ? '#settings' : ''
+    await mainWindow.loadURL(`${localBaseUrl}/${startPage}`)
   }
 
   function shutdown() {
@@ -174,6 +175,7 @@ if (!gotLock) {
       },
       headless: {
         readDiscord: headless.readDiscord,
+        reactDiscordMessage: headless.reactDiscordMessage,
         readMd: headless.readMd,
         captureFigma: headless.captureFigma,
         checkLocalhost: headless.checkLocalhost,
@@ -184,10 +186,17 @@ if (!gotLock) {
         unwatchDiscord: headless.unwatchDiscord,
         stopAllDiscordWatches: headless.stopAllDiscordWatches,
         getDiscordWatch: headless.getDiscordWatch,
-        listDiscordWatches: headless.listDiscordWatches
+        listDiscordWatches: headless.listDiscordWatches,
+        getVaultStatus: headless.getVaultStatus,
+        saveVaultEntry: headless.saveVaultEntry,
+        pingDiscordKeepAlive: headless.pingDiscordKeepAlive,
+        startDiscordKeepAlive: headless.startDiscordKeepAlive,
+        stopDiscordKeepAlive: headless.stopDiscordKeepAlive
       },
       updateApp: installUpdate
     })
+
+    headless.startDiscordKeepAlive(6)
 
     httpServer = started.server
     localBaseUrl = started.url

@@ -5,5 +5,8 @@ data/knowledge.json
 data/task-shots/
 data/discord-media/
 data/chat-history.json
+data/qa-chat-history.json
+data/ba-chat-history.json
+data/escalations.json
 data/chat-transcript.json
 *.log

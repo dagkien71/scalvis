@@ -14,9 +14,14 @@ let base = ''
 let token = ''
 const calls = []
 
+const pkgVersion = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')).version || '1.0.0'
+const [maj, min] = pkgVersion.split('.').map(Number)
+const higherVersion = `${maj}.${(min || 0) + 2}.0`
+const lowerVersion = maj > 0 ? `${maj - 1}.9.0` : '0.0.1'
+
 test.before(async () => {
   fs.mkdirSync(distDir, { recursive: true })
-  const fakeInstaller = path.join(distDir, 'SCALVIS-Setup-1.0.0.exe')
+  const fakeInstaller = path.join(distDir, `SCALVIS-Setup-${pkgVersion}.exe`)
   fs.writeFileSync(fakeInstaller, Buffer.alloc(1024 * 1024 + 64, 1))
   const future = new Date(Date.now() + 60 * 60 * 1000)
   fs.utimesSync(fakeInstaller, future, future)
@@ -51,8 +56,8 @@ test('app update endpoint finds the newest local installer', async () => {
   assert.equal(status, 200)
   assert.equal(json.supported, true)
   assert.ok(json.installer, 'installer found')
-  assert.equal(json.installer.filename, 'SCALVIS-Setup-1.0.0.exe')
-  assert.equal(json.installer.version, '1.0.0')
+  assert.equal(json.installer.filename, `SCALVIS-Setup-${pkgVersion}.exe`)
+  assert.equal(json.installer.version, pkgVersion)
   assert.equal(json.newer, true)
   assert.ok(json.current.buildTime)
 })
@@ -70,16 +75,16 @@ test('same-version installer finished moments after the build is not flagged new
     return d
   }
 
-  const same = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('same-dist', 'SCALVIS-Setup-1.0.0.exe', buildMs + 4000))}`)
+  const same = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('same-dist', `SCALVIS-Setup-${pkgVersion}.exe`, buildMs + 4000))}`)
   assert.equal(same.json.newer, false)
 
-  const fresh = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('fresh-dist', 'SCALVIS-Setup-1.0.0.exe', buildMs + 61000))}`)
+  const fresh = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('fresh-dist', `SCALVIS-Setup-${pkgVersion}.exe`, buildMs + 61000))}`)
   assert.equal(fresh.json.newer, true)
 
-  const ver = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('ver-dist', 'SCALVIS-Setup-1.2.0.exe', buildMs - 3600000))}`)
+  const ver = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('ver-dist', `SCALVIS-Setup-${higherVersion}.exe`, buildMs - 3600000))}`)
   assert.equal(ver.json.newer, true)
 
-  const old = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('old-dist', 'SCALVIS-Setup-0.9.0.exe', buildMs + 3600000))}`)
+  const old = await api('GET', `/api/app/update?distDir=${encodeURIComponent(mk('old-dist', `SCALVIS-Setup-${lowerVersion}.exe`, buildMs + 3600000))}`)
   assert.equal(old.json.newer, false)
 })
 
@@ -87,11 +92,11 @@ test('app update endpoint hands the installer to the Electron update hook', asyn
   const { status, json } = await api('POST', '/api/app/update', { distDir })
   assert.equal(status, 200)
   assert.equal(json.ok, true)
-  assert.equal(json.installer.filename, 'SCALVIS-Setup-1.0.0.exe')
+  assert.equal(json.installer.filename, `SCALVIS-Setup-${pkgVersion}.exe`)
   const deadline = Date.now() + 3000
   while (!calls.length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 40))
   assert.equal(calls.length, 1)
-  assert.ok(calls[0].installerPath.endsWith('SCALVIS-Setup-1.0.0.exe'))
+  assert.ok(calls[0].installerPath.endsWith(`SCALVIS-Setup-${pkgVersion}.exe`))
 })
 
 test('config persists updateDistDir', async () => {

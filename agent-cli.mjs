@@ -5,13 +5,115 @@ import path from 'node:path'
 export const AGENT_ENGINES = {
   agy: { id: 'agy', label: 'Antigravity (agy)', defaultModel: 'gemini-4-hydrogen-high' },
   cursor: { id: 'cursor', label: 'Cursor Agent', defaultModel: 'auto' },
-  opencode: { id: 'opencode', label: 'OpenCode', defaultModel: 'auto' }
+  opencode: { id: 'opencode', label: 'OpenCode', defaultModel: 'auto' },
+  codex: { id: 'codex', label: 'Codex CLI', defaultModel: 'auto' }
 }
 
 export function normalizeEngine(value) {
   if (value === 'cursor') return 'cursor'
   if (value === 'opencode') return 'opencode'
+  if (value === 'codex') return 'codex'
   return 'agy'
+}
+
+// Codex npm package installs its native executable alongside the package. Resolve that
+// executable directly because Windows npm shims are .cmd files and cannot be spawned safely.
+export function resolveCodexCli(configured = '', { env = process.env, platform = process.platform } = {}) {
+  const exeName = platform === 'win32' ? 'codex.exe' : 'codex'
+  const isExe = (file) => {
+    try { return fs.statSync(file).isFile() && fs.statSync(file).size > 0 && path.basename(file).toLowerCase() === exeName } catch { return false }
+  }
+  const fromDir = (dir) => {
+    if (!dir) return ''
+    const tries = [
+      path.join(dir, exeName), path.join(dir, 'bin', exeName),
+      path.join(dir, 'node_modules', '@openai', 'codex', 'bin', exeName),
+      path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-x64', 'vendor', 'x86_64-pc-windows-msvc', 'bin', exeName),
+      path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-arm64', 'vendor', 'aarch64-pc-windows-msvc', 'bin', exeName)
+    ]
+    return tries.find(isExe) || ''
+  }
+  if (configured) {
+    try {
+      const st = fs.statSync(configured)
+      const found = st.isDirectory() ? fromDir(configured) : isExe(configured) ? configured : fromDir(path.dirname(configured))
+      return found ? { exe: found, path: found, source: 'configured' } : null
+    } catch { return null }
+  }
+  const roots = []
+  if (env.APPDATA) roots.push(path.join(env.APPDATA, 'npm'))
+  if (env.npm_config_prefix) roots.push(env.npm_config_prefix)
+  if (env.LOCALAPPDATA) roots.push(path.join(env.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'), path.join(env.LOCALAPPDATA, 'Programs', 'Codex'))
+  const home = env.USERPROFILE || env.HOME
+  if (home) roots.push(path.join(home, '.codex', 'bin'), path.join(home, 'AppData', 'Roaming', 'npm'))
+  for (const root of roots) { const found = fromDir(root); if (found) return { exe: found, path: found, source: 'default' } }
+  for (const dir of String(env.PATH || env.Path || '').split(path.delimiter)) {
+    const found = fromDir(dir)
+    if (found) return { exe: found, path: found, source: 'path' }
+  }
+  return null
+}
+
+export function buildCodexArgs({ model, mode = 'auto', allowTools = true, conversationId = '' } = {}) {
+  const args = ['exec', '--json', '--sandbox', !allowTools || mode === 'plan' ? 'read-only' : 'workspace-write']
+  if (model && model !== 'auto') args.push('--model', model)
+  if (conversationId && !conversationId.startsWith('-')) args.push('resume', conversationId)
+  args.push('-')
+  return args
+}
+
+export function parseCodexModels(stdout) {
+  const models = []
+  for (const raw of String(stdout || '').split(/\r?\n/)) {
+    const line = raw.trim().replace(/^[-*]\s*/, '')
+    const id = line.match(/^([a-z0-9][\w.-]+)(?:\s+[-—:]\s+(.+))?$/i)
+    if (id && !models.some((m) => m.id === id[1])) models.push({ id: id[1], label: id[2] || id[1] })
+  }
+  return models
+}
+
+export function createCodexTranslator() {
+  let sessionId = ''
+  let allText = ''
+  let nextStep = 1
+  let replyStep = null
+  let finished = false
+  const toolSteps = new Map()
+  const step = (patch) => ({ event: 'step_update', conversation_id: sessionId, step_update: patch })
+  const translate = (ev) => {
+    const out = []
+    if (!ev || typeof ev !== 'object') return out
+    if (ev.type === 'thread.started') {
+      sessionId = String(ev.thread_id || '')
+      out.push({ event: 'init', conversation_id: sessionId })
+    } else if (ev.type === 'item.started' || ev.type === 'item.completed') {
+      const item = ev.item || {}
+      const id = String(item.id || `item-${nextStep}`)
+      if (item.type === 'agent_message' && ev.type === 'item.completed') {
+        const text = String(item.text || '')
+        if (text) {
+          if (replyStep === null) replyStep = nextStep++
+          allText += text
+          out.push(step({ step_index: replyStep, step_type: 'agent_response', state: 'ACTIVE', text_delta: text }))
+        }
+      } else if (['command_execution', 'file_change', 'mcp_tool_call', 'web_search'].includes(item.type)) {
+        const idx = toolSteps.get(id) ?? nextStep++
+        toolSteps.set(id, idx)
+        const name = item.type === 'command_execution' ? 'shell' : item.type
+        const params = item.type === 'command_execution' ? { command: item.command || '' } : item
+        out.push(step({ step_index: idx, step_type: 'tool', state: ev.type === 'item.started' ? 'ACTIVE' : (item.status === 'failed' ? 'ERROR' : 'DONE'), tool_name: name, tool_info: { parameters: params } }))
+      }
+    } else if (ev.type === 'turn.failed') {
+      out.push({ event: 'result', conversation_id: sessionId, result: { status: 'ERROR', response: allText, error: ev.error?.message || 'Codex turn failed' } })
+      finished = true
+    } else if (ev.type === 'turn.completed') {
+      out.push({ event: 'result', conversation_id: sessionId, result: { status: 'SUCCESS', response: allText, usage: { total_tokens: Number(ev.usage?.input_tokens || 0) + Number(ev.usage?.output_tokens || 0), thinking_tokens: 0 } } })
+      finished = true
+    }
+    return out
+  }
+  translate.finish = (code) => finished ? [] : [{ event: 'result', conversation_id: sessionId, result: { status: code === 0 ? 'SUCCESS' : 'ERROR', response: allText, error: code === 0 ? undefined : 'Codex CLI exited before completing the turn.' } }]
+  return translate
 }
 
 const VERSION_DIR_RE = /^\d{4}\.\d{1,2}\.\d{1,2}(-\d{2}-\d{2}-\d{2})?-[a-f0-9]+$/

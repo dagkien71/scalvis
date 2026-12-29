@@ -1,6 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
-const { app, BrowserWindow, session } = require('electron')
+const { app, BrowserWindow, session, safeStorage } = require('electron')
 
 const PARTITION = 'persist:scalvis-agent'
 
@@ -8,7 +8,307 @@ let workerWin = null
 let latestPaintImg = null
 let jobQueue = Promise.resolve()
 let verifyInFlight = null
+let discordKeepAliveTimer = null
+const keepAliveState = {
+  enabled: true,
+  intervalHours: 6,
+  lastPingAt: '',
+  lastOk: null,
+  lastError: ''
+}
 const openLoginWins = new Set()
+
+function getVaultFilePath() {
+  return path.join(app.getPath('userData'), 'vault.json')
+}
+
+function readRawVault() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(getVaultFilePath(), 'utf8'))
+    return raw && typeof raw === 'object' ? raw : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeRawVault(data) {
+  fs.mkdirSync(path.dirname(getVaultFilePath()), { recursive: true })
+  fs.writeFileSync(getVaultFilePath(), JSON.stringify(data, null, 2), 'utf8')
+}
+
+function encryptSecret(plain) {
+  const s = String(plain || '')
+  if (!s) return ''
+  if (!safeStorage || !safeStorage.isEncryptionAvailable()) {
+    throw new Error('Windows safeStorage encryption is not available on this system')
+  }
+  return safeStorage.encryptString(s).toString('base64')
+}
+
+function decryptSecret(b64) {
+  if (!b64 || !safeStorage || !safeStorage.isEncryptionAvailable()) return ''
+  try {
+    return safeStorage.decryptString(Buffer.from(String(b64), 'base64'))
+  } catch {
+    return ''
+  }
+}
+
+function readVaultSecret(service) {
+  const raw = readRawVault()
+  const entry = raw[service]
+  if (!entry || typeof entry !== 'object') return null
+  if (service === 'figma') {
+    const token = decryptSecret(entry.tokenEnc)
+    return token ? { token } : null
+  }
+  const email = decryptSecret(entry.emailEnc) || String(entry.emailPlain || '')
+  const password = decryptSecret(entry.passwordEnc)
+  return email && password ? { email, password } : null
+}
+
+function maskEmail(email) {
+  const s = String(email || '').trim()
+  const at = s.indexOf('@')
+  if (at <= 1) return s ? '***' : ''
+  return `${s.slice(0, Math.min(3, at))}***${s.slice(at)}`
+}
+
+function getVaultStatus() {
+  const raw = readRawVault()
+  const supported = Boolean(safeStorage && safeStorage.isEncryptionAvailable())
+  const mdSec = supported ? readVaultSecret('md') : null
+  const stgSec = supported ? readVaultSecret('staging') : null
+  const figSec = supported ? readVaultSecret('figma') : null
+  return {
+    supported,
+    md: {
+      configured: Boolean(mdSec?.email && mdSec?.password),
+      email: mdSec?.email ? maskEmail(mdSec.email) : ''
+    },
+    staging: {
+      configured: Boolean(stgSec?.email && stgSec?.password),
+      email: stgSec?.email ? maskEmail(stgSec.email) : ''
+    },
+    figma: {
+      configured: Boolean(figSec?.token),
+      tokenHint: figSec?.token ? `${figSec.token.slice(0, 6)}…${figSec.token.slice(-4)}` : ''
+    },
+    keepAlive: { ...keepAliveState },
+    updatedAt: raw.updatedAt || ''
+  }
+}
+
+function saveVaultEntry({ service, email = '', password = '', token = '', clear = false }) {
+  const svc = String(service || '').trim().toLowerCase()
+  if (!['md', 'staging', 'figma'].includes(svc)) {
+    return { ok: false, error: 'Unsupported vault service (use md, staging, or figma)' }
+  }
+  const raw = readRawVault()
+  if (clear) {
+    delete raw[svc]
+    raw.updatedAt = new Date().toISOString()
+    writeRawVault(raw)
+    return { ok: true, vault: getVaultStatus() }
+  }
+  if (!safeStorage || !safeStorage.isEncryptionAvailable()) {
+    return { ok: false, error: 'safeStorage encryption is unavailable on this machine' }
+  }
+  if (svc === 'figma') {
+    const cleanTok = String(token || '').trim()
+    if (!cleanTok) return { ok: false, error: 'Figma Personal Access Token is required' }
+    raw.figma = { tokenEnc: encryptSecret(cleanTok), savedAt: new Date().toISOString() }
+    setAuthFlag('figma', true)
+  } else {
+    const cleanEmail = String(email || '').trim()
+    const cleanPass = String(password || '')
+    if (!cleanEmail || !cleanPass) {
+      return { ok: false, error: 'Email and password are required' }
+    }
+    raw[svc] = {
+      emailEnc: encryptSecret(cleanEmail),
+      passwordEnc: encryptSecret(cleanPass),
+      savedAt: new Date().toISOString()
+    }
+  }
+  raw.updatedAt = new Date().toISOString()
+  writeRawVault(raw)
+  return { ok: true, vault: getVaultStatus() }
+}
+
+async function tryAutoLoginInWindow(win, service, targetUrl) {
+  const creds = readVaultSecret(service)
+  if (!creds?.email || !creds?.password) return { ok: false, reason: 'no-credentials' }
+  try {
+    const probe = await win.webContents.executeJavaScript(`(() => {
+      const txt = (document.body?.innerText || '').toLowerCase();
+      const hasCaptcha = Boolean(
+        document.querySelector('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="turnstile"], [class*="captcha" i], #cf-turnstile') ||
+        /verify you are human|captcha|i am human/i.test(txt)
+      );
+      if (hasCaptcha) return { blocked: 'captcha' };
+      const hasOtp = Boolean(
+        document.querySelector('input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="totp" i], input[name*="2fa" i]')
+      );
+      if (hasOtp) return { blocked: '2fa' };
+      const passInput = document.querySelector('input[type="password"]');
+      const emailInput =
+        document.querySelector('input[type="email"], input[name*="email" i], input[name*="user" i], input[autocomplete="username"], input[placeholder*="email" i]') ||
+        [...document.querySelectorAll('input[type="text"], input:not([type])')].find((el) => el !== passInput && el.offsetParent !== null);
+      if (!emailInput || !passInput) return { ok: false, reason: 'inputs-not-found' };
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      const setVal = (el, val) => {
+        el.focus();
+        if (setter) setter.call(el, val);
+        else el.value = val;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      setVal(emailInput, ${JSON.stringify(creds.email)});
+      setVal(passInput, ${JSON.stringify(creds.password)});
+      const form = passInput.closest('form') || emailInput.closest('form');
+      const submitBtn =
+        (form && form.querySelector('button[type="submit"], input[type="submit"]')) ||
+        [...document.querySelectorAll('button')].find((b) => /sign in|log in|đăng nhập|login|submit/i.test((b.innerText || b.textContent || '').trim()));
+      if (submitBtn) {
+        submitBtn.click();
+        return { ok: true, method: 'button' };
+      }
+      if (form) {
+        form.requestSubmit ? form.requestSubmit() : form.submit();
+        return { ok: true, method: 'form' };
+      }
+      return { ok: false, reason: 'submit-not-found' };
+    })()`, true)
+
+    if (probe?.blocked) return { ok: false, blocked: probe.blocked }
+    if (!probe?.ok) return { ok: false, reason: probe?.reason || 'fill-failed' }
+
+    // Wait up to 9s for login redirect / password field to disappear
+    for (let i = 0; i < 18; i++) {
+      await sleep(500)
+      const done = await win.webContents.executeJavaScript(`(() => {
+        const href = location.href.toLowerCase();
+        const hasPass = Boolean(document.querySelector('input[type="password"]'));
+        const hasOtp = Boolean(document.querySelector('input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="2fa" i]'));
+        if (hasOtp) return { blocked: '2fa' };
+        return { loggedIn: !href.includes('/login') && !hasPass, url: location.href };
+      })()`, true).catch(() => null)
+      if (done?.blocked) return { ok: false, blocked: done.blocked }
+      if (done?.loggedIn) {
+        if (targetUrl && !win.webContents.getURL().includes(targetUrl.split('#')[1] || targetUrl.split('?')[0])) {
+          await navigateWorker(win, targetUrl, 15000)
+        }
+        return { ok: true }
+      }
+    }
+    return { ok: false, reason: 'login-timeout' }
+  } catch (err) {
+    return { ok: false, reason: String(err?.message || err) }
+  }
+}
+
+function parseFigmaUrl(rawUrl) {
+  const s = String(rawUrl || '').trim()
+  const fileMatch = s.match(/figma\.com\/(?:design|file)\/([a-zA-Z0-9]+)/i)
+  if (!fileMatch) return null
+  let nodeId = ''
+  try {
+    const u = new URL(s)
+    const rawNode = u.searchParams.get('node-id') || ''
+    if (rawNode) nodeId = decodeURIComponent(rawNode).replace(/-/g, ':')
+  } catch {}
+  return { fileKey: fileMatch[1], nodeId }
+}
+
+async function captureFigmaViaApi({ url, outPath = '' }) {
+  const sec = readVaultSecret('figma')
+  if (!sec?.token) return null
+  const parsed = parseFigmaUrl(url)
+  if (!parsed?.fileKey || !parsed?.nodeId) return null
+  try {
+    const imgApiUrl = `https://api.figma.com/v1/images/${encodeURIComponent(parsed.fileKey)}?ids=${encodeURIComponent(parsed.nodeId)}&format=png&scale=2`
+    const metaRes = await fetch(imgApiUrl, {
+      headers: { 'X-Figma-Token': sec.token }
+    })
+    if (!metaRes.ok) {
+      return { ok: false, apiStatus: metaRes.status, error: `Figma API HTTP ${metaRes.status}` }
+    }
+    const meta = await metaRes.json()
+    const imageUrl = meta?.images?.[parsed.nodeId] || Object.values(meta?.images || {}).find(Boolean)
+    if (!imageUrl) {
+      return { ok: false, error: meta?.err || 'Figma API did not return an image URL for this node' }
+    }
+    const imgRes = await fetch(imageUrl)
+    if (!imgRes.ok) {
+      return { ok: false, error: `Figma CDN download HTTP ${imgRes.status}` }
+    }
+    const buf = Buffer.from(await imgRes.arrayBuffer())
+    if (outPath) {
+      fs.mkdirSync(path.dirname(outPath), { recursive: true })
+      fs.writeFileSync(outPath, buf)
+    }
+    setAuthFlag('figma', true)
+    return {
+      ok: true,
+      via: 'figma-api',
+      needsLogin: false,
+      title: `Figma (${parsed.nodeId})`,
+      url,
+      anchor: `Figma API 2x (${parsed.nodeId})`,
+      outPath,
+      byteLength: buf.length
+    }
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) }
+  }
+}
+
+async function pingDiscordKeepAlive() {
+  return enqueueJob(async () => {
+    try {
+      const win = getWorkerWindow()
+      await navigateWorker(win, 'https://discord.com/channels/@me', 15000)
+      await sleep(1600)
+      const ok = await win.webContents.executeJavaScript(`(() => {
+        const href = location.href.toLowerCase();
+        const hasLogin = href.includes('/login') || Boolean(document.querySelector('input[type="password"]'));
+        return !hasLogin;
+      })()`, true).catch(() => false)
+      setAuthFlag('discord', Boolean(ok))
+      keepAliveState.lastPingAt = new Date().toISOString()
+      keepAliveState.lastOk = Boolean(ok)
+      keepAliveState.lastError = ok ? '' : 'Discord session expired — cần đăng nhập lại 1 lần trong Accounts'
+      return { ok: Boolean(ok), keepAlive: { ...keepAliveState } }
+    } catch (err) {
+      keepAliveState.lastPingAt = new Date().toISOString()
+      keepAliveState.lastOk = false
+      keepAliveState.lastError = String(err?.message || err)
+      return { ok: false, error: keepAliveState.lastError, keepAlive: { ...keepAliveState } }
+    }
+  })
+}
+
+function startDiscordKeepAlive(intervalHours = 6) {
+  stopDiscordKeepAlive()
+  const hours = Math.max(1, Math.min(24, Number(intervalHours) || 6))
+  keepAliveState.enabled = true
+  keepAliveState.intervalHours = hours
+  discordKeepAliveTimer = setInterval(() => {
+    if (!keepAliveState.enabled) return
+    pingDiscordKeepAlive().catch(() => {})
+  }, hours * 3600 * 1000)
+  return { ...keepAliveState }
+}
+
+function stopDiscordKeepAlive() {
+  if (discordKeepAliveTimer) {
+    clearInterval(discordKeepAliveTimer)
+    discordKeepAliveTimer = null
+  }
+  keepAliveState.enabled = false
+  return { ...keepAliveState }
+}
 
 function getAuthFilePath() {
   return path.join(app.getPath('userData'), 'auth-state.json')
@@ -323,37 +623,105 @@ function readDiscord(input, limitArg = 25) {
       }
     }
 
-    const result = await waitForEval(
-      win,
-      `(() => {
-        const discordImages = ${DISCORD_IMAGES_FN};
-        const href = location.href;
-        const hasLoginForm = !!document.querySelector('input[name="email"], input[name="password"]');
-        if (href.includes('/login') || (hasLoginForm && !document.querySelector('li[id^="chat-messages-"]'))) {
-          return { needsLogin: true, url: href };
-        }
-        const nodes = [...document.querySelectorAll('li[id^="chat-messages-"], [data-list-item-id^="chat-messages"]')];
-        if (!nodes.length) return { ready: false, url: href, hasLogin: hasLoginForm };
-        const msgs = nodes.slice(-${limit}).map((li) => {
-          const author = li.querySelector('h3 [class*="username"]')?.textContent?.trim() || '';
-          const time = li.querySelector('time')?.getAttribute('aria-label') || li.querySelector('time')?.textContent?.trim() || '';
-          const content = li.querySelector('[id^="message-content-"], div[class*="messageContent"]')?.innerText?.trim() || '';
+    // If requesting deep history (>30 messages), scroll up to hydrate older messages in Discord's virtualized list
+    const collected = new Map()
+    const collectBatch = async () => {
+      return await waitForEval(
+        win,
+        `(() => {
+          const discordImages = ${DISCORD_IMAGES_FN};
+          const href = location.href;
+          const hasLoginForm = !!document.querySelector('input[name="email"], input[name="password"]');
+          if (href.includes('/login') || (hasLoginForm && !document.querySelector('li[id^="chat-messages-"]'))) {
+            return { needsLogin: true, url: href };
+          }
+          const nodes = [...document.querySelectorAll('li[id^="chat-messages-"], [data-list-item-id^="chat-messages"]')];
+          if (!nodes.length) return { ready: false, url: href, hasLogin: hasLoginForm };
+          const pathParts = href.split('?')[0].split('/').filter(Boolean);
+          const chIdx = pathParts.indexOf('channels');
+          const baseChanUrl = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? ('https://discord.com/channels/' + pathParts[chIdx + 1] + '/' + pathParts[chIdx + 2]) : '';
+          const msgs = nodes.map((li) => {
+            const rawId = (li.id || li.getAttribute('data-list-item-id') || '').replace(/^chat-messages-/, '');
+            const author = li.querySelector('h3 [class*="username"]')?.textContent?.trim() || '';
+            const timeEl = li.querySelector('time');
+            const time = timeEl?.getAttribute('datetime') || timeEl?.getAttribute('aria-label') || timeEl?.textContent?.trim() || '';
+            const ownContentEl = [...li.querySelectorAll('[id^="message-content-"], div[class*="messageContent"]')].find((el) => !el.closest('[id^="message-reply-context-"]') && !el.closest('[id^="message-accessories-"]'));
+            const ownText = ownContentEl?.innerText?.trim() || '';
+            const fwdEls = [...li.querySelectorAll('[id^="message-accessories-"] [class*="markup"], [class*="messageSnapshot"] [class*="markup"], [class*="embedTitle"], [class*="embedDescription"]')].filter((el) => el !== ownContentEl && !el.closest('[id^="message-reply-context-"]'));
+            const fwdParts = [];
+            for (const fe of fwdEls) {
+              const t = (fe.innerText || '').trim();
+              if (t && t !== ownText && !fwdParts.includes(t)) fwdParts.push(t);
+            }
+            const content = [ownText, fwdParts.length ? ('[Chuyển tiếp] ' + fwdParts.join(' | ')) : ''].filter(Boolean).join('\\n');
+            const replyBox = li.querySelector('[id^="message-reply-context-"]');
+            const replyTo = replyBox?.querySelector('[class*="username"]')?.textContent?.trim() || '';
+            const replyContentEl = replyBox?.querySelector('[id^="message-content-"], [class*="repliedTextContent"], [class*="repliedTextPreview"]');
+            const replyToText = replyContentEl?.innerText?.trim() || '';
+            const replyIdPart = String(replyContentEl?.id || '').split('-').pop() || '';
+            const replyToId = /^[0-9]{15,22}$/.test(replyIdPart) ? replyIdPart : '';
+            const replyToUrl = (replyToId && baseChanUrl) ? (baseChanUrl + '/' + replyToId) : '';
+            return {
+              id: rawId, author, time, text: content, images: discordImages(li),
+              mentioned: /mentioned/.test(li.className) || !!li.querySelector('[class*="mentioned"]'),
+              replyTo,
+              ...(replyToText ? { replyToText: replyToText.slice(0, 220) } : {}),
+              ...(replyToId ? { replyToId } : {}),
+              ...(replyToUrl ? { replyToUrl } : {})
+            };
+          }).filter((m) => m.text || m.author || m.images.length);
+          if (!msgs.length) return { ready: false, url: href, hasLogin: hasLoginForm };
           return {
-            author, time, text: content, images: discordImages(li),
-            mentioned: /mentioned/.test(li.className) || !!li.querySelector('[class*="mentioned"]'),
-            replyTo: li.querySelector('[id^="message-reply-context-"] [class*="username"]')?.textContent?.trim() || ''
+            ready: true,
+            title: document.title,
+            url: href,
+            messages: msgs
           };
-        }).filter((m) => m.text || m.author || m.images.length);
-        if (!msgs.length) return { ready: false, url: href, hasLogin: hasLoginForm };
-        return {
-          ready: true,
-          title: document.title,
-          url: href,
-          messages: msgs
-        };
-      })()`,
-      12000
-    )
+        })()`,
+        12000
+      )
+    }
+
+    let result = await collectBatch()
+    if (result?.ready && Array.isArray(result.messages)) {
+      for (const m of result.messages) collected.set(m.id || `${m.time}-${m.text.slice(0, 30)}`, m)
+      if (limit > 30) {
+        const maxScrolls = Math.min(28, Math.ceil(limit / 12))
+        let staleCount = 0
+        for (let s = 0; s < maxScrolls && collected.size < limit; s++) {
+          const prevSize = collected.size
+          await win.webContents.executeJavaScript(`(() => {
+            const list = document.querySelector('ol[data-list-id="chat-messages"]');
+            let target = list?.closest('[class*="scroller"]');
+            if (!target) {
+              const scrollers = [...document.querySelectorAll('[class*="scroller"]')].filter((el) => el.scrollHeight > el.clientHeight + 200);
+              target = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+            }
+            if (target) target.scrollTop = 0;
+          })()`, true).catch(() => {})
+          await sleep(1600)
+          const batch = await collectBatch()
+          if (batch?.ready && Array.isArray(batch.messages)) {
+            for (const m of batch.messages) collected.set(m.id || `${m.time}-${m.text.slice(0, 30)}`, m)
+          }
+          if (collected.size === prevSize) {
+            staleCount += 1
+            if (staleCount >= 3) break
+          } else {
+            staleCount = 0
+          }
+        }
+      }
+      const allMsgs = [...collected.values()].sort((a, b) => {
+        const sa = String(a.id || '').split('-').pop()
+        const sb = String(b.id || '').split('-').pop()
+        if (/^\d{15,22}$/.test(sa) && /^\d{15,22}$/.test(sb)) {
+          return BigInt(sa) < BigInt(sb) ? -1 : BigInt(sa) > BigInt(sb) ? 1 : 0
+        }
+        return String(a.time || '').localeCompare(String(b.time || ''))
+      })
+      result.messages = allMsgs.slice(-limit)
+    }
 
     if (!result || result.needsLogin || !result.ready) {
       const needsAuth = Boolean(result?.needsLogin || result?.hasLogin || String(result?.url || '').includes('/login'))
@@ -394,7 +762,7 @@ function readMd(input) {
   return enqueueJob(async () => {
     const win = getWorkerWindow()
     await navigateWorker(win, url)
-    const result = await waitForEval(
+    const evalMd = () => waitForEval(
       win,
       `(() => {
         const href = location.href;
@@ -428,6 +796,24 @@ function readMd(input) {
       2500
     )
 
+    let result = await evalMd()
+    let autoLoggedIn = false
+    if (result?.needsLogin) {
+      const loginAttempt = await tryAutoLoginInWindow(win, 'md', url)
+      if (loginAttempt.ok) {
+        autoLoggedIn = true
+        result = await evalMd()
+      } else if (loginAttempt.blocked) {
+        setAuthFlag('md', false)
+        return {
+          ok: false,
+          needsLogin: true,
+          site: 'md',
+          error: `MD Tools yêu cầu xác minh thủ công (${loginAttempt.blocked}) — hãy đăng nhập trong Accounts`
+        }
+      }
+    }
+
     if (!result || result.needsLogin || !result.ready) {
       if (result?.needsLogin) setAuthFlag('md', false)
       return { ok: false, needsLogin: Boolean(result?.needsLogin), site: 'md', error: result?.needsLogin ? 'MD Tools sign-in required in Accounts' : 'Timed out loading MD doc' }
@@ -436,6 +822,7 @@ function readMd(input) {
     return {
       ok: true,
       needsLogin: false,
+      autoLoggedIn,
       title: result.title || 'MD Spec',
       url: result.url || url,
       anchor: `${result.title} (${(result.text || '').length} chars)`,
@@ -447,6 +834,10 @@ function readMd(input) {
 
 function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) {
   return enqueueJob(async () => {
+    // Fast path: if Figma Personal Access Token is stored in safeStorage vault, fetch 2x PNG via Figma REST API
+    const apiResult = await captureFigmaViaApi({ url, outPath })
+    if (apiResult?.ok) return apiResult
+
     const win = getWorkerWindow()
     const current = win.webContents.getURL()
     const cleanTarget = String(url || '').replace(/[&?]t=[^&]+/g, '')
@@ -468,7 +859,9 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
         const cleaned = txt.replace(/Screenreader support for the board.*?\\n?/g, '').trim();
         const hasShare = !!document.querySelector('[data-testid*="share"], button[aria-label*="Share"], [class*="share_button"]');
         const hasLeft = cleaned.includes('Layers') || cleaned.includes('Pages') || cleaned.includes('Assets') || cleaned.includes('Design');
-        if (!hasCanvas || !hasLeft || (!hasShare && cleaned.length < 250)) return { ready: false };
+        const hasUiToggle = !!document.querySelector('button[aria-label="Show UI"], button[aria-label="Minimize UI"], button[aria-label*="UI"], [data-testid*="filename"], [class*="toolbar"]');
+        const hasFigmaTitle = /[-–]\\s*Figma\\s*$/i.test(document.title || '');
+        if (!hasCanvas || (!hasLeft && !hasShare && !hasUiToggle && !(hasFigmaTitle && cleaned.length > 0))) return { ready: false };
         return { ready: true, title: document.title, url: href };
       })()`,
       95000,
@@ -571,7 +964,7 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
   })
 }
 
-function checkLocalhost(url) {
+function checkLocalhost(url, opts = {}) {
   return enqueueJob(async () => {
     const win = getWorkerWindow()
     const consoleErrors = []
@@ -582,9 +975,26 @@ function checkLocalhost(url) {
       }
     }
     win.webContents.on('console-message', onConsole)
+    const origBounds = win.getContentBounds ? win.getContentBounds() : { width: 1280, height: 800 }
     try {
+      if (win.setContentSize) win.setContentSize(1280, 800)
       await navigateWorker(win, url, 10000)
       await sleep(1800)
+      let autoLoggedIn = false
+      const isStagingTarget = /scalably\.com/i.test(String(url || ''))
+      if (isStagingTarget) {
+        const needsStagingLogin = await win.webContents.executeJavaScript(
+          `location.href.toLowerCase().includes('/login') || Boolean(document.querySelector('input[type="password"]'))`,
+          true
+        ).catch(() => false)
+        if (needsStagingLogin) {
+          const attempt = await tryAutoLoginInWindow(win, 'staging', url)
+          if (attempt.ok) {
+            autoLoggedIn = true
+            await sleep(1800)
+          }
+        }
+      }
       const metrics = await win.webContents.executeJavaScript(
         `(() => ({
           title: document.title,
@@ -596,8 +1006,44 @@ function checkLocalhost(url) {
         }))()`,
         true
       )
-      return { ok: true, ...metrics, consoleErrors }
+
+      // Opt-in Mobile QA (390x844) — ONLY runs when explicitly requested (opts.checkMobile === true) for mobile/responsive tasks
+      let mobile = null
+      if (opts.checkMobile === true && win.setContentSize) {
+        try {
+          win.setContentSize(390, 844)
+          await sleep(600)
+          mobile = await win.webContents.executeJavaScript(
+            `(() => {
+              const vw = document.documentElement.clientWidth || 390;
+              const sw = document.documentElement.scrollWidth || vw;
+              const mainEl = document.querySelector('main') || document.querySelector('[class*="container"]') || document.body;
+              const cs = mainEl ? getComputedStyle(mainEl) : null;
+              const padL = cs ? parseFloat(cs.paddingLeft || '0') : 0;
+              const padR = cs ? parseFloat(cs.paddingRight || '0') : 0;
+              const controls = [...document.querySelectorAll('button, input, select, a[role="button"]')].filter((el) => {
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 && r.top >= 0 && r.top < 1200;
+              });
+              const clippedCount = controls.filter((el) => el.getBoundingClientRect().right > vw + 4).length;
+              return {
+                viewportWidth: vw,
+                scrollWidth: sw,
+                overflowX: sw > vw + 2,
+                containerPaddingX: Math.round(padL + padR),
+                clippedCount
+              };
+            })()`,
+            true
+          )
+        } catch { }
+      }
+
+      return { ok: true, autoLoggedIn, ...metrics, ...(mobile ? { mobile } : {}), consoleErrors }
     } finally {
+      if (win.setContentSize && !win.isDestroyed()) {
+        try { win.setContentSize(origBounds.width || 1280, origBounds.height || 800) } catch { }
+      }
       win.webContents.removeListener('console-message', onConsole)
     }
   })
@@ -737,29 +1183,87 @@ const WATCH_POLL_MS = 2500
 const WATCH_BUFFER_MAX = 120
 const watchers = new Map()
 
+function getDiscordCursorsPath() {
+  return path.join(app.getPath('userData'), 'discord-cursors.json')
+}
+
+function extractSnowflakeBigInt(rawId) {
+  const m = String(rawId || '').match(/(\d{15,22})$/)
+  try { return m ? BigInt(m[1]) : 0n } catch { return 0n }
+}
+
+function readDiscordCursors() {
+  try {
+    const file = getDiscordCursorsPath()
+    if (!fs.existsSync(file)) return {}
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveDiscordCursor(key, messageId) {
+  const sf = extractSnowflakeBigInt(messageId)
+  if (!key || sf <= 0n) return
+  try {
+    const cursors = readDiscordCursors()
+    const prev = extractSnowflakeBigInt(cursors[key])
+    if (sf <= prev) return
+    cursors[key] = sf.toString()
+    const file = getDiscordCursorsPath()
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, JSON.stringify(cursors, null, 2), 'utf8')
+  } catch { }
+}
+
 const WATCH_SCRIPT = `(() => {
   const discordImages = ${DISCORD_IMAGES_FN};
   const href = location.href;
   if (href.includes('/login') || document.querySelector('input[name="email"], input[name="password"]')) return { needsLogin: true, url: href };
   const nodes = [...document.querySelectorAll('li[id^="chat-messages-"]')];
   if (!nodes.length) return { ready: false, url: href };
+  const pathParts = href.split('?')[0].split('/').filter(Boolean);
+  const chIdx = pathParts.indexOf('channels');
+  const baseChanUrl = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? ('https://discord.com/channels/' + pathParts[chIdx + 1] + '/' + pathParts[chIdx + 2]) : '';
   const msgs = nodes.slice(-50).map((li) => {
     const timeEl = li.querySelector('time');
+    const ownContentEl = [...li.querySelectorAll('[id^="message-content-"]')].find((el) => !el.closest('[id^="message-reply-context-"]') && !el.closest('[id^="message-accessories-"]'));
+    const ownText = ownContentEl?.innerText?.trim() || '';
+    const fwdEls = [...li.querySelectorAll('[id^="message-accessories-"] [class*="markup"], [class*="messageSnapshot"] [class*="markup"], [class*="embedTitle"], [class*="embedDescription"]')].filter((el) => el !== ownContentEl && !el.closest('[id^="message-reply-context-"]'));
+    const fwdParts = [];
+    for (const fe of fwdEls) {
+      const t = (fe.innerText || '').trim();
+      if (t && t !== ownText && !fwdParts.includes(t)) fwdParts.push(t);
+    }
+    const contentText = [ownText, fwdParts.length ? ('[Chuyển tiếp] ' + fwdParts.join(' | ')) : ''].filter(Boolean).join('\\n');
+    const replyBox = li.querySelector('[id^="message-reply-context-"]');
+    const replyTo = replyBox?.querySelector('[class*="username"]')?.textContent?.trim() || '';
+    const replyContentEl = replyBox?.querySelector('[id^="message-content-"], [class*="repliedTextContent"], [class*="repliedTextPreview"]');
+    const replyToText = replyContentEl?.innerText?.trim() || '';
+    const replyIdPart = String(replyContentEl?.id || '').split('-').pop() || '';
+    const replyToId = /^[0-9]{15,22}$/.test(replyIdPart) ? replyIdPart : '';
+    const replyToUrl = (replyToId && baseChanUrl) ? (baseChanUrl + '/' + replyToId) : '';
     return {
       id: li.id.replace('chat-messages-', ''),
       author: li.querySelector('h3 span[class*="username"]')?.textContent?.trim() || '',
       time: timeEl?.getAttribute('datetime') || '',
       timeLabel: timeEl?.getAttribute('aria-label') || '',
-      text: li.querySelector('[id^="message-content-"]')?.innerText?.trim() || '',
+      text: contentText,
       images: discordImages(li),
       mentioned: /mentioned/.test(li.className) || !!li.querySelector('[class*="mentioned"]'),
-      replyTo: li.querySelector('[id^="message-reply-context-"] [class*="username"]')?.textContent?.trim() || ''
+      replyTo,
+      ...(replyToText ? { replyToText: replyToText.slice(0, 220) } : {}),
+      ...(replyToId ? { replyToId } : {}),
+      ...(replyToUrl ? { replyToUrl } : {})
     };
   });
   return { ready: true, url: href, title: document.title, messages: msgs };
 })()`
 
 function watchStatus(w) {
+  const lastMsg = w.messages.length ? w.messages[w.messages.length - 1] : null
+  const lastSnowflake = lastMsg ? String(lastMsg.id || '').split('-').pop() : ''
   return {
     key: w.key,
     state: w.state,
@@ -768,6 +1272,7 @@ function watchStatus(w) {
     url: w.url,
     resolvedUrl: w.resolvedUrl,
     count: w.messages.length,
+    lastMessageId: /^\d{15,22}$/.test(lastSnowflake) ? lastSnowflake : '',
     lastMessageAt: w.lastMessageAt
   }
 }
@@ -862,9 +1367,13 @@ async function pollWatcher(w) {
       else m.author = lastAuthor
     }
     const firstLoad = w.state !== 'live'
+    const savedCursor = firstLoad ? extractSnowflakeBigInt(readDiscordCursors()[w.key]) : 0n
     const fresh = []
     const byId = new Map(w.messages.map((m) => [m.id, m]))
+    let maxSnowflake = savedCursor
     for (const m of res.messages) {
+      const mSf = extractSnowflakeBigInt(m.id)
+      if (mSf > maxSnowflake) maxSnowflake = mSf
       if (w.seen.has(m.id)) {
         // Attachments render after the text, so a message seen earlier may only now have its images.
         const known = byId.get(m.id)
@@ -873,8 +1382,14 @@ async function pollWatcher(w) {
       }
       w.seen.add(m.id)
       w.messages.push(m)
-      if (!firstLoad) fresh.push(m)
+      if (!firstLoad) {
+        fresh.push(m)
+      } else if (savedCursor > 0n && mSf > savedCursor) {
+        // Offline catch-up: message arrived while SCALVIS was closed!
+        fresh.push({ ...m, catchup: true })
+      }
     }
+    if (maxSnowflake > 0n) saveDiscordCursor(w.key, maxSnowflake.toString())
     if (w.messages.length > WATCH_BUFFER_MAX) w.messages.splice(0, w.messages.length - WATCH_BUFFER_MAX)
     if (w.seen.size > WATCH_BUFFER_MAX * 4) w.seen = new Set(w.messages.map((m) => m.id))
     if (firstLoad) {
@@ -883,7 +1398,7 @@ async function pollWatcher(w) {
     }
     for (const m of fresh) {
       w.lastMessageAt = new Date().toISOString()
-      w.onEvent?.({ type: 'message', key: w.key, message: m })
+      w.onEvent?.({ type: 'message', key: w.key, message: m, catchup: Boolean(m.catchup) })
     }
   } finally {
     w.polling = false
@@ -963,10 +1478,259 @@ function listDiscordWatches() {
 }
 
 function destroyHeadlessWorker() {
+  stopDiscordKeepAlive()
   stopAllDiscordWatches()
   try {
     if (workerWin && !workerWin.isDestroyed()) workerWin.destroy()
   } catch { }
+}
+
+async function reactDiscordMessage({ url, emoji = '😇' }) {
+  return enqueueJob(async () => {
+    const targetUrl = String(url || '').trim()
+    if (!/discord\.com\/channels\//i.test(targetUrl)) {
+      return { ok: false, error: 'Discord message URL is required' }
+    }
+    const win = getWorkerWindow()
+    await navigateWorker(win, targetUrl, 18000)
+
+    const msgIdMatch = targetUrl.split('?')[0].match(/(\d{15,22})$/)
+    const targetId = msgIdMatch ? msgIdMatch[1] : ''
+
+    const buildFindLiHelpers = () => `
+      const tid = ${JSON.stringify(targetId)};
+      const targetEmoji = ${JSON.stringify(emoji)};
+      const findTargetLi = () => {
+        const nodes = [...document.querySelectorAll('li[id^="chat-messages-"]')];
+        return tid
+          ? nodes.find((n) => n.id.endsWith('-' + tid) || n.id === 'chat-messages-' + tid)
+          : nodes[nodes.length - 1];
+      };
+      const isToolbarEl = (el) => Boolean(
+        el.closest('[class*="buttonContainer"], [class*="buttonsInner"], [class*="popover"], [role="toolbar"], [aria-label="Message Actions"]')
+      );
+      const matchesTargetEmoji = (el) => {
+        const img = el.tagName === 'IMG' ? el : el.querySelector('img');
+        const text = [
+          el.getAttribute('aria-label') || '',
+          el.getAttribute('alt') || '',
+          el.getAttribute('data-name') || '',
+          img?.getAttribute('alt') || '',
+          img?.getAttribute('aria-label') || '',
+          img?.getAttribute('data-name') || '',
+          el.textContent || ''
+        ].join(' ');
+        return text.includes(targetEmoji) || /\\binnocent\\b|:innocent:/i.test(text);
+      };
+      const getReactionPillOnLi = (li) => {
+        if (!li) return null;
+        const pills = [...li.querySelectorAll('[id^="message-accessories-"] [class*="reaction"], [class*="reactions"] [class*="reaction"]')].filter((el) => {
+          if (isToolbarEl(el)) return false;
+          const cls = String(el.className || '');
+          // Skip outer reactions wrapper; keep individual reaction pill / inner button
+          if (/\\breactions[_\\s-]|^reactions$/i.test(cls) && !/reactionInner|reactionMe/i.test(cls)) return false;
+          return matchesTargetEmoji(el);
+        });
+        return pills[0] || null;
+      };
+      const isReactedByMe = (pill) => {
+        if (!pill) return false;
+        const host = pill.closest('[class*="reaction"]') || pill;
+        const btn = host.matches('[role="button"], button') ? host : host.querySelector('[role="button"], button');
+        const cls = String(host.className || '') + ' ' + String(pill.className || '');
+        if (/reactionMe/i.test(cls)) return true;
+        if (btn && btn.getAttribute('aria-pressed') === 'true') return true;
+        return false;
+      };
+    `
+
+    const verifyReactedOnLi = async (waitMs = 1000) => {
+      for (let i = 0; i < 4; i++) {
+        await sleep(i === 0 ? waitMs : 450)
+        const v = await win.webContents.executeJavaScript(`(() => {
+          ${buildFindLiHelpers()}
+          const li = findTargetLi();
+          if (!li) return { ok: false, reason: 'li-missing' };
+          const pill = getReactionPillOnLi(li);
+          if (!pill) return { ok: false, reason: 'no-pill' };
+          return { ok: true, byMe: isReactedByMe(pill) };
+        })()`, true)
+        if (v?.ok) return v
+      }
+      return { ok: false, reason: 'not-verified' }
+    }
+
+    // Wait up to 8s for Discord Web to hydrate and scroll to the target message
+    let prep = null
+    for (let attempt = 0; attempt < 16; attempt++) {
+      await sleep(500)
+      const check = await win.webContents.executeJavaScript(`(() => {
+        const href = location.href.toLowerCase();
+        const needsLogin = href.includes('/login') || Boolean(document.querySelector('input[type="password"]'));
+        if (needsLogin) return { needsLogin: true };
+        ${buildFindLiHelpers()}
+        const li = findTargetLi();
+        if (!li) return { found: false, count: document.querySelectorAll('li[id^="chat-messages-"]').length };
+        li.scrollIntoView({ block: 'center' });
+        const pill = getReactionPillOnLi(li);
+        if (pill && isReactedByMe(pill)) return { found: true, already: true };
+        const r = li.getBoundingClientRect();
+        return {
+          found: true,
+          already: false,
+          hasOtherPill: Boolean(pill),
+          x: Math.round(r.left + Math.min(180, Math.max(40, r.width * 0.4))),
+          y: Math.round(r.top + Math.min(28, Math.max(12, r.height * 0.4)))
+        };
+      })()`, true)
+      if (check?.needsLogin) {
+        return { ok: false, needsLogin: true, error: 'Discord Web chưa đăng nhập trong Accounts' }
+      }
+      if (check?.found) {
+        prep = check
+        break
+      }
+    }
+
+    if (!prep?.found) return { ok: false, error: `Không tìm thấy tin nhắn ${targetId || '(cuối)'} trên trang Discord` }
+    if (prep.already) return { ok: true, alreadyReacted: true }
+
+    // Fast path: someone else already reacted with the same emoji on THIS message -> click that pill to join
+    if (prep.hasOtherPill) {
+      await win.webContents.executeJavaScript(`(() => {
+        ${buildFindLiHelpers()}
+        const li = findTargetLi();
+        const pill = getReactionPillOnLi(li);
+        if (pill && !isReactedByMe(pill)) {
+          const btn = pill.matches('[role="button"], button') ? pill : (pill.querySelector('[role="button"], button') || pill);
+          btn.click();
+        }
+      })()`, true)
+      const v = await verifyReactedOnLi(900)
+      if (v.ok && v.byMe) return { ok: true, reacted: true, verified: true, method: 'existing-pill' }
+    }
+
+    const pickEmojiInPicker = async () => {
+      await sleep(650)
+      const searchOk = await win.webContents.executeJavaScript(`(() => {
+        const inp = document.querySelector('[id*="emoji-picker"] input, [class*="emojiPicker"] input, input[placeholder*="emoji" i], input[aria-label*="emoji" i], input[placeholder*="Tìm" i]');
+        if (!inp) return false;
+        inp.focus();
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+        if (setter) setter.call(inp, 'innocent');
+        else inp.value = 'innocent';
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      })()`, true)
+      if (!searchOk) {
+        for (const ch of 'innocent') {
+          win.webContents.sendInputEvent({ type: 'char', keyCode: ch })
+        }
+      }
+      await sleep(750)
+      const picked = await win.webContents.executeJavaScript(`(() => {
+        const root = document.querySelector('[id*="emoji-picker"], [class*="emojiPicker"], [role="dialog"]') || document;
+        const items = [...root.querySelectorAll('[role="gridcell"] button, [class*="emojiItem"] button, [data-type="emoji"], button[data-name]')];
+        const item = items.find((b) => {
+          const img = b.querySelector('img');
+          const s = (b.getAttribute('aria-label') || '') + ' ' + (img?.getAttribute('alt') || '') + ' ' + (b.dataset?.name || '');
+          return /\\binnocent\\b|:innocent:/i.test(s) || s.includes(${JSON.stringify(emoji)});
+        });
+        if (item) { item.click(); return true; }
+        return false;
+      })()`, true)
+      return Boolean(picked)
+    }
+
+    // Path A: Hover THIS message row (li) and click quick reaction or Add Reaction button INSIDE li ONLY
+    await win.webContents.executeJavaScript(`(() => {
+      ${buildFindLiHelpers()}
+      const li = findTargetLi();
+      if (li) {
+        li.scrollIntoView({ block: 'center' });
+        const r = li.getBoundingClientRect();
+        const cx = Math.round(r.left + Math.min(180, Math.max(40, r.width * 0.4)));
+        const cy = Math.round(r.top + Math.min(28, Math.max(12, r.height * 0.4)));
+        li.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: cx, clientY: cy }));
+        li.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false, clientX: cx, clientY: cy }));
+        li.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: cx, clientY: cy }));
+      }
+    })()`, true)
+    win.webContents.sendInputEvent({ type: 'mouseMove', x: prep.x, y: prep.y })
+    await sleep(650)
+
+    const clickedDirect = await win.webContents.executeJavaScript(`(() => {
+      ${buildFindLiHelpers()}
+      const li = findTargetLi();
+      if (!li) return 'no-li';
+      // Scope strictly to buttons INSIDE li's action toolbar (never other messages!)
+      const toolbar = li.querySelector('[class*="buttonContainer"], [class*="buttonsInner"], [aria-label="Message Actions"]') || li;
+      const btns = [...toolbar.querySelectorAll('[role="button"], button')].filter((b) => !b.closest('[id^="message-accessories-"]'));
+      const direct = btns.find((b) => matchesTargetEmoji(b));
+      if (direct) { direct.click(); return 'direct'; }
+      const addBtn = btns.find((b) => /add reaction|thêm biểu cảm|thêm cảm xúc|thả cảm xúc|react/i.test(b.getAttribute('aria-label') || ''));
+      if (addBtn) { addBtn.click(); return 'picker'; }
+      return 'none';
+    })()`, true)
+
+    if (clickedDirect === 'direct') {
+      const v = await verifyReactedOnLi(950)
+      if (v.ok) return { ok: true, reacted: true, verified: true, method: 'hover-direct' }
+    }
+    if (clickedDirect === 'picker' && await pickEmojiInPicker()) {
+      const v = await verifyReactedOnLi(950)
+      if (v.ok) return { ok: true, reacted: true, verified: true, method: 'hover-picker' }
+    }
+
+    // Close any stray menu/picker before Path B
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+    await sleep(250)
+
+    // Path B: Right-click context menu on THIS message (works reliably even in offscreen/hidden Electron window)
+    const ctxCoords = await win.webContents.executeJavaScript(`(() => {
+      ${buildFindLiHelpers()}
+      const li = findTargetLi();
+      if (!li) return null;
+      li.scrollIntoView({ block: 'center' });
+      const target = li.querySelector('[id^="message-content-"]') || li;
+      const r = target.getBoundingClientRect();
+      const cx = Math.round(r.left + Math.min(140, Math.max(20, r.width * 0.35)));
+      const cy = Math.round(r.top + Math.min(20, Math.max(8, r.height * 0.4)));
+      target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: cx, clientY: cy }));
+      return { cx, cy };
+    })()`, true)
+    await sleep(600)
+
+    const ctxResult = await win.webContents.executeJavaScript(`(() => {
+      const menu = document.querySelector('[role="menu"]');
+      if (!menu) return 'no-menu';
+      const quick = [...menu.querySelectorAll('button, [role="menuitem"]')].find((el) => {
+        const img = el.querySelector('img');
+        const s = (el.getAttribute('aria-label') || '') + ' ' + (el.textContent || '') + ' ' + (img?.getAttribute('alt') || '');
+        return s.includes(${JSON.stringify(emoji)}) || /\\binnocent\\b|:innocent:/i.test(s);
+      });
+      if (quick) { quick.click(); return 'direct'; }
+      const addItem = menu.querySelector('[id*="add-reaction"], [id*="reaction"]') ||
+        [...menu.querySelectorAll('[role="menuitem"]')].find((el) => /add reaction|thêm biểu cảm|thêm cảm xúc|thả cảm xúc|biểu cảm/i.test(el.textContent || ''));
+      if (addItem) { addItem.click(); return 'picker'; }
+      return 'no-item';
+    })()`, true)
+
+    if (ctxResult === 'direct') {
+      const v = await verifyReactedOnLi(950)
+      if (v.ok) return { ok: true, reacted: true, verified: true, method: 'ctx-direct' }
+    }
+    if (ctxResult === 'picker' && await pickEmojiInPicker()) {
+      const v = await verifyReactedOnLi(950)
+      if (v.ok) return { ok: true, reacted: true, verified: true, method: 'ctx-picker' }
+    }
+
+    return {
+      ok: false,
+      error: `Không xác minh được biểu cảm ${emoji} xuất hiện trên tin nhắn ${targetId || '(cuối)'} (hover=${clickedDirect}, ctx=${ctxResult}, coords=${ctxCoords ? `${ctxCoords.cx},${ctxCoords.cy}` : 'none'})`
+    }
+  })
 }
 
 module.exports = {
@@ -974,6 +1738,7 @@ module.exports = {
   readMd,
   captureFigma,
   checkLocalhost,
+  reactDiscordMessage,
   checkAccounts,
   verifyAccountsHeadless,
   openLoginWindow,
@@ -983,6 +1748,12 @@ module.exports = {
   stopAllDiscordWatches,
   getDiscordWatch,
   listDiscordWatches,
+  getVaultStatus,
+  saveVaultEntry,
+  pingDiscordKeepAlive,
+  startDiscordKeepAlive,
+  stopDiscordKeepAlive,
+  _parseFigmaUrl: parseFigmaUrl,
   _captureUrlPng: (url, outPath) => enqueueJob(async () => {
     const win = getWorkerWindow()
     await navigateWorker(win, url, 10000)

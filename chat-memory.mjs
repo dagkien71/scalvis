@@ -64,23 +64,51 @@ function clip(text, max) {
   return `${text.slice(0, head)}\n…[rút gọn]…\n${text.slice(-(max - head))}`
 }
 
+const DETAILS_SPLIT_RE = /\r?\n[ \t]*---DETAILS---[ \t]*\r?\n/i
+
 // Newest turns first until the budget runs out, then printed oldest → newest.
-export function formatTranscript(turns, { maxChars = 9000, maxTurnChars = 1800 } = {}) {
+// Older turns automatically compress anything below ---DETAILS--- so the AI keeps
+// key decisions/task codes/commits without burning tokens on old verbose logs.
+export function formatTranscript(turns, { maxChars = 9000, maxTurnChars = 1800, keepDetailsForRecent = 4 } = {}) {
+  const list = turns || []
   const picked = []
   let used = 0
-  for (let i = (turns || []).length - 1; i >= 0; i--) {
-    const t = turns[i]
-    const body = clip(String(t.text || ''), maxTurnChars)
+  for (let i = list.length - 1; i >= 0; i--) {
+    const t = list[i]
+    let rawBody = String(t.text || '')
+    const isOld = i < list.length - keepDetailsForRecent
+    if (isOld && DETAILS_SPLIT_RE.test(rawBody)) {
+      const [summary] = rawBody.split(DETAILS_SPLIT_RE)
+      rawBody = `${summary.trim()}\n[chi tiết kỹ thuật đã nén]`
+    }
+    const body = clip(rawBody, maxTurnChars)
     const who = t.role === 'user' ? 'USER' : `SCALVIS${t.model ? ` (${t.engine || 'agent'} · ${t.model})` : ''}`
     const line = `${who}: ${body}`
     if (used + line.length > maxChars && picked.length) break
     picked.unshift(line)
     used += line.length
   }
-  return { text: picked.join('\n\n'), shown: picked.length, total: (turns || []).length }
+  return { text: picked.join('\n\n'), shown: picked.length, total: list.length }
 }
 
-// Resuming a CLI session is only safe when it was created by the same engine and model.
-export function canResume(session, { conversationId, engine, model }) {
-  return Boolean(conversationId && session?.conversationId === conversationId && session.engine === engine && session.model === model)
+// Resuming a CLI session is only safe when it was created by the same engine and model,
+// AND has not grown past the turn/token ceiling (prevents 1M+ token runaway contexts).
+export const DEFAULT_MAX_SESSION_TURNS = 14
+export const DEFAULT_MAX_SESSION_INPUT_TOKENS = 180000
+
+export function canResume(
+  session,
+  {
+    conversationId,
+    engine,
+    model,
+    maxTurns = DEFAULT_MAX_SESSION_TURNS,
+    maxInputTokens = DEFAULT_MAX_SESSION_INPUT_TOKENS
+  }
+) {
+  if (!conversationId || session?.conversationId !== conversationId) return false
+  if (session.engine !== engine || session.model !== model) return false
+  if (maxTurns > 0 && Number(session.turnCount || 0) >= maxTurns) return false
+  if (maxInputTokens > 0 && Number(session.lastInputTokens || 0) >= maxInputTokens) return false
+  return true
 }
