@@ -1,0 +1,71 @@
+name: Build macOS DMG
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'electron-main.cjs'
+      - 'electron-headless.cjs'
+      - 'server.mjs'
+      - '*.mjs'
+      - 'public/**'
+      - 'assets/**'
+      - '.github/workflows/build-mac.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test suite on macOS
+        run: npm test
+
+      - name: Build macOS DMG & ZIP (arm64 + x64)
+        run: npx electron-builder --mac --arm64 --x64 --publish never
+
+      - name: List generated artifacts
+        run: ls -lh dist/*.dmg dist/*.zip
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SCALVIS-macOS
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          retention-days: 30
+
+      - name: Publish macOS build to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          TAG="v${VER}-mac"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.dmg dist/*.zip --clobber
+          else
+            gh release create "$TAG" dist/*.dmg dist/*.zip \
+              --title "SCALVIS v${VER} (macOS)" \
+              --notes "Unsigned macOS builds for Apple Silicon (\`arm64\`) and Intel (\`x64\`). On first launch, run \`xattr -cr /Applications/SCALVIS.app\` (or Right-click -> Open) to bypass Gatekeeper."
+          fi

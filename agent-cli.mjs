@@ -29,7 +29,10 @@ export function resolveCodexCli(configured = '', { env = process.env, platform =
       path.join(dir, exeName), path.join(dir, 'bin', exeName),
       path.join(dir, 'node_modules', '@openai', 'codex', 'bin', exeName),
       path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-x64', 'vendor', 'x86_64-pc-windows-msvc', 'bin', exeName),
-      path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-arm64', 'vendor', 'aarch64-pc-windows-msvc', 'bin', exeName)
+      path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-win32-arm64', 'vendor', 'aarch64-pc-windows-msvc', 'bin', exeName),
+      path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-darwin-arm64', 'vendor', 'aarch64-apple-darwin', 'bin', exeName),
+      path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-darwin-x64', 'vendor', 'x86_64-apple-darwin', 'bin', exeName),
+      path.join(dir, 'node_modules', '@openai', 'codex', 'node_modules', '@openai', 'codex-linux-x64', 'vendor', 'x86_64-unknown-linux-musl', 'bin', exeName)
     ]
     return tries.find(isExe) || ''
   }
@@ -44,8 +47,12 @@ export function resolveCodexCli(configured = '', { env = process.env, platform =
   if (env.APPDATA) roots.push(path.join(env.APPDATA, 'npm'))
   if (env.npm_config_prefix) roots.push(env.npm_config_prefix)
   if (env.LOCALAPPDATA) roots.push(path.join(env.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'), path.join(env.LOCALAPPDATA, 'Programs', 'Codex'))
+  if (platform !== 'win32') roots.push('/opt/homebrew/bin', '/usr/local/bin')
   const home = env.USERPROFILE || env.HOME
-  if (home) roots.push(path.join(home, '.codex', 'bin'), path.join(home, 'AppData', 'Roaming', 'npm'))
+  if (home) {
+    roots.push(path.join(home, '.codex', 'bin'), path.join(home, '.local', 'bin'), path.join(home, '.npm-global', 'bin'))
+    if (platform === 'win32') roots.push(path.join(home, 'AppData', 'Roaming', 'npm'))
+  }
   for (const root of roots) { const found = fromDir(root); if (found) return { exe: found, path: found, source: 'default' } }
   for (const dir of String(env.PATH || env.Path || '').split(path.delimiter)) {
     const found = fromDir(dir)
@@ -124,35 +131,75 @@ function versionKey(name) {
   return `${y}${m.padStart(2, '0')}${d.padStart(2, '0')}${stamp.padEnd(6, '0')}`
 }
 
-// The cursor-agent launcher is a .cmd/.ps1 wrapper; spawn its bundled node.exe + index.js directly so the
-// prompt never goes through cmd.exe quoting.
-export function resolveCursorAgent(configured = '', { localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local') } = {}) {
+// The cursor-agent launcher is a .cmd/.ps1 wrapper on Windows (or shell wrapper on macOS/Linux);
+// spawn its bundled node + index.js directly when present so prompts never go through shell quoting,
+// or fall back to the native `cursor-agent` binary on macOS/Linux.
+export function resolveCursorAgent(
+  configured = '',
+  {
+    localAppData = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'),
+    home = os.homedir(),
+    env = process.env,
+    platform = process.platform
+  } = {}
+) {
+  const isWin = platform === 'win32'
+  const nodeName = isWin ? 'node.exe' : 'node'
+  const nativeName = isWin ? 'cursor-agent.exe' : 'cursor-agent'
+  const isFile = (p) => {
+    try { return fs.statSync(p).isFile() } catch { return false }
+  }
   const roots = []
   if (configured && fs.existsSync(configured)) {
     roots.push(fs.statSync(configured).isDirectory() ? configured : path.dirname(configured))
   }
-  roots.push(path.join(localAppData, 'cursor-agent'))
+  if (isWin) {
+    roots.push(path.join(localAppData, 'cursor-agent'))
+  } else {
+    if (home) {
+      roots.push(
+        path.join(home, '.local', 'share', 'cursor-agent'),
+        path.join(home, '.cursor-agent'),
+        path.join(home, '.local', 'bin')
+      )
+    }
+    if (env.XDG_DATA_HOME) roots.push(path.join(env.XDG_DATA_HOME, 'cursor-agent'))
+    roots.push('/opt/homebrew/bin', '/usr/local/bin')
+  }
   for (const root of roots) {
-    if (fs.existsSync(path.join(root, 'node.exe')) && fs.existsSync(path.join(root, 'index.js'))) {
-      return { node: path.join(root, 'node.exe'), script: path.join(root, 'index.js'), version: path.basename(root) }
+    if (isFile(path.join(root, nodeName)) && isFile(path.join(root, 'index.js'))) {
+      return { node: path.join(root, nodeName), script: path.join(root, 'index.js'), version: path.basename(root) }
     }
     const versionsDir = path.join(root, 'versions')
-    if (!fs.existsSync(versionsDir)) continue
-    const latest = fs.readdirSync(versionsDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && VERSION_DIR_RE.test(d.name))
-      .map((d) => d.name)
-      .sort((a, b) => versionKey(b).localeCompare(versionKey(a)))
-      .find((name) => fs.existsSync(path.join(versionsDir, name, 'node.exe')) || fs.existsSync(path.join(versionsDir, name, 'index.js')))
-    if (!latest) continue
-    const dir = path.join(versionsDir, latest)
-    const node = fs.existsSync(path.join(dir, 'node.exe')) ? path.join(dir, 'node.exe') : process.execPath
-    return { node, script: path.join(dir, 'index.js'), version: latest }
+    if (fs.existsSync(versionsDir)) {
+      const latest = fs.readdirSync(versionsDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && VERSION_DIR_RE.test(d.name))
+        .map((d) => d.name)
+        .sort((a, b) => versionKey(b).localeCompare(versionKey(a)))
+        .find((name) => isFile(path.join(versionsDir, name, nodeName)) || isFile(path.join(versionsDir, name, 'index.js')))
+      if (latest) {
+        const dir = path.join(versionsDir, latest)
+        const node = isFile(path.join(dir, nodeName)) ? path.join(dir, nodeName) : process.execPath
+        return { node, script: path.join(dir, 'index.js'), version: latest }
+      }
+    }
+    if (!isWin && isFile(path.join(root, nativeName))) {
+      return { node: path.join(root, nativeName), script: '', version: 'native' }
+    }
+  }
+  if (!isWin) {
+    for (const dir of String(env.PATH || '').split(path.delimiter)) {
+      if (!dir) continue
+      const candidate = path.join(dir, nativeName)
+      if (isFile(candidate)) return { node: candidate, script: '', version: 'path' }
+    }
   }
   return null
 }
 
 export function buildCursorArgs({ script, model, mode = 'auto', allowTools = true, conversationId = '', prompt }) {
-  const args = [script, '-p', '--output-format', 'stream-json', '--stream-partial-output', '--trust']
+  const args = script ? [script] : []
+  args.push('-p', '--output-format', 'stream-json', '--stream-partial-output', '--trust')
   if (model) args.push('--model', model)
   if (!allowTools) args.push('--mode', 'ask')
   else if (mode === 'plan') args.push('--mode', 'plan')
@@ -162,9 +209,13 @@ export function buildCursorArgs({ script, model, mode = 'auto', allowTools = tru
   return args
 }
 
-export function buildCursorEnv(baseEnv = process.env) {
+export function buildCursorEnv(baseEnv = process.env, { platform = process.platform, home = os.homedir() } = {}) {
   const env = { ...baseEnv, CURSOR_INVOKED_AS: 'cursor-agent' }
-  if (!env.NODE_COMPILE_CACHE && env.LOCALAPPDATA) env.NODE_COMPILE_CACHE = path.join(env.LOCALAPPDATA, 'cursor-compile-cache')
+  if (!env.NODE_COMPILE_CACHE) {
+    if (env.LOCALAPPDATA) env.NODE_COMPILE_CACHE = path.join(env.LOCALAPPDATA, 'cursor-compile-cache')
+    else if (platform === 'darwin' && home) env.NODE_COMPILE_CACHE = path.join(home, 'Library', 'Caches', 'cursor-compile-cache')
+    else if (home) env.NODE_COMPILE_CACHE = path.join(env.XDG_CACHE_HOME || path.join(home, '.cache'), 'cursor-compile-cache')
+  }
   return env
 }
 
@@ -363,12 +414,14 @@ export function resolveOpencodeCli(configured = '', { env = process.env, platfor
     roots.push(path.join(env.LOCALAPPDATA, 'opencode'))
     roots.push(path.join(env.LOCALAPPDATA, 'npm'))
   }
+  if (!isWin) roots.push('/opt/homebrew/bin', '/usr/local/bin')
   const home = env.USERPROFILE || env.HOME
   if (home) {
     roots.push(path.join(home, '.opencode', 'bin'))
     roots.push(path.join(home, '.opencode'))
     roots.push(path.join(home, '.local', 'bin'))
-    roots.push(path.join(home, 'AppData', 'Roaming', 'npm'))
+    roots.push(path.join(home, '.npm-global', 'bin'))
+    if (isWin) roots.push(path.join(home, 'AppData', 'Roaming', 'npm'))
   }
   for (const root of roots) {
     const found = fromDir(root)

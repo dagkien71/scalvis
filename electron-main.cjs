@@ -100,6 +100,16 @@ if (!gotLock) {
   // console and Windows PowerShell exits at startup without running anything. A `cmd /c start "" /b`
   // trampoline gives it a hidden console and lets it outlive this process.
   function installUpdate({ installerPath } = {}) {
+    if (process.platform !== 'win32') {
+      // On macOS/Linux, open the downloaded .dmg/.zip/.AppImage so the user can drag SCALVIS.app to Applications.
+      if (installerPath && fs.existsSync(installerPath)) {
+        shell.openPath(installerPath).catch(() => {})
+      }
+      if (process.platform === 'darwin') {
+        setTimeout(() => shutdown(), 900)
+      }
+      return { ok: true, openedInstaller: Boolean(installerPath) }
+    }
     const q = (s) => String(s).replace(/'/g, "''")
     const scriptPath = path.join(os.tmpdir(), `scalvis-update-${Date.now()}.ps1`)
     const logPath = path.join(os.tmpdir(), 'scalvis-update.log')
