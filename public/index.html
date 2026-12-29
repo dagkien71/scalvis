@@ -35,8 +35,8 @@
       --amber-bg: #FFFBEB;
       --rose: #E11D48;
       --rose-bg: #FFF1F2;
-      --text: #1E293B;
-      --muted: #64748B;
+      --text: #0F172A;
+      --muted: #475569;
       --shadow-composer: 0 6px 24px rgba(54, 73, 155, 0.07);
     }
 
@@ -51,7 +51,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif;
+      font-size: 14.5px;
+      line-height: 1.55;
       color: var(--text);
       background: var(--bg-app);
       -webkit-font-smoothing: antialiased;
@@ -79,7 +81,7 @@
     /* Edge-to-Edge Desktop App Window */
     .app-frame {
       display: grid;
-      grid-template-rows: 48px minmax(0, 1fr);
+      grid-template-rows: 50px minmax(0, 1fr);
       width: 100%;
       height: 100%;
     }
@@ -6777,6 +6779,1132 @@
       display: flex;
       flex-direction: column;
     }
+
+    /* === SCALVIS Clean Button Layout (Original Light Theme) === */
+    .titlebar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+    .titlebar-right {
+      justify-content: flex-end;
+    }
+    .cmd-palette-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: 28px;
+      min-width: 220px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--bg-sidebar);
+      color: var(--muted);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .cmd-palette-trigger:hover {
+      border-color: var(--brand);
+      color: var(--text);
+    }
+    .cmd-palette-trigger kbd {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg-app);
+      color: var(--muted);
+    }
+    @media (max-width: 1120px) {
+      .cmd-palette-trigger { min-width: 140px; }
+      .cmd-palette-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px; }
+    }
+    @media (max-width: 820px) {
+      .titlebar { display: flex; justify-content: space-between; }
+      .cmd-palette-trigger { display: none; }
+    }
+
+    .view-tabs {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .view-tab {
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    .cmd-palette-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.36);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 13vh;
+      z-index: 9999;
+    }
+    .cmd-palette-backdrop.open { display: flex; }
+    .cmd-palette-box {
+      width: min(580px, 92vw);
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid #D0DAEC;
+      border-radius: 16px;
+      box-shadow: 0 28px 70px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .cmd-palette-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #FFFFFF;
+    }
+    .cmd-palette-search-icon {
+      color: var(--brand);
+      flex-shrink: 0;
+      display: inline-flex;
+      opacity: 0.85;
+    }
+    .cmd-palette-input {
+      flex: 1;
+      width: 100%;
+      padding: 4px 0 !important;
+      margin: 0 !important;
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      color: #0F172A !important;
+      font-size: 15.5px !important;
+      font-weight: 500;
+    }
+    .cmd-palette-input::placeholder { color: #94A3B8; font-weight: 400; }
+    .cmd-palette-esc {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      color: #64748B;
+      flex-shrink: 0;
+    }
+    .cmd-palette-list {
+      max-height: 360px;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cmd-palette-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1E293B;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .cmd-palette-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .cmd-palette-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .cmd-palette-item:hover,
+    .cmd-palette-item.selected {
+      background: #EEF2FF;
+      color: #36499B;
+    }
+    .cmd-palette-item:hover .cmd-palette-ico,
+    .cmd-palette-item.selected .cmd-palette-ico {
+      background: #FFFFFF;
+      border-color: #C7D2FE;
+    }
+    .cmd-palette-tag {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: #F1F5F9;
+      color: #475569;
+      font-family: 'JetBrains Mono', monospace;
+      flex-shrink: 0;
+    }
+    .cmd-palette-item.selected .cmd-palette-tag,
+    .cmd-palette-item:hover .cmd-palette-tag {
+      background: #E0E7FF;
+      color: #3730A3;
+    }
+    .cmd-palette-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      background: #F8FAFC;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: #64748B;
+    }
+    .cmd-palette-empty {
+      padding: 28px 16px;
+      text-align: center;
+      font-size: 13.5px;
+      color: #64748B;
+    }
+
+    /* === Typography & Readability Boost (Comfort Large) === */
+    body, .main-stage, .chat-scroll, .qa-stream, .tasks-scroll {
+      font-size: 15.5px !important;
+      line-height: 1.6;
+    }
+    .titlebar { padding: 0 16px; }
+    .app-name { font-size: 16px !important; }
+    .view-tab { font-size: 14px !important; font-weight: 600 !important; padding: 6px 12px !important; }
+    .btn-xs { font-size: 13px !important; }
+    .header-icon-dock .btn-xs { height: 28px !important; padding: 0 8px !important; min-height: 28px !important; }
+    .header-icon-dock .btn-xs svg, .icon-btn svg { flex-shrink: 0; }
+    .pill, .tab-badge { font-size: 13px !important; color: #1E293B; }
+    .pill-branch-hero, .pill-branch-hero * { color: #FFFFFF !important; }
+    .tasks-filter-tabs .filter-pill { font-size: 13.5px !important; height: 30px !important; padding: 0 12px !important; color: #1E293B; }
+    .nav-label, .sec-title { font-size: 13px !important; font-weight: 700 !important; color: #1E293B !important; }
+    .nav-item, .contact-item, .resource-item, .contact-name, .resource-title, .diff-row, .file-row {
+      font-size: 14px !important;
+      line-height: 1.45 !important;
+    }
+    .msg-card, .msg-card *, .task-card, .task-title, .task-desc, .esc-card, .pm-chip {
+      font-size: 15px !important;
+      line-height: 1.6 !important;
+    }
+    .pm-kpi-pill { font-size: 13.5px !important; padding: 5px 12px !important; }
+    .composer textarea, .composer-box textarea, input, select, .tb-search-input {
+      font-size: 15px !important;
+      line-height: 1.5 !important;
+    }
+    .cmd-palette-trigger { font-size: 13px !important; height: 32px !important; }
+    .branch-name-hero { font-size: 14.5px !important; }
+
+    /* === PM Live Summary Strip & Persistent Quick Bar === */
+    .pm-summary-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 16px;
+      background: #FAFBFD;
+      border-bottom: 1px solid var(--line);
+    }
+    .pm-kpi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: #FFFFFF;
+      color: #1E293B;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .pm-kpi-pill:hover { border-color: var(--brand); background: var(--bg-hover); }
+    .pm-kpi-pill.warn { color: #B45309; background: #FFFBEB; border-color: #FDE68A; }
+    .pm-kpi-pill.ok { color: #047857; background: #ECFDF5; border-color: #A7F3D0; }
+    .pm-kpi-pill.info { color: #4338CA; background: #EEF2FF; border-color: #C7D2FE; }
+    .pm-quick-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    /* === Full-Width Containers + Bounded Crisp Chat Bubbles (All 5 Roles) === */
+    #streamBox, #pmStreamBox, #baStreamBox, #qaStreamBox, #opsStreamBox {
+      width: 100% !important;
+      max-width: none !important;
+      padding: 16px 20px !important;
+      gap: 12px !important;
+      background: #FAFBFD !important;
+      align-items: stretch !important;
+    }
+    #chatInner {
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 12px !important;
+    }
+    #streamBox .msg-card,
+    #pmStreamBox .msg-card,
+    #baStreamBox .msg-card,
+    #qaStreamBox .msg-card,
+    #opsStreamBox .msg-card {
+      width: fit-content !important;
+      max-width: 78% !important;
+      align-self: flex-start !important;
+      background: #FFFFFF !important;
+      border: 1px solid #E2E8F0 !important;
+      border-radius: 4px 16px 16px 16px !important;
+      padding: 11px 16px !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+      color: #0F172A !important;
+      font-size: 14.5px !important;
+      line-height: 1.6 !important;
+    }
+    #streamBox .msg-card *,
+    #pmStreamBox .msg-card *,
+    #baStreamBox .msg-card *,
+    #qaStreamBox .msg-card *,
+    #opsStreamBox .msg-card * {
+      color: inherit;
+    }
+    #streamBox .msg-card.msg-user,
+    #pmStreamBox .msg-card.pm-msg-user,
+    #baStreamBox .msg-card.ba-msg-user,
+    #qaStreamBox .msg-card.qa-msg-user,
+    #opsStreamBox .msg-card.ops-msg-user,
+    #pmStreamBox .msg-card.msg-user,
+    #baStreamBox .msg-card.msg-user,
+    #qaStreamBox .msg-card.msg-user,
+    #opsStreamBox .msg-card.msg-user {
+      width: fit-content !important;
+      max-width: 70% !important;
+      align-self: flex-end !important;
+      margin-left: auto !important;
+      background: #EEF2FF !important;
+      border: 1px solid #C7D2FE !important;
+      border-radius: 16px 16px 4px 16px !important;
+      padding: 10px 16px !important;
+      box-shadow: 0 2px 8px rgba(54, 73, 155, 0.07) !important;
+      color: #0F172A !important;
+    }
+    #streamBox .msg-card.msg-user .msg-body,
+    #pmStreamBox .msg-card.pm-msg-user .msg-body,
+    #baStreamBox .msg-card.ba-msg-user .msg-body,
+    #qaStreamBox .msg-card.qa-msg-user .msg-body,
+    #opsStreamBox .msg-card.ops-msg-user .msg-body,
+    #streamBox .msg-card.msg-user .msg-status,
+    #pmStreamBox .msg-card.pm-msg-user .msg-status,
+    #baStreamBox .msg-card.ba-msg-user .msg-status,
+    #qaStreamBox .msg-card.qa-msg-user .msg-status,
+    #opsStreamBox .msg-card.ops-msg-user .msg-status {
+      color: #0F172A !important;
+    }
+    #streamBox .msg-card .msg-meta,
+    #pmStreamBox .msg-card .msg-meta,
+    #baStreamBox .msg-card .msg-meta,
+    #qaStreamBox .msg-card .msg-meta,
+    #opsStreamBox .msg-card .msg-meta {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', sans-serif !important;
+      font-size: 12.5px !important;
+      font-weight: 700 !important;
+      color: #36499B !important;
+      margin-bottom: 5px !important;
+    }
+    #streamBox .msg-card pre,
+    #pmStreamBox .msg-card pre,
+    #baStreamBox .msg-card pre,
+    #qaStreamBox .msg-card pre,
+    #opsStreamBox .msg-card pre {
+      background: #F1F5F9 !important;
+      border: 1px solid #E2E8F0 !important;
+      border-radius: 8px !important;
+      padding: 8px 12px !important;
+      min-height: 0 !important;
+      font-size: 13px !important;
+      line-height: 1.45 !important;
+      color: #1E293B !important;
+      margin: 6px 0 0 !important;
+      white-space: pre-wrap !important;
+    }
+    .dev-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 16px;
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .composer-dock {
+      width: 100% !important;
+      padding: 10px 20px 16px !important;
+      background: var(--bg-app) !important;
+      border-top: 1px solid var(--line);
+    }
+    .composer-shell, .composer-box,
+    .pm-composer-box, .ba-composer-box, .qa-composer-box, .ops-composer-box {
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      background: #FFFFFF !important;
+      border: 1.5px solid var(--line-strong) !important;
+      border-radius: 14px !important;
+      padding: 8px 12px !important;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+    }
+    .composer-shell:focus-within, .composer-box:focus-within,
+    .pm-composer-box:focus-within, .ba-composer-box:focus-within, .qa-composer-box:focus-within, .ops-composer-box:focus-within {
+      background: #FFFFFF !important;
+      border-color: var(--brand) !important;
+      box-shadow: 0 4px 16px rgba(54, 73, 155, 0.12) !important;
+    }
+    .composer-shell .quick-row:empty { display: none !important; }
+    .prompt-row {
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+    }
+    .prompt-row textarea {
+      flex: 1 !important;
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      outline: none !important;
+      resize: none !important;
+      padding: 6px 4px !important;
+      min-height: 36px !important;
+      max-height: 150px !important;
+    }
+    .prompt-row .btn-ai-send {
+      height: 36px !important;
+      padding: 0 16px !important;
+      border-radius: 10px !important;
+      font-size: 13.5px !important;
+      font-weight: 600 !important;
+      background: var(--brand) !important;
+      border: none !important;
+      color: #FFFFFF !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      flex-shrink: 0 !important;
+    }
+    .chat-attach-btn {
+      width: 34px !important;
+      height: 34px !important;
+      border-radius: 9px !important;
+      border: 1px solid var(--line-strong) !important;
+      background: var(--bg-sidebar) !important;
+      color: var(--text) !important;
+    }
+
+    /* === Clean Editorial Chat Style for Chờ (Escalations) === */
+    .esc-pane {
+      background: #F8FAFC !important;
+    }
+    .esc-toolbar {
+      background: #FFFFFF !important;
+      border-bottom: 1px solid var(--line) !important;
+      padding: 10px 20px !important;
+    }
+    .esc-list {
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 20px 24px 32px !important;
+      gap: 18px !important;
+    }
+    .esc-card {
+      background: #FFFFFF !important;
+      border: 1px solid #E2E8F0 !important;
+      border-left: 1px solid #E2E8F0 !important;
+      border-radius: 14px !important;
+      padding: 18px 22px !important;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+      gap: 12px !important;
+    }
+    .esc-card.is-resolved {
+      opacity: 0.85;
+      background: #FAFCFF !important;
+    }
+    .esc-card-head {
+      padding-bottom: 10px;
+      border-bottom: 1px solid #F1F5F9;
+      margin-bottom: 2px;
+    }
+    .esc-chat-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #64748B;
+    }
+    .esc-chat-author {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .esc-chat-author img {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid #E2E8F0;
+    }
+    .esc-code-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #36499B;
+      background: #EEF2FF;
+      padding: 1px 7px;
+      border-radius: 6px;
+    }
+    .esc-status-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 99px;
+    }
+    .esc-status-dot.is-pending { background: #FFF1F2; color: #BE123C; }
+    .esc-status-dot.is-done { background: #ECFDF5; color: #047857; }
+    .esc-title {
+      font-size: 16px !important;
+      font-weight: 700 !important;
+      color: #0F172A !important;
+      line-height: 1.45 !important;
+      margin: 0 !important;
+    }
+    .esc-body {
+      font-size: 14.5px !important;
+      line-height: 1.65 !important;
+      color: #334155 !important;
+    }
+    .esc-section-label {
+      font-size: 12px !important;
+      font-weight: 700 !important;
+      color: #64748B !important;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+      margin-bottom: 5px !important;
+    }
+    .esc-missing {
+      background: #F8FAFC !important;
+      border: none !important;
+      border-left: 3px solid #F59E0B !important;
+      border-radius: 0 8px 8px 0 !important;
+      padding: 8px 12px !important;
+      color: #334155 !important;
+      font-size: 14px !important;
+      line-height: 1.55 !important;
+    }
+    .esc-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .esc-opt-btn {
+      background: #FFFFFF !important;
+      border: 1px solid #CBD5E1 !important;
+      color: #0F172A !important;
+      border-radius: 9px !important;
+      padding: 6px 13px !important;
+      font-size: 13.5px !important;
+      font-weight: 500 !important;
+      transition: all 0.14s ease !important;
+    }
+    .esc-opt-btn:hover {
+      border-color: var(--brand) !important;
+      background: #EEF2FF !important;
+      color: var(--brand) !important;
+    }
+    .esc-draft {
+      background: #F8FAFC !important;
+      border: 1px solid #E2E8F0 !important;
+      border-radius: 10px !important;
+      padding: 10px 14px !important;
+      color: #334155 !important;
+      font-size: 13.5px !important;
+      line-height: 1.55 !important;
+    }
+    .esc-reply-row {
+      margin-top: 4px;
+      padding-top: 12px;
+      border-top: 1px solid #F1F5F9;
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+    }
+    .esc-reply-row textarea {
+      border: 1.5px solid #CBD5E1 !important;
+      border-radius: 10px !important;
+      padding: 8px 12px !important;
+      background: #FFFFFF !important;
+      font-size: 14px !important;
+      min-height: 38px !important;
+    }
+    .esc-reply-row textarea:focus {
+      border-color: var(--brand) !important;
+      outline: none !important;
+    }
+
+    /* === Sleek Stacked Sidebar Footer (Connections · Memory · Sessions) === */
+    .sidebar-utility-foot {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sidebar-foot-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #334155;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+      text-align: left;
+    }
+    .sidebar-foot-row:hover {
+      background: var(--bg-hover);
+      color: #0F172A;
+    }
+    .sidebar-foot-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .sidebar-foot-left svg {
+      color: #64748B;
+      flex-shrink: 0;
+    }
+    .sidebar-foot-row:hover .sidebar-foot-left svg {
+      color: var(--brand);
+    }
+    .sidebar-foot-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 99px;
+      background: #E2E8F0;
+      color: #334155;
+    }
+
+    /* === Clean Minimal HQ HUD Bar & Action Controls === */
+    .hq-hud-bar {
+      border-radius: 12px !important;
+      padding: 8px 14px !important;
+      background: rgba(255, 255, 255, 0.94) !important;
+      border: 1px solid #E2E8F0 !important;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+    }
+    .hq-hud-right {
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+    }
+    .hq-ops-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      color: #64748B;
+      padding: 0 6px;
+    }
+    .hq-hud-sep {
+      width: 1px;
+      height: 16px;
+      background: #E2E8F0;
+      margin: 0 2px;
+    }
+    .hq-ctl-btn {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      color: #334155;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .hq-ctl-btn:hover {
+      background: #F1F5F9;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+    .hq-ctl-btn.is-stop {
+      color: #BE123C;
+    }
+    .hq-ctl-btn.is-stop:hover {
+      background: #FFF1F2;
+      border-color: #FECDD3;
+      color: #9F1239;
+    }
+    .hq-ctl-btn.is-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(54, 73, 155, 0.22);
+    }
+    .hq-ctl-btn.is-primary:hover {
+      background: var(--brand-hover);
+      border-color: var(--brand-hover);
+      color: #FFFFFF;
+    }
+    .ui-ico {
+      display: inline-block;
+      vertical-align: -2px;
+      flex-shrink: 0;
+    }
+    .btn-xs, .pm-chip, .hq-ctl-btn, .pm-kpi-pill, .agent-setup-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* === Dual Task Views: Compact Grid + Linear List === */
+    .task-view-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .tvt-btn {
+      width: 28px;
+      height: 26px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #64748B;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .tvt-btn:hover { color: #0F172A; }
+    .tvt-btn.active {
+      background: #FFFFFF;
+      color: var(--brand);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+
+    .tasks-grid.is-compact {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 14px;
+    }
+    .tasks-grid.is-compact .task-card {
+      padding: 14px 16px !important;
+      gap: 10px !important;
+      border-radius: 14px !important;
+      border: 1px solid #E2E8F0 !important;
+      background: #FFFFFF !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+    }
+    .tasks-grid.is-compact .task-card .task-progress-row {
+      margin-top: auto !important;
+      padding-top: 4px;
+    }
+    .tasks-grid.is-compact .task-card .task-card-footer {
+      margin-top: 0 !important;
+    }
+    .tasks-grid.is-compact .task-shot-box {
+      margin: 2px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #E2E8F0;
+    }
+    .tasks-grid.is-compact .task-shot-preview {
+      height: 118px !important;
+      min-height: 118px !important;
+    }
+    .tasks-grid.is-compact .task-shot-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .tasks-grid.is-compact .task-card.is-active {
+      border-color: #6366F1 !important;
+      box-shadow: 0 6px 18px rgba(79, 70, 229, 0.10) !important;
+    }
+    .task-card-actions-hover {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      opacity: 0.72;
+      transition: opacity 0.14s ease;
+    }
+    .task-card:hover .task-card-actions-hover,
+    .task-list-row:hover .task-card-actions-hover { opacity: 1; }
+    .task-qa-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .task-verdict-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .task-verdict-chip.pass { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .task-verdict-chip.fail { background: #FFF1F2; color: #BE123C; border: 1px solid #FECDD3; }
+    .task-react-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+    .task-react-chip.is-btn { cursor: pointer; }
+    .task-react-chip.is-btn:hover { background: #FEF3C7; border-color: #F59E0B; }
+
+    /* Linear List View */
+    .tasks-list-view {
+      display: flex;
+      flex-direction: column;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .task-list-row {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr) 150px 92px auto;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 16px;
+      border-bottom: 1px solid #F1F5F9;
+      transition: background 0.12s ease;
+    }
+    .task-list-row:last-child { border-bottom: none; }
+    .task-list-row:hover { background: #F8FAFC; }
+    .task-list-row.is-active { background: #F5F7FF; }
+    .task-list-row.is-done { opacity: 0.78; }
+    .task-status-btn.staging_verified {
+      background: #ECFDF5 !important;
+      color: #047857 !important;
+      border-color: #A7F3D0 !important;
+    }
+    .task-status-btn.blocked {
+      background: #FFF1F2 !important;
+      color: #BE123C !important;
+      border-color: #FECDD3 !important;
+    }
+    .task-list-row .btn-primary,
+    .task-list-row .btn-ai-send,
+    .task-list-row .btn-soft-brand {
+      min-width: 108px;
+      justify-content: center;
+    }
+    .tasks-grid.is-compact .task-card-head {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 8px !important;
+      flex-wrap: nowrap !important;
+    }
+    .tasks-grid.is-compact .task-badges {
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      flex-wrap: nowrap !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+    }
+    .tasks-grid.is-compact .task-status-btn,
+    .tasks-grid.is-compact .task-cat-pill {
+      white-space: nowrap !important;
+      flex-shrink: 0 !important;
+      height: 24px !important;
+      padding: 0 9px !important;
+      font-size: 11.5px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+    .task-meta-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+      font-size: 11.5px;
+      color: #64748B;
+      background: #F8FAFC;
+      border: 1px solid #EEF2F7;
+      border-radius: 7px;
+      padding: 4px 8px;
+      cursor: pointer;
+      width: 100%;
+      min-width: 0;
+      transition: border-color 0.14s ease, color 0.14s ease;
+    }
+    .task-meta-line:hover {
+      border-color: #CBD5E1;
+      color: #36499B;
+    }
+    .task-meta-feat {
+      font-weight: 700;
+      color: #36499B;
+      flex-shrink: 0;
+    }
+    .task-meta-branch {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .tasks-grid.is-compact .task-qa-box {
+      background: transparent !important;
+      border: none !important;
+      border-left: 3px solid #CBD5E1 !important;
+      border-radius: 0 !important;
+      padding: 2px 0 2px 10px !important;
+    }
+    .tasks-grid.is-compact .task-qa-notes {
+      font-size: 12.5px !important;
+      color: #475569 !important;
+      line-height: 1.45 !important;
+    }
+    .task-list-item {
+      border-bottom: 1px solid #F1F5F9;
+      background: #FFFFFF;
+    }
+    .task-list-item:last-child { border-bottom: none; }
+    .task-list-item .task-list-row {
+      border-bottom: none !important;
+      cursor: pointer;
+    }
+    .task-list-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      color: #94A3B8;
+      transition: transform 0.18s ease, color 0.15s ease;
+      flex-shrink: 0;
+    }
+    .task-list-item.is-expanded .task-list-chevron {
+      transform: rotate(90deg);
+      color: var(--brand);
+    }
+    .task-list-detail {
+      display: none;
+      padding: 12px 18px 16px 46px;
+      background: #FAFBFD;
+      border-top: 1px solid #EEF2F7;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: #334155;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .task-list-item.is-expanded .task-list-detail {
+      display: flex;
+    }
+    .task-list-detail-grid {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+    .task-list-detail-thumb {
+      width: 220px;
+      max-height: 140px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid #E2E8F0;
+      cursor: zoom-in;
+      flex-shrink: 0;
+    }
+    .task-list-detail-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px dashed #E2E8F0;
+    }
+    .task-list-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .task-list-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0F172A;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .task-list-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #64748B;
+    }
+    .task-list-branch {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #475569;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    @media (max-width: 960px) {
+      .task-list-row { grid-template-columns: 96px minmax(0, 1fr) auto; }
+      .task-list-branch, .task-list-prog { display: none; }
+    }
+    .btn-pm-send, .btn-ba-send, .btn-qa-send, .btn-ops-send {
+      background: var(--brand) !important;
+      border-color: var(--brand) !important;
+      color: #FFFFFF !important;
+    }
+
+    /* === HQ PM 3D Commander Orb Pod + Animated Energy Conduits === */
+    @keyframes pmEnergyFlow {
+      from { stroke-dashoffset: 64; }
+      to { stroke-dashoffset: 0; }
+    }
+    .hq-org-tree {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 0;
+    }
+    .hq-org-tree .hq-orb-stage {
+      flex: 0 0 auto !important;
+      min-height: 0 !important;
+      padding: 0 6px !important;
+      align-items: stretch !important;
+    }
+    .hq-spatial-stage.has-holo .hq-org-tree {
+      flex: 0 0 214px;
+      align-items: stretch;
+      padding: 0;
+    }
+    .hq-spatial-stage.has-holo .hq-pm-pod-wrap,
+    .hq-spatial-stage.has-holo .hq-pm-connectors {
+      display: none !important;
+    }
+    .hq-pm-pod-wrap {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      perspective: 1200px;
+    }
+    .hq-orb-pod.is-pm {
+      max-width: 390px !important;
+      min-height: 0 !important;
+      padding: 16px 24px !important;
+      flex-direction: row !important;
+      text-align: left !important;
+      justify-content: flex-start !important;
+      gap: 18px !important;
+      border: 1.5px solid rgba(139, 92, 246, 0.72) !important;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.97) 0%, rgba(245, 243, 255, 0.92) 55%, rgba(238, 242, 255, 0.9) 100%) !important;
+      box-shadow: 0 18px 42px rgba(109, 40, 217, 0.16), 0 0 28px rgba(124, 58, 237, 0.12), inset 0 1px 0 #FFFFFF !important;
+    }
+    .hq-orb-pod.is-pm:hover {
+      transform: translateY(-8px) scale(1.03) rotateX(5deg) !important;
+      border-color: #7C3AED !important;
+      box-shadow: 0 26px 56px rgba(109, 40, 217, 0.24), 0 0 36px rgba(139, 92, 246, 0.22) !important;
+    }
+    .hq-orb-pod.is-pm .hq-big-orb {
+      width: 96px !important;
+      height: 96px !important;
+      flex-shrink: 0;
+    }
+    .hq-orb-pod.is-pm .hq-big-orb img {
+      width: 82px !important;
+      height: 82px !important;
+      border-color: #FFFFFF !important;
+      box-shadow: 0 10px 26px rgba(109, 40, 217, 0.28), 0 0 0 5px rgba(167, 139, 250, 0.25) !important;
+    }
+    .hq-orb-pod.is-pm .hq-big-orb::before {
+      border-color: rgba(124, 58, 237, 0.45) !important;
+    }
+    .hq-orb-pod.is-pm .hq-big-orb::after {
+      border-top-color: #7C3AED !important;
+      border-bottom-color: #38BDF8 !important;
+    }
+    .hq-pm-connectors {
+      width: 100%;
+      height: 54px;
+      display: block;
+      pointer-events: none;
+      padding: 0 6px;
+    }
+    .hq-pm-pulse {
+      stroke-dasharray: 10 22;
+      animation: pmEnergyFlow 1.8s linear infinite;
+    }
+    @media (max-width: 820px) {
+      .hq-pm-connectors { display: none; }
+      .hq-pm-pod-wrap { margin-bottom: 12px; }
+    }
   </style>
 </head>
 
@@ -6835,6 +7963,11 @@
             class="state-text">Ready</span></span>
       </div>
 
+      <button type="button" class="cmd-palette-trigger" id="btnCmdPalette" title="Tìm nhanh hoặc chạy lệnh (⌘K)">
+        <span>Tìm nhanh, chuyển phòng, lệnh…</span>
+        <kbd>⌘K</kbd>
+      </button>
+
       <div class="titlebar-right">
         <div class="autopilot-split">
           <button class="btn-xs btn-autopilot" id="btnAutopilot"
@@ -6866,31 +7999,6 @@
           <span id="quotaChipBody" class="quota-mini">Quota…</span>
         </button>
         <div class="header-icon-dock">
-          <button class="btn-xs" id="btnAccounts" title="Connections: Discord · MD · Figma · Antigravity · Discord Bot">
-            <span class="dot" id="accountsDot"></span>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-            </svg>
-          </button>
-          <button class="btn-xs" id="btnMemory" title="Memory (SCALVIS cached knowledge)">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <ellipse cx="12" cy="5" rx="9" ry="3" />
-              <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-              <path d="M3 12a9 3 0 0 0 18 0" />
-            </svg>
-            <span class="tab-badge" id="memoryCount">0</span>
-          </button>
-          <button class="btn-xs" id="btnConversations" title="Sessions (Resume past AI sessions)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5z" />
-              <path d="M2 17l10 5 10-5" />
-              <path d="M2 12l10 5 10-5" />
-            </svg>
-          </button>
           <button class="btn-xs" id="btnToggleSidebars" title="Ẩn/Hiện 2 thanh bên (Focus Mode)">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
@@ -6909,7 +8017,6 @@
             </svg>
             <span class="right-panel-badge" id="rightPanelFileBadge" style="display:none;">0</span>
           </button>
-          <button class="btn-xs" id="btnHeaderNewBuild" style="display:none;background:linear-gradient(135deg,#0EA5E9,#4F46E5);color:#fff;border-color:#2563EB;font-weight:700;animation:deptGlowPulse 2.2s infinite;" title="Source code SCALVIS có bản cập nhật mới — bấm để vào Settings tự build .exe">✨ Đã có bản mới</button>
           <button class="btn-xs" id="btnSettings" title="Settings">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
               stroke-linecap="round" stroke-linejoin="round">
@@ -6999,6 +8106,30 @@
           <div id="figmaList"></div>
         </div>
 
+        <div class="sidebar-utility-foot">
+          <button type="button" class="sidebar-foot-row" id="btnAccounts" title="Connections: Discord · MD · Figma · Antigravity · Discord Bot">
+            <span class="sidebar-foot-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>Connections</span>
+            </span>
+            <span class="dot" id="accountsDot"></span>
+          </button>
+          <button type="button" class="sidebar-foot-row" id="btnMemory" title="Memory (SCALVIS cached knowledge)">
+            <span class="sidebar-foot-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+              <span>Memory</span>
+            </span>
+            <span class="sidebar-foot-badge" id="memoryCount">0</span>
+          </button>
+          <button type="button" class="sidebar-foot-row" id="btnConversations" title="Sessions (Resume past AI sessions)">
+            <span class="sidebar-foot-left">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+              <span>Sessions</span>
+            </span>
+            <span style="color:#94A3B8;font-size:12px;">›</span>
+          </button>
+        </div>
+
         <div class="mobile-drawer-tools">
           <button type="button" class="btn-xs" id="btnMobileAccounts" style="flex:1;">Accounts</button>
           <button type="button" class="btn-xs" id="btnMobileMemory" style="flex:1;">Memory</button>
@@ -7015,7 +8146,7 @@
                 <span>Trung tâm</span>
               </button>
               <button class="view-tab dept-tab" id="tabPmView" title="SCALVIS PM · Quản lý & Điều phối cả 4 phòng (BA, DEV, QA, OPS)">
-                <img class="dept-tab-avatar" src="/avatars/scalvis-pm.svg" alt="SCALVIS PM" />
+                <img class="dept-tab-avatar" src="/avatars/scalvis-pm.jpg" alt="SCALVIS PM" />
                 <span>PM</span>
                 <span class="tab-badge" id="pmTabCount">0</span>
               </button>
@@ -7028,8 +8159,6 @@
                 <img class="dept-tab-avatar" src="/avatars/scalvis-dev.jpg" alt="SCALVIS DEV" />
                 <span>Dev</span>
               </button>
-              <button class="view-tab" id="tabTasksView">Tasks <span class="tab-badge"
-                  id="tasksTabCount">0</span></button>
               <button class="view-tab dept-tab" id="tabQaView" title="Phòng QA · SCALVIS QA (Staff QA Verifier)">
                 <img class="dept-tab-avatar" src="/avatars/scalvis-qa.jpg" alt="SCALVIS QA" />
                 <span>QA</span>
@@ -7040,6 +8169,9 @@
                 <span>Ops</span>
                 <span class="tab-badge" id="opsTabCount">0</span>
               </button>
+              <span class="sep-v" style="margin:0 4px;height:18px;align-self:center;"></span>
+              <button class="view-tab" id="tabTasksView" title="Danh sách Task &amp; Breakdown">Tasks <span class="tab-badge"
+                  id="tasksTabCount">0</span></button>
               <button class="view-tab" id="tabEscalationsView" title="Chờ dagkien xác nhận">
                 <span>Chờ</span>
                 <span class="tab-badge" id="escalationsTabCount">0</span>
@@ -7054,13 +8186,13 @@
               <span>AUTO</span>
             </label>
             <button type="button" class="agent-setup-trigger" id="btnAgentSetupTrigger" title="Cấu hình Model, Mode, Auto Ship &amp; Session cho các Agent">
-              <span>⚙</span>
+              <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span class="ast-label" id="agentSetupSummary">Cấu hình AI</span>
               <span style="font-size:10px;opacity:0.7;">▾</span>
             </button>
             <div class="agent-setup-popover" id="agentSetupPopover">
               <div style="font-size:12px;font-weight:800;color:#0F172A;display:flex;align-items:center;justify-content:space-between;">
-                <span>⚙ Cấu hình chung cho Agent</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Cấu hình chung cho Agent</span>
                 <span class="pill pill-brand pill-mono" id="sessionPill" style="display:none;font-size:10px;" title="Active AI Context"></span>
               </div>
               <div class="agent-setup-row">
@@ -7084,8 +8216,8 @@
                 </label>
               </div>
               <div class="agent-setup-actions">
-                <button class="btn-xs" id="btnNewSession" type="button" title="Reset AI Session" style="flex:1;justify-content:center;">↻ Reset Session</button>
-                <button class="btn-xs btn-danger" id="btnClearChat" type="button" title="Xóa toàn bộ hội thoại đã lưu" style="flex:1;justify-content:center;">🗑 Xóa Chat</button>
+                <button class="btn-xs" id="btnNewSession" type="button" title="Reset AI Session" style="flex:1;justify-content:center;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg> Reset Session</button>
+                <button class="btn-xs btn-danger" id="btnClearChat" type="button" title="Xóa toàn bộ hội thoại đã lưu" style="flex:1;justify-content:center;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> Xóa Chat</button>
               </div>
             </div>
           </div>
@@ -7102,18 +8234,44 @@
               <div class="hq-hud-stats" id="hqHudStats"></div>
             </div>
             <div class="hq-hud-right">
-              <span class="hq-stat-pill" id="hqOpsWinChip" style="cursor:default;font-size:11px;">😇 09:00–18:29</span>
-              <button type="button" class="hq-btn-glass" id="btnHqToggleSidebars" style="height:28px;padding:0 10px;border-radius:999px;" title="Ẩn / Hiện 2 sidebar">⛶ Focus</button>
-              <button type="button" class="hq-btn-stop" id="btnHqStopAll" style="height:28px;padding:0 10px;border-radius:999px;" title="Dừng tất cả Agent đang chạy">■ Dừng</button>
-              <button type="button" class="btn-xs btn-pm-send" id="btnHqOpenPm" style="height:28px;padding:0 11px;border-radius:999px;" title="Mở SCALVIS PM điều phối team">👑 Gọi PM</button>
-              <button type="button" class="hq-btn-glow" id="btnHqAutoAll" style="height:28px;padding:0 12px;border-radius:999px;" title="Bật AUTO cho toàn bộ 4 Agent">⚡ AUTO All</button>
+              <span class="hq-ops-time" id="hqOpsWinChip" title="Khung giờ hoạt động của OPS">09:00–18:29</span>
+              <span class="hq-hud-sep"></span>
+              <button type="button" class="hq-ctl-btn" id="btnHqToggleSidebars" title="Ẩn / Hiện 2 sidebar"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg> Focus</button>
+              <button type="button" class="hq-ctl-btn is-stop" id="btnHqStopAll" title="Dừng tất cả Agent đang chạy"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Dừng</button>
+              <button type="button" class="hq-ctl-btn" id="btnHqOpenPm" title="Mở SCALVIS PM điều phối team"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20l-2-10-4.5 4L12 5l-3.5 7L4 8l-2 10z"/></svg> Gọi PM</button>
+              <button type="button" class="hq-ctl-btn is-primary" id="btnHqAutoAll" title="Bật AUTO cho toàn bộ 4 Agent"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> AUTO All</button>
             </div>
           </div>
 
           <div class="hq-kpi-strip" id="hqKpiStrip"></div>
 
           <div class="hq-spatial-stage" id="hqSpatialStage">
-            <div class="hq-orb-stage">
+            <div class="hq-org-tree">
+              <div class="hq-pm-pod-wrap">
+                <div class="hq-orb-pod is-pm is-working" id="hqCardPm" data-holo-agent="pm" title="Click để chiếu Hologram 3D của SCALVIS PM">
+                  <span class="hq-orb-power" style="background:#EDE9FE;color:#6D28D9;border-color:#C4B5FD;">COMMANDER</span>
+                  <div class="hq-big-orb">
+                    <img src="/avatars/scalvis-pm.jpg" alt="SCALVIS PM" />
+                  </div>
+                  <div style="min-width:0;flex:1;">
+                    <div class="hq-orb-name" style="color:#5B21B6;font-size:16px;">SCALVIS PM</div>
+                    <div class="hq-orb-role" style="margin-top:2px;">Project Manager · Team Orchestrator</div>
+                    <div class="hq-orb-status" style="margin-top:8px;justify-content:flex-start;width:fit-content;padding:4px 12px;">● Điều phối 4 AI · BA · DEV · QA · OPS</div>
+                    <div class="hq-orb-hint" style="margin-top:6px;color:#7C3AED;">✦ Chiếu Hologram 3D</div>
+                  </div>
+                </div>
+              </div>
+              <svg class="hq-pm-connectors" viewBox="0 0 1000 54" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M500 0 C500 28, 125 22, 125 54" stroke="#F59E0B" stroke-opacity="0.28" stroke-width="2" vector-effect="non-scaling-stroke" fill="none" />
+                <path d="M500 0 C500 28, 375 22, 375 54" stroke="#6366F1" stroke-opacity="0.28" stroke-width="2" vector-effect="non-scaling-stroke" fill="none" />
+                <path d="M500 0 C500 28, 625 22, 625 54" stroke="#06B6D4" stroke-opacity="0.28" stroke-width="2" vector-effect="non-scaling-stroke" fill="none" />
+                <path d="M500 0 C500 28, 875 22, 875 54" stroke="#F97316" stroke-opacity="0.28" stroke-width="2" vector-effect="non-scaling-stroke" fill="none" />
+                <path class="hq-pm-pulse" d="M500 0 C500 28, 125 22, 125 54" stroke="#F59E0B" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" />
+                <path class="hq-pm-pulse" d="M500 0 C500 28, 375 22, 375 54" stroke="#6366F1" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" />
+                <path class="hq-pm-pulse" d="M500 0 C500 28, 625 22, 625 54" stroke="#06B6D4" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" />
+                <path class="hq-pm-pulse" d="M500 0 C500 28, 875 22, 875 54" stroke="#F97316" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" />
+              </svg>
+              <div class="hq-orb-stage" style="width:100%;">
               <div class="hq-orb-pod is-ba" id="hqCardBa" data-holo-agent="ba">
                 <span class="hq-orb-power" id="hqPowerBa">OFF</span>
                 <div class="hq-big-orb" data-toggle-auto="chkBaAutoWatch" title="Click vào icon SCALVIS BA để Bật / Tắt AUTO">
@@ -7172,6 +8330,7 @@
             </div>
 
             <!-- Bảng Chat Không Gian 3D Chiếu Trực Tiếp Trong Trung Tâm (Không dùng Modal Portal) -->
+            </div>
             <div class="hq-holo-stage-wrap" id="hqHoloOverlay">
               <div class="hq-holo-3d-shell" id="hqHolo3dShell">
                 <div class="hq-holo-depth-plate"></div>
@@ -7192,9 +8351,9 @@
                   </div>
                   <div class="hq-holo-body" id="hqHoloBody"></div>
                   <div class="hq-holo-foot">
-                    <button type="button" class="hq-btn-glass" id="btnHqHoloQuickRun" style="height:36px;white-space:nowrap;border-radius:10px;">▶ Chạy nhanh</button>
+                    <button type="button" class="hq-btn-glass" id="btnHqHoloQuickRun" style="height:36px;white-space:nowrap;border-radius:10px;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> Chạy nhanh</button>
                     <input type="text" id="hqHoloInput" placeholder="Nhắn lệnh trực tiếp vào màn hình 3D..." />
-                    <button type="button" class="hq-btn-glow" id="btnHqHoloSend" style="height:36px;padding:0 16px;border-radius:10px;">Gửi ✦</button>
+                    <button type="button" class="hq-btn-glow" id="btnHqHoloSend" style="height:36px;padding:0 16px;border-radius:10px;">Gửi <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></button>
                   </div>
                 </div>
               </div>
@@ -7202,6 +8361,18 @@
           </div>
 
           <div class="hq-pipeline" id="hqPipeline"></div>
+        </div>
+
+        <div class="dev-toolbar" id="devToolbar">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
+            <div class="dept-toolbar-identity">
+              <img class="dept-toolbar-avatar" src="/avatars/scalvis-dev.jpg" alt="SCALVIS DEV" />
+              <div>
+                <div style="font-size:13.5px;font-weight:700;color:#1D4ED8;">SCALVIS DEV · Lead Engineer</div>
+                <div style="font-size:12px;color:var(--muted);">Phòng Dev · Auto Coder, Bug Fix &amp; Git Workflow</div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="chat-scroll" id="streamBox">
@@ -7233,13 +8404,7 @@
                 </svg>
               </span>
               <textarea id="promptInput" placeholder="Ask SCALVIS anything..."></textarea>
-              <button class="btn-ai-send" id="btnSendPrompt" title="Send">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="22" y1="2" x2="11" y2="13" />
-                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                </svg>
-              </button>
+              <button class="btn-ai-send" id="btnSendPrompt" title="Gửi lệnh cho SCALVIS DEV (Enter)">Gửi Dev</button>
               <button class="btn-danger" id="btnStopAgy" style="height:36px;display:none;" title="Stop">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                   <rect x="6" y="6" width="12" height="12" rx="2" />
@@ -7270,42 +8435,25 @@
 
               <span class="tb-branch-tag" id="selectedFeatureBranchTag" style="display:none;" title="Nhánh Git đang khóa cho Feature này"></span>
 
-              <!-- Unified Filter Popover (Status + Type) -->
-              <div class="tb-pop-wrap">
-                <button type="button" class="btn-xs" id="btnTasksFilterPop" style="height:30px;padding:0 10px;">Lọc ▾</button>
-                <div class="tb-dropdown-pop" id="tasksFilterPopover" style="width:310px;">
-                  <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Trạng thái</div>
-                  <div class="tasks-filter-tabs" id="taskFilterGroup" style="flex-wrap:wrap;">
-                    <button class="filter-pill active" data-tfilter="all">All (0)</button>
-                    <button class="filter-pill" data-tfilter="todo">Todo (0)</button>
-                    <button class="filter-pill" data-tfilter="in_progress">Active (0)</button>
-                    <button class="filter-pill" data-tfilter="testing">Testing (0)</button>
-                    <button class="filter-pill" data-tfilter="blocked">Blocked (0)</button>
-                    <button class="filter-pill" data-tfilter="staging_verified">Staging OK (0)</button>
-                    <button class="filter-pill" data-tfilter="done">Done (0)</button>
-                  </div>
-                  <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;margin-top:4px;padding-top:6px;border-top:1px solid #F1F5F9;">Loại task</div>
-                  <div class="tasks-filter-tabs" id="taskCategoryFilterGroup" style="flex-wrap:wrap;">
-                    <button class="filter-pill active" data-tcfilter="all">All Types</button>
-                    <button class="filter-pill" data-tcfilter="New Design">New Design (0)</button>
-                    <button class="filter-pill" data-tcfilter="Bug UI">Bug UI (0)</button>
-                    <button class="filter-pill" data-tcfilter="Bug Logic">Bug Logic (0)</button>
-                    <button class="filter-pill" data-tcfilter="Bug API">Bug API (0)</button>
-                  </div>
-                </div>
-              </div>
-
               <div class="tb-active-chips" id="activeFilterChips"></div>
               <input type="text" id="taskSearchInput" class="tb-search-input" placeholder="Tìm task..." />
             </div>
 
             <div class="tasks-tb-right">
+              <div class="task-view-toggle" id="taskViewToggle" title="Chuyển dạng hiển thị Card / Danh sách">
+                <button type="button" class="tvt-btn active" data-tview="grid" title="Dạng thẻ gọn (Grid)">
+                  <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                </button>
+                <button type="button" class="tvt-btn" data-tview="list" title="Dạng hàng ngang (List)">
+                  <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                </button>
+              </div>
               <button type="button" class="btn-xs btn-primary" id="btnRunAllStackTop" style="height:30px;padding:0 11px;"
                 title="Chạy tuần tự các task đang lọc (tự khóa đúng nhánh theo Feature)">
-                ▶ Chạy
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> Chạy
               </button>
               <button class="btn-xs" id="btnAddManualTask" style="height:30px;padding:0 10px;" title="Thêm Task thủ công">
-                + Task
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Task
               </button>
               <div class="tasks-tools-wrap">
                 <button type="button" class="btn-xs" id="btnTasksMoreTools" style="height:30px;padding:0 9px;font-weight:800;"
@@ -7320,7 +8468,7 @@
                     </button>
                     <button type="button" class="btn-xs btn-soft-brand" id="btnDeployNotifyAll" style="height:30px;flex:1;justify-content:center;"
                       title="Theo dõi #scalably-deployment, kiểm tra test-membership rồi thả 😇 vào Discord">
-                      🚀 Deploy → 😇
+                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg> Deploy &amp; Notify
                     </button>
                   </div>
                   <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:0.04em;border-top:1px solid #F1F5F9;padding-top:8px;">Tách &amp; sắp xếp Task</div>
@@ -7331,7 +8479,7 @@
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
                     <button class="btn-ai-send btn-xs" id="btnDecomposeTasks" style="height:30px;padding:0 11px;flex:1;"
                       title="Use AI + Browser to break down MD tasks and capture Figma screenshots">
-                      ✦ Extract + Figma
+                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg> Extract + Figma
                     </button>
                     <button class="btn-xs btn-soft-brand" id="btnQuickSplitTasks" style="height:30px;"
                       title="Instant split from local .md file or pasted Markdown">
@@ -7341,14 +8489,33 @@
                   <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid #F1F5F9;padding-top:8px;">
                     <button class="btn-ai-send btn-xs" id="btnOptimizeTaskStackTop" style="height:30px;padding:0 10px;flex:1;"
                       title="Nhờ AI đọc toàn bộ list task từ A-Z để sắp xếp thứ tự làm tối ưu">
-                      ✦ Sắp xếp A→Z
+                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg> Sắp xếp A→Z
                     </button>
                     <button class="btn-xs btn-danger" id="btnClearTasks" style="height:30px;" title="Xóa danh sách task">
-                      🗑 Xóa Tasks
+                      <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> Xóa Tasks
                     </button>
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div class="tasks-filter-row" style="padding:6px 14px;border-bottom:1px solid var(--line);background:#FAFBFD;">
+            <div class="tasks-filter-tabs" id="taskFilterGroup" style="flex-wrap:wrap;">
+              <button class="filter-pill active" data-tfilter="all">All (0)</button>
+              <button class="filter-pill" data-tfilter="todo">Todo (0)</button>
+              <button class="filter-pill" data-tfilter="in_progress">Active (0)</button>
+              <button class="filter-pill" data-tfilter="testing">Testing (0)</button>
+              <button class="filter-pill" data-tfilter="blocked">Blocked (0)</button>
+              <button class="filter-pill" data-tfilter="staging_verified">Staging OK (0)</button>
+              <button class="filter-pill" data-tfilter="done">Done (0)</button>
+            </div>
+            <div class="tasks-filter-tabs" id="taskCategoryFilterGroup" style="flex-wrap:wrap;">
+              <button class="filter-pill active" data-tcfilter="all">All Types</button>
+              <button class="filter-pill" data-tcfilter="New Design">New Design (0)</button>
+              <button class="filter-pill" data-tcfilter="Bug UI">Bug UI (0)</button>
+              <button class="filter-pill" data-tcfilter="Bug Logic">Bug Logic (0)</button>
+              <button class="filter-pill" data-tcfilter="Bug API">Bug API (0)</button>
             </div>
           </div>
 
@@ -7436,7 +8603,7 @@
           <div class="pm-toolbar">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
               <div class="dept-toolbar-identity">
-                <img class="dept-toolbar-avatar" src="/avatars/scalvis-pm.svg" alt="SCALVIS PM" />
+                <img class="dept-toolbar-avatar" src="/avatars/scalvis-pm.jpg" alt="SCALVIS PM" />
                 <div>
                   <div style="font-size:12.5px;font-weight:700;color:#5B21B6;">SCALVIS PM · Project Manager</div>
                   <div style="font-size:11px;color:var(--muted);">Quản lý tổng · Nhìn toàn bảng Task, Git &amp; điều phối song song BA / DEV / QA / OPS</div>
@@ -7445,29 +8612,38 @@
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
               <button type="button" class="btn-ai-send btn-pm-send btn-xs" id="btnPmOrchestrate" style="height:29px;padding:0 12px;">
-                ⚡ Điều phối team ngay
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Điều phối team ngay
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnPmStop" style="height:29px;display:none;">■ Stop PM</button>
+              <button type="button" class="btn-xs btn-danger" id="btnPmStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop PM</button>
               <button type="button" class="btn-xs" id="btnPmReset" style="height:29px;">Reset PM</button>
             </div>
           </div>
+          <div class="pm-summary-strip" id="pmSummaryStrip">
+            <button type="button" class="pm-kpi-pill info" data-pm-jump="in_progress"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> Active: <span id="pmKpiActive">0</span></button>
+            <button type="button" class="pm-kpi-pill" data-pm-jump="testing"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L5.2 18.2A2 2 0 0 0 6.9 21h10.2a2 2 0 0 0 1.7-2.8L14 9.5V3"/></svg> Testing: <span id="pmKpiTesting">0</span></button>
+            <button type="button" class="pm-kpi-pill warn" data-pm-jump="blocked"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg> Blocked: <span id="pmKpiBlocked">0</span></button>
+            <button type="button" class="pm-kpi-pill warn" data-pm-jump="escalations"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Chờ duyệt: <span id="pmKpiEsc">0</span></button>
+            <button type="button" class="pm-kpi-pill ok" data-pm-jump="done"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Done: <span id="pmKpiDone">0</span></button>
+          </div>
           <div class="qa-stream" id="pmStreamBox">
             <div class="empty-state" id="pmEmptyState">
-              <img class="dept-hero-avatar" src="/avatars/scalvis-pm.svg" alt="SCALVIS PM" />
+              <img class="dept-hero-avatar" src="/avatars/scalvis-pm.jpg" alt="SCALVIS PM" />
               <div class="empty-title" style="font-size:18px;color:#5B21B6;">SCALVIS PM</div>
               <div class="ai-status-chip" style="background:#EDE9FE;color:#6D28D9;border-color:#DDD6FE;"><span class="dot" style="background:#7C3AED;"></span>PROJECT MANAGER · TEAM ORCHESTRATOR</div>
               <div class="empty-sub">Nói chuyện tự nhiên như với quản lý thật. PM tự đọc toàn bộ tiến độ, dọn bảng, tách việc bị block và giao lệnh rõ ràng cho <strong>BA, DEV, QA, OPS</strong> chạy song song.</div>
-              <div class="pm-quick-chips">
-                <button type="button" class="pm-chip" data-pm-prompt="Rà soát toàn bộ việc còn tồn đọng: dọn escalation trùng/đã xong, tách riêng việc đang bị block bên ngoài, rồi giao lệnh cụ thể song song cho BA, DEV, QA, OPS xử lý nốt các việc làm được ngay và báo cáo lại ngắn gọn.">⚡ Điều phối team xử lý nốt việc</button>
-                <button type="button" class="pm-chip" data-pm-prompt="Báo cáo nhanh tiến độ hiện tại: bao nhiêu task Done, task nào đang chờ staging, task nào đang bị block cần tôi đi hỏi team (kẻ bảng ngắn gọn).">📊 Báo cáo tiến độ &amp; điểm nghẽn</button>
-                <button type="button" class="pm-chip" data-pm-prompt="Kiểm tra các task đã QA PASS nhưng chưa Done, nhắn OPS verify staging (hoặc trigger build develop nếu chưa build), thả 😇 Discord và chốt Done.">🚀 Thúc OPS chốt các task QA PASS</button>
-              </div>
+
             </div>
           </div>
           <div class="composer-dock" style="display:block;">
+            <div class="pm-quick-bar">
+              <button type="button" class="pm-chip" data-pm-prompt="Rà soát toàn bộ việc còn tồn đọng: dọn escalation trùng/đã xong, tách riêng việc đang bị block bên ngoài, rồi giao lệnh cụ thể song song cho BA, DEV, QA, OPS xử lý nốt các việc làm được ngay và báo cáo lại ngắn gọn."><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Điều phối team</button>
+              <button type="button" class="pm-chip" data-pm-prompt="Báo cáo nhanh tiến độ hiện tại: bao nhiêu task Done, task nào đang chờ staging, task nào đang bị block cần tôi đi hỏi team (kẻ bảng ngắn gọn)."><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Tiến độ &amp; điểm nghẽn</button>
+              <button type="button" class="pm-chip" data-pm-prompt="Kiểm tra các task đã QA PASS nhưng chưa Done, nhắn OPS verify staging (hoặc trigger build develop nếu chưa build), thả 😇 Discord và chốt Done."><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg> Thúc OPS chốt QA PASS</button>
+              <button type="button" class="pm-chip" data-pm-prompt="Tổng hợp Daily Standup ngắn gọn hôm nay: Đã xong gì, Đang làm gì, Đang vướng gì để tôi copy gửi team Discord."><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Daily Standup</button>
+            </div>
             <div class="composer-box pm-composer-box">
               <div class="prompt-row">
-                <span class="prompt-ai-lead" style="color:#7C3AED;" aria-hidden="true">👑</span>
+                <span class="prompt-ai-lead" style="color:#7C3AED;" aria-hidden="true"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20l-2-10-4.5 4L12 5l-3.5 7L4 8l-2 10z"/></svg></span>
                 <textarea id="pmPromptInput" placeholder="Ra lệnh cho SCALVIS PM (VD: quản lý team làm nốt các việc còn lại, báo cái nào đang bị block...)"></textarea>
                 <button class="btn-ai-send btn-pm-send" id="btnPmSend" type="button">Giao PM</button>
               </div>
@@ -7494,9 +8670,9 @@
                 <span>AUTO</span>
               </label>
               <button type="button" class="btn-ai-send btn-ba-send btn-xs" id="btnBaScanAll" style="height:29px;padding:0 11px;">
-                ▶ Quét 4 kênh ngay
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> Quét 4 kênh ngay
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnBaStop" style="height:29px;display:none;">■ Stop BA</button>
+              <button type="button" class="btn-xs btn-danger" id="btnBaStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop BA</button>
               <button type="button" class="btn-xs" id="btnBaReset" style="height:29px;">Reset BA</button>
             </div>
           </div>
@@ -7530,9 +8706,9 @@
         <!-- Chờ dagkien (Escalation & Confirmation Inbox) Tab -->
         <div class="esc-pane" id="escalationsPane">
           <div class="esc-toolbar">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span class="pill" style="background:#FFE4E6;color:#BE123C;border-color:#FECDD3;font-weight:700;">CHỜ DAGKIEN XÁC NHẬN</span>
-              <span style="font-size:12px;color:var(--muted);">Nơi BA, Dev, QA gửi câu hỏi khi thiếu thông tin hoặc cần hỏi người ngoài để chốt</span>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:15px;font-weight:700;color:#0F172A;">Cần xác nhận</span>
+              <span style="font-size:13px;color:var(--muted);">Câu hỏi từ BA · Dev · QA cần bạn chốt nhanh</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <div class="tasks-filter-tabs" id="escFilterGroup">
@@ -7540,8 +8716,8 @@
                 <button class="filter-pill" data-efilter="resolved">Đã chốt (0)</button>
                 <button class="filter-pill" data-efilter="all">Tất cả (0)</button>
               </div>
-              <button type="button" class="btn-xs btn-primary" id="btnEscReverifyAll" style="height:28px;" title="AI tự kiểm tra lại Discord & bảng Tasks xem các mục đang chờ đã có câu trả lời hoặc đã làm xong chưa">🔍 AI Tự Rà Soát</button>
-              <button type="button" class="btn-xs" id="btnAddManualEsc" style="height:28px;">+ Thêm câu hỏi</button>
+              <button type="button" class="btn-xs btn-primary" id="btnEscReverifyAll" style="height:28px;" title="AI tự kiểm tra lại Discord & bảng Tasks xem các mục đang chờ đã có câu trả lời hoặc đã làm xong chưa"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> AI Tự Rà Soát</button>
+              <button type="button" class="btn-xs" id="btnAddManualEsc" style="height:28px;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Thêm câu hỏi</button>
               <button type="button" class="btn-xs" id="btnClearResolvedEsc" style="height:28px;">Xóa đã chốt</button>
             </div>
           </div>
@@ -7572,9 +8748,9 @@
                 <span>QA ↔ DEV</span>
               </label>
               <button type="button" class="btn-ai-send btn-qa-send btn-xs" id="btnQaVerifyAll" style="height:29px;padding:0 11px;">
-                ▶ Verify All
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg> Verify All
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnQaStop" style="height:29px;display:none;">■ Stop</button>
+              <button type="button" class="btn-xs btn-danger" id="btnQaStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
               <button type="button" class="btn-xs" id="btnQaReset" style="height:29px;" title="Reset QA Context">Reset</button>
             </div>
           </div>
@@ -7627,9 +8803,9 @@
                 <input type="time" id="opsReactEnd" value="18:29" style="border:none;outline:none;background:transparent;font-size:11px;font-weight:700;color:#C2410C;width:62px;padding:0;" />
               </div>
               <button type="button" class="btn-ai-send btn-ops-send btn-xs" id="btnOpsVerifyAll" style="height:29px;padding:0 11px;">
-                ▶ Check Staging &amp; Thả 😇
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg> Check Staging
               </button>
-              <button type="button" class="btn-xs btn-danger" id="btnOpsStop" style="height:29px;display:none;">■ Stop</button>
+              <button type="button" class="btn-xs btn-danger" id="btnOpsStop" style="height:29px;display:none;"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg> Stop</button>
               <button type="button" class="btn-xs" id="btnOpsReset" style="height:29px;" title="Reset Ops Context">Reset</button>
             </div>
           </div>
@@ -7872,6 +9048,22 @@
   </div>
   <div class="sx-toast-stack" id="sxToastStack"></div>
 
+  <div class="cmd-palette-backdrop" id="cmdPaletteBackdrop">
+    <div class="cmd-palette-box">
+      <div class="cmd-palette-head">
+        <span class="cmd-palette-search-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <input type="text" class="cmd-palette-input" id="cmdPaletteInput" placeholder="Tìm nhanh phòng ban, bảng Tasks, Git, Settings…" />
+        <span class="cmd-palette-esc">ESC</span>
+      </div>
+      <div class="cmd-palette-list" id="cmdPaletteList"></div>
+      <div class="cmd-palette-foot">
+        <span>↑↓ Di chuyển · ↵ Thực thi · Esc Đóng</span>
+        <span>SCALVIS Quick Command</span>
+      </div>
+    </div>
+  </div>
   <script>
     const ICONS = {
       listChecks: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M3 6l1 1 2-2"/><path d="M3 12l1 1 2-2"/><path d="M3 18l1 1 2-2"/></svg>',
@@ -10728,6 +11920,112 @@
       return formatShortTimeVN(t?.createdAt)
     }
 
+    function openTaskImagePasteModal(task) {
+      const saveDataUrl = async (dataUrl) => {
+        if (!dataUrl) return
+        try {
+          const res = await apiJson(`/api/tasks/${encodeURIComponent(task.id)}/screenshot`, {
+            method: 'POST',
+            body: JSON.stringify({ dataUrl })
+          })
+          if (res?.store) {
+            state.tasksStore = res.store
+          } else {
+            task.screenshotUrl = dataUrl
+          }
+        } catch {
+          task.screenshotUrl = dataUrl
+        }
+        closeModal()
+        renderTasksBoard()
+      }
+
+      const handleImageFile = (file) => {
+        if (!file) return
+        const reader = new FileReader()
+        reader.onload = () => saveDataUrl(String(reader.result || ''))
+        reader.readAsDataURL(file)
+      }
+
+      openModal(
+        `Dán ảnh cho ${escapeHtml(task.code || task.title)}`,
+        `
+          <div id="taskPasteZone" tabindex="0" style="border:2px dashed #94A3B8;border-radius:14px;background:#F8FAFC;padding:34px 20px;text-align:center;cursor:pointer;outline:none;transition:all 0.15s ease;">
+            <div style="width:44px;height:44px;margin:0 auto 10px;border-radius:12px;background:#EEF2FF;color:#36499B;display:grid;place-items:center;">${ICONS.image}</div>
+            <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:4px;">Bấm <kbd style="padding:2px 7px;border-radius:6px;background:#FFFFFF;border:1px solid #CBD5E1;font-family:monospace;font-size:13px;">⌘V</kbd> để dán ảnh ngay</div>
+            <div style="font-size:13px;color:#64748B;">Hoặc kéo thả ảnh vào vùng này · Hỗ trợ ảnh chụp màn hình &amp; Figma Copy PNG</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9;">
+            <button type="button" class="btn-xs" id="btnPasteZonePickFile">${ICONS.image} Chọn file từ máy</button>
+            <button type="button" class="btn-xs" id="btnPasteZoneCaptureFigma">${ICONS.camera} Capture Figma</button>
+          </div>
+        `,
+        null
+      )
+
+      const zone = $('taskPasteZone')
+      if (!zone) return
+      const onPaste = (e) => {
+        const dt = e.clipboardData
+        if (!dt) return
+        let imgFile = null
+        const isImg = (f) => f && (String(f.type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(f.name || ''))
+        for (const item of [...(dt.items || [])]) {
+          if (item.kind === 'file') {
+            const f = item.getAsFile()
+            if (isImg(f)) { imgFile = f; break }
+          }
+        }
+        if (!imgFile) {
+          for (const f of [...(dt.files || [])]) {
+            if (isImg(f)) { imgFile = f; break }
+          }
+        }
+        if (!imgFile) return
+        e.preventDefault()
+        e.stopPropagation()
+        cleanup()
+        handleImageFile(imgFile)
+      }
+      const cleanup = () => {
+        document.removeEventListener('paste', onPaste, true)
+      }
+      document.addEventListener('paste', onPaste, true)
+      const backdrop = $('modalBackdrop')
+      const obs = new MutationObserver(() => {
+        if (!backdrop?.classList.contains('open')) { cleanup(); obs.disconnect() }
+      })
+      if (backdrop) obs.observe(backdrop, { attributes: true, attributeFilter: ['class'] })
+
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault()
+        zone.style.borderColor = '#36499B'
+        zone.style.background = '#EEF2FF'
+      })
+      zone.addEventListener('dragleave', () => {
+        zone.style.borderColor = '#94A3B8'
+        zone.style.background = '#F8FAFC'
+      })
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault()
+        const file = [...(e.dataTransfer?.files || [])].find((f) => String(f.type || '').startsWith('image/'))
+        if (file) { cleanup(); handleImageFile(file) }
+      })
+      zone.addEventListener('click', () => zone.focus())
+      $('btnPasteZonePickFile')?.addEventListener('click', () => {
+        cleanup()
+        closeModal()
+        state.uploadTargetTaskId = task.id
+        $('taskImageUploadInput')?.click()
+      })
+      $('btnPasteZoneCaptureFigma')?.addEventListener('click', () => {
+        cleanup()
+        closeModal()
+        captureTaskFigma(task)
+      })
+      setTimeout(() => zone.focus(), 40)
+    }
+
     function renderTasksBoard() {
       const tasks = state.tasksStore?.tasks || []
       const counts = {
@@ -10750,7 +12048,14 @@
       if (opsBadge) opsBadge.textContent = String(tasks.filter((t) => (t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done') && t.qaVerdict === 'pass' && !t.discordReacted).length)
       scheduleAutoDepartmentWorkers()
 
-      document.querySelectorAll('#taskFilterGroup [data-tfilter]').forEach((btn) => {
+      document.querySelectorAll('#taskViewToggle [data-tview]').forEach((btn) => {
+      btn.onclick = () => {
+        state.taskViewMode = btn.dataset.tview
+        try { localStorage.setItem('scalvis_task_view', state.taskViewMode) } catch {}
+        renderTasksBoard()
+      }
+    })
+    document.querySelectorAll('#taskFilterGroup [data-tfilter]').forEach((btn) => {
         const key = btn.dataset.tfilter
         const labels = { all: 'All', todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
         btn.textContent = `${labels[key]} (${counts[key] || 0})`
@@ -10926,105 +12231,178 @@
         return
       }
 
+      const viewMode = state.taskViewMode || (() => { try { return localStorage.getItem('scalvis_task_view') || 'grid' } catch { return 'grid' } })()
+      state.taskViewMode = viewMode
+      document.querySelectorAll('#taskViewToggle [data-tview]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tview === viewMode)
+      })
+
       const grid = document.createElement('div')
-      grid.className = 'tasks-grid'
-      const statusLabel = { todo: 'Todo', in_progress: 'In Progress', testing: 'Testing', done: 'Done' }
-      const nextStatus = { todo: 'in_progress', in_progress: 'testing', testing: 'done', done: 'todo' }
+      grid.className = viewMode === 'list' ? 'tasks-list-view' : 'tasks-grid is-compact'
+      const statusLabel = { todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
+      const nextStatus = { todo: 'in_progress', in_progress: 'testing', testing: 'done', blocked: 'todo', staging_verified: 'done', done: 'todo' }
 
       for (const t of filtered) {
         const card = document.createElement('div')
-        card.className = `task-card ${t.status === 'in_progress' ? 'is-active' : ''} ${t.status === 'done' ? 'is-done' : ''}`
+        if (!state.expandedTaskIds) state.expandedTaskIds = new Set()
+        const isExpanded = state.expandedTaskIds.has(t.id)
+        card.className = viewMode === 'list'
+          ? `task-list-item ${isExpanded ? 'is-expanded' : ''}`
+          : `task-card ${t.status === 'in_progress' ? 'is-active' : ''} ${t.status === 'done' ? 'is-done' : ''}`
         card.dataset.taskId = t.id
 
-        const criteriaHtml = (t.acceptanceCriteria || []).slice(0, 4).map((c) => `<li>${escapeHtml(c)}</li>`).join('')
-        const filesHtml = (t.targetFiles || []).slice(0, 4).map((f) => `<span class="task-file-chip" title="${escapeHtml(f)}">${escapeHtml(f)}</span>`).join('')
-        const assignedTimeStr = getTaskAssignedTime(t)
-        const updatedTimeStr = formatShortTimeVN(t.updatedAt)
+        const pct = Number(t.progress ?? (t.status === 'done' ? 100 : t.status === 'staging_verified' ? 95 : t.status === 'testing' ? 85 : t.status === 'in_progress' ? 45 : 0))
+        const catCls = (() => {
+          const c = String(t.category || '').toLowerCase()
+          if (c === 'new design') return 'cat-new-design'
+          if (c === 'bug ui') return 'cat-bug-ui'
+          if (c === 'bug logic') return 'cat-bug-logic'
+          if (c === 'bug api') return 'cat-bug-api'
+          return ''
+        })()
+        const qaVerdictHtml = t.qaVerdict
+          ? `<span class="task-verdict-chip ${t.qaVerdict === 'pass' ? 'pass' : 'fail'}">${t.qaVerdict === 'pass' ? '✓ QA PASS' : '✕ QA FAIL'}</span>`
+          : ''
+        const haloSvg = '<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="4.2" rx="6.5" ry="2" stroke="#38BDF8" stroke-width="2"/><circle cx="12" cy="14" r="7.5" fill="#FDE68A" stroke="#D97706" stroke-width="1.6"/><circle cx="9.5" cy="12.8" r="1" fill="#92400E"/><circle cx="14.5" cy="12.8" r="1" fill="#92400E"/><path d="M9.2 16.2c.8 1.1 1.8 1.6 2.8 1.6s2-.5 2.8-1.6" stroke="#92400E" stroke-width="1.6" stroke-linecap="round"/></svg>'
+        const branchSvg = '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>'
+        const reactHtml = t.discordReacted
+          ? `<span class="task-react-chip" style="padding:2px 6px;" title="Đã thả 😇 trên Discord">${haloSvg}</span>`
+          : (t.qaVerdict === 'pass'
+            ? `<button type="button" class="task-react-chip is-btn" data-act="deploy-notify" title="Verify staging &amp; thả 😇 vào Discord">${haloSvg} Thả</button>`
+            : '')
+        const primaryBtnHtml = t.status === 'testing'
+          ? `<button type="button" class="btn-ai-send btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="qa-verify">✓ QA Verify</button>`
+          : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="pick">${ICONS.play} ${t.status === 'in_progress' ? 'Tiếp tục' : t.status === 'done' ? 'Chạy lại' : 'Bắt đầu'}</button>`
 
-        card.innerHTML = `
-          <div class="task-card-head">
-            <div class="task-badges">
-              <button type="button" class="task-status-btn ${t.status}" data-act="cycle-status" title="Click to change status">${statusLabel[t.status] || (t.status === 'staging_verified' ? 'Staging OK' : 'Todo')}</button>
-              ${t.status !== 'done' ? `<span class="task-order-pill" title="${escapeHtml(t.stackReason || 'Thứ tự trong ngăn xếp')}">#${Number(t.stackOrder) || 1}</span>` : ''}
-              <span class="task-code">${escapeHtml(t.code)}</span>
-              <button type="button" class="task-feature-badge ${t.featureCode ? '' : 'is-empty'}" data-act="edit-feature" title="${t.featureCode ? `Feature ${escapeHtml(t.featureCode)} · Nhánh: ${escapeHtml(t.branchName)} (bấm để đổi)` : 'Chưa gắn Feature/nhánh — bấm để gắn'}">
-                ${t.featureCode ? `${escapeHtml(t.featureCode)} · 🌿 <code>${escapeHtml(t.branchName || '')}</code>` : '+ Gắn Feature'}
-              </button>
-              <span class="pill task-cat-pill ${(() => {
-                const c = String(t.category || '').toLowerCase()
-                if (c === 'new design') return 'cat-new-design'
-                if (c === 'bug ui') return 'cat-bug-ui'
-                if (c === 'bug logic') return 'cat-bug-logic'
-                if (c === 'bug api') return 'cat-bug-api'
-                return ''
-              })()}">${escapeHtml(t.category || 'New Design')}</span>
-              <span class="task-prio ${escapeHtml(t.priority || 'medium')}">${escapeHtml(t.priority || 'medium')}</span>
-              ${assignedTimeStr ? `<span class="pill" style="font-size:10px;background:#F1F5FD;color:#475569;border-color:#DBEAFE;" title="Thời gian giao task${updatedTimeStr ? ` · Cập nhật: ${updatedTimeStr}` : ''}">🕒 ${escapeHtml(assignedTimeStr)}</span>` : ''}
+        if (viewMode === 'list') {
+          const criteriaHtml = (t.acceptanceCriteria || []).map((c) => `<li>${escapeHtml(c)}</li>`).join('')
+          const filesHtml = (t.targetFiles || []).map((f) => `<span class="task-file-chip">${escapeHtml(f)}</span>`).join('')
+          card.innerHTML = `
+            <div class="task-list-row ${t.status === 'in_progress' ? 'is-active' : ''} ${t.status === 'done' ? 'is-done' : ''}" data-act="toggle-expand">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="task-list-chevron" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </span>
+                <button type="button" class="task-status-btn ${t.status}" data-act="cycle-status" title="Bấm để đổi trạng thái">${statusLabel[t.status] || 'Todo'}</button>
+              </div>
+              <div class="task-list-main">
+                <div class="task-list-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+                <div class="task-list-meta">
+                  ${t.code ? `<span class="task-code">${escapeHtml(t.code)}</span>` : ''}
+                  ${t.featureCode ? `<button type="button" class="task-feature-badge" data-act="edit-feature" style="padding:1px 6px;">${escapeHtml(t.featureCode)}</button>` : ''}
+                  <span class="pill task-cat-pill ${catCls}" style="font-size:11px !important;padding:1px 7px;">${escapeHtml(t.category || 'New Design')}</span>
+                  ${qaVerdictHtml}
+                  ${reactHtml}
+                </div>
+              </div>
+              <div class="task-list-branch" title="${escapeHtml(t.branchName || '')}">${t.branchName ? `${branchSvg} ${escapeHtml(t.branchName)}` : '—'}</div>
+              <div class="task-list-prog task-progress-row" style="margin:0;">
+                <div class="task-progress-track"><div class="task-progress-fill ${t.status === 'done' ? 'is-done' : t.status === 'testing' ? 'is-testing' : ''}" style="width:${pct}%"></div></div>
+                <span class="task-progress-pct">${pct}%</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                ${primaryBtnHtml}
+                <button type="button" class="icon-btn" data-act="toggle-done" title="Đánh dấu Done">${ICONS.check}</button>
+                <button type="button" class="icon-btn" data-act="edit" title="Sửa task">${ICONS.edit}</button>
+                <button type="button" class="icon-btn" data-act="delete" title="Xóa task">${ICONS.trash}</button>
+              </div>
             </div>
-            <div style="display:flex;gap:2px;flex-shrink:0;">
-              <button type="button" class="icon-btn" data-act="open-discord" style="${t.discordUrl ? '' : 'opacity:0.35;'}" title="${t.discordUrl ? 'Mở đúng tin nhắn trên Discord' : 'Chưa có link tin nhắn Discord — bấm để gắn link'}">${ICONS.discordLg}</button>
-              <button type="button" class="icon-btn" data-act="edit" title="Edit task">${ICONS.edit}</button>
-              <button type="button" class="icon-btn" data-act="delete" title="Delete task">${ICONS.trash}</button>
+            <div class="task-list-detail">
+              <div class="task-list-detail-grid">
+                <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px;">
+                  <div><strong style="color:#0F172A;">Mô tả:</strong> ${escapeHtml(t.description || 'Chưa có mô tả chi tiết.')}</div>
+                  ${criteriaHtml ? `<div><strong style="color:#0F172A;">Tiêu chí nghiệm thu:</strong><ul class="task-criteria" style="margin:4px 0 0 18px;">${criteriaHtml}</ul></div>` : ''}
+                  ${filesHtml ? `<div class="task-files">${filesHtml}</div>` : ''}
+                  ${t.qaNotes ? `<div style="border-left:3px solid #CBD5E1;padding-left:10px;color:#475569;"><strong style="color:#0F172A;">Ghi chú QA:</strong> ${escapeHtml(t.qaNotes)}</div>` : ''}
+                </div>
+                ${t.screenshotUrl ? `<img class="task-list-detail-thumb" data-act="zoom" src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" title="Bấm để phóng to" />` : ''}
+              </div>
+              <div class="task-list-detail-actions">
+                <button type="button" class="btn-xs" data-act="paste-img">${ICONS.image} Dán / Đính ảnh (⌘V)</button>
+                <button type="button" class="btn-xs" data-act="to-prompt">→ Đưa vào Chat Dev</button>
+                <button type="button" class="btn-xs" data-act="open-discord">${ICONS.discordLg} ${t.discordUrl ? 'Mở Discord' : 'Gắn link Discord'}</button>
+                ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local">${ICONS.external} Local :3000</button>` : ''}
+                ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging">${ICONS.external} Staging</button>` : ''}
+              </div>
             </div>
-          </div>
+          `
+        } else {
+          const criteriaHtml = (t.acceptanceCriteria || []).slice(0, 3).map((c) => `<li>${escapeHtml(c)}</li>`).join('')
+          const hasQaExtra = Boolean(t.qaNotes || t.localhostTestUrl || t.stagingTestUrl || t.beforeScreenshotUrl || t.afterScreenshotUrl)
+          card.innerHTML = `
+            <div class="task-card-head">
+              <div class="task-badges">
+                <button type="button" class="task-status-btn ${t.status}" data-act="cycle-status" title="Bấm để đổi trạng thái">${statusLabel[t.status] || 'Todo'}</button>
+                <span class="pill task-cat-pill ${catCls}">${escapeHtml(t.category || 'New Design')}</span>
+              </div>
+              <div class="task-card-actions-hover">
+                <button type="button" class="icon-btn" data-act="open-discord" style="${t.discordUrl ? '' : 'opacity:0.35;'}" title="${t.discordUrl ? 'Mở tin nhắn Discord' : 'Gắn link Discord'}">${ICONS.discordLg}</button>
+                <button type="button" class="icon-btn" data-act="edit" title="Sửa task">${ICONS.edit}</button>
+                <button type="button" class="icon-btn" data-act="delete" title="Xóa task">${ICONS.trash}</button>
+              </div>
+            </div>
 
-          <div class="task-progress-row" title="Tiến độ hoàn thành task">
-            <div class="task-progress-track">
-              <div class="task-progress-fill ${t.status === 'done' ? 'is-done' : t.status === 'testing' ? 'is-testing' : ''}" style="width:${Number(t.progress ?? (t.status === 'done' ? 100 : t.status === 'testing' ? 85 : t.status === 'in_progress' ? 45 : 0))}%"></div>
-            </div>
-            <span class="task-progress-pct">${Number(t.progress ?? (t.status === 'done' ? 100 : t.status === 'testing' ? 85 : t.status === 'in_progress' ? 45 : 0))}%</span>
-          </div>
+            <div class="task-title">${escapeHtml(t.title)}</div>
+            ${t.description ? `<div class="task-desc" title="${escapeHtml(t.description)}">${escapeHtml(t.description)}</div>` : ''}
 
-          <div class="task-title">${escapeHtml(t.title)}</div>
-          ${t.description ? `<div class="task-desc" title="${escapeHtml(t.description)}">${escapeHtml(t.description)}</div>` : ''}
-          ${criteriaHtml ? `<ul class="task-criteria">${criteriaHtml}</ul>` : ''}
-          ${filesHtml ? `<div class="task-files">${filesHtml}</div>` : ''}
+            <button type="button" class="task-meta-line" data-act="edit-feature" title="Feature &amp; nhánh Git (bấm để đổi)">
+              <span class="task-meta-feat">${escapeHtml(t.featureCode || '+ Feature')}</span>
+              ${t.branchName ? `<span style="opacity:0.45;">·</span>${branchSvg}<span class="task-meta-branch">${escapeHtml(t.branchName)}</span>` : ''}
+            </button>
+            ${criteriaHtml ? `<ul class="task-criteria">${criteriaHtml}</ul>` : ''}
 
-          <div class="task-shot-box">
-            <div class="task-shot-preview" data-act="zoom" title="${t.screenshotUrl ? (t.figmaUrl ? 'Click to zoom Figma screen' : 'Click to zoom attached image') : 'No image attached yet'}">
-              ${t.screenshotUrl
-            ? `<img src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" />`
-            : `<div class="task-shot-empty">${ICONS.figma}<span>No image yet — click <strong>Capture Figma</strong> or <strong>Attach Img</strong></span></div>`}
-            </div>
-            <div class="task-shot-bar">
-              <button type="button" class="btn-xs" data-act="capture">${ICONS.camera} Capture Figma</button>
-              <button type="button" class="btn-xs" data-act="upload">${ICONS.image} Attach Img</button>
-              ${t.figmaUrl ? `<button type="button" class="btn-xs btn-ghost" data-act="open-figma">${ICONS.external} Figma</button>` : ''}
-            </div>
-          </div>
+            ${(qaVerdictHtml || reactHtml) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}</div>` : ''}
 
-          ${(t.status === 'testing' || t.status === 'done' || t.localhostTestUrl || t.stagingTestUrl || t.beforeScreenshotUrl || t.afterScreenshotUrl || t.qaVerdict || t.qaNotes) ? `
-          <div class="task-qa-box">
-            <div class="task-qa-links">
-              ${t.qaVerdict ? `<span class="task-qa-verdict ${t.qaVerdict === 'pass' ? 'pass' : 'fail'}">${t.qaVerdict === 'pass' ? '✓ QA PASS' : '✕ QA FAIL'}</span>` : ''}
-              ${t.discordReacted ? `<span class="pill" style="background:#FEF3C7;color:#B45309;border-color:#FDE68A;font-weight:700;">😇 Đã thả Discord</span>` : ''}
-              ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local" title="${escapeHtml(t.localhostTestUrl)}">${ICONS.external} Local :3000</button>` : ''}
-              ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging" title="${escapeHtml(t.stagingTestUrl)}">${ICONS.external} test-membership</button>` : ''}
-              ${t.qaVerdict === 'pass' && t.discordUrl && !t.discordReacted ? `<button type="button" class="btn-xs" data-act="deploy-notify" title="Chờ develop build trên #scalably-deployment, check test-membership rồi thả 😇 và chuyển Done">🚀 Chờ Deploy → 😇</button>` : ''}
-            </div>
-            ${t.qaNotes ? `<div class="task-qa-notes">${escapeHtml(t.qaNotes)}</div>` : ''}
-            ${(t.beforeScreenshotUrl || t.afterScreenshotUrl) ? `
-            <div class="task-qa-shots">
-              ${(t.beforeScreenshotUrl || t.screenshotUrl) ? `<div class="task-qa-shot-col"><span class="task-qa-shot-lbl">Trước</span><img class="task-qa-thumb" data-act="zoom-compare" src="${escapeHtml(t.beforeScreenshotUrl || t.screenshotUrl)}" alt="Before" /></div>` : ''}
-              ${t.afterScreenshotUrl ? `<div class="task-qa-shot-col"><span class="task-qa-shot-lbl">Sau</span><img class="task-qa-thumb" data-act="zoom-compare" src="${escapeHtml(t.afterScreenshotUrl)}" alt="After" /></div>` : ''}
+            ${t.screenshotUrl ? `
+            <div class="task-shot-box">
+              <div class="task-shot-preview" data-act="zoom" title="Bấm để phóng to ảnh">
+                <img src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" />
+              </div>
             </div>` : ''}
-          </div>` : ''}
 
-          <div class="task-card-footer">
-            ${t.status === 'testing'
-              ? `<button type="button" class="btn-ai-send btn-xs" style="flex:1;height:31px;" data-act="qa-verify">✓ QA Verify</button>`
-              : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="flex:1;height:31px;" data-act="pick">
-                  ${ICONS.play} ${t.status === 'in_progress' ? 'Continue in SCALVIS' : t.status === 'done' ? 'Re-run Task' : 'Pick & Start'}
-                </button>`}
-            <button type="button" class="btn-xs" style="height:31px;" data-act="to-prompt" title="Put task details & Figma screenshot into input box">→ Input</button>
-            <button type="button" class="btn-xs ${t.status === 'done' ? 'btn-soft-brand' : ''}" style="height:31px;" data-act="toggle-done" title="Toggle Done">${ICONS.check}</button>
-          </div>
-        `
+            ${hasQaExtra ? `
+            <div class="task-qa-box" style="margin:0;">
+              ${t.qaNotes ? `<div class="task-qa-notes">${escapeHtml(t.qaNotes)}</div>` : ''}
+              ${(t.localhostTestUrl || t.stagingTestUrl) ? `
+              <div class="task-qa-links">
+                ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local">${ICONS.external} :3000</button>` : ''}
+                ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging">${ICONS.external} Staging</button>` : ''}
+              </div>` : ''}
+              ${(t.beforeScreenshotUrl || t.afterScreenshotUrl) ? `
+              <div class="task-qa-shots">
+                ${(t.beforeScreenshotUrl || t.screenshotUrl) ? `<div class="task-qa-shot-col"><span class="task-qa-shot-lbl">Trước</span><img class="task-qa-thumb" data-act="zoom-compare" src="${escapeHtml(t.beforeScreenshotUrl || t.screenshotUrl)}" alt="Before" /></div>` : ''}
+                ${t.afterScreenshotUrl ? `<div class="task-qa-shot-col"><span class="task-qa-shot-lbl">Sau</span><img class="task-qa-thumb" data-act="zoom-compare" src="${escapeHtml(t.afterScreenshotUrl)}" alt="After" /></div>` : ''}
+              </div>` : ''}
+            </div>` : ''}
+
+            <div class="task-progress-row" title="Tiến độ hoàn thành task">
+              <div class="task-progress-track">
+                <div class="task-progress-fill ${t.status === 'done' ? 'is-done' : t.status === 'testing' ? 'is-testing' : ''}" style="width:${pct}%"></div>
+              </div>
+              <span class="task-progress-pct">${pct}%</span>
+            </div>
+
+            <div class="task-card-footer">
+              ${primaryBtnHtml}
+              <button type="button" class="btn-xs" style="height:31px;padding:0 9px;" data-act="paste-img" title="Dán ảnh nhanh (⌘V) / Kéo thả / Chọn ảnh">${ICONS.image}</button>
+              <button type="button" class="btn-xs" style="height:31px;padding:0 8px;" data-act="to-prompt" title="Đưa task vào ô chat Dev">→</button>
+              <button type="button" class="btn-xs ${t.status === 'done' ? 'btn-soft-brand' : ''}" style="height:31px;padding:0 8px;" data-act="toggle-done" title="Đánh dấu Done">${ICONS.check}</button>
+            </div>
+          `
+        }
 
         card.addEventListener('click', async (e) => {
           const actEl = e.target.closest('[data-act]')
           const act = actEl?.dataset?.act
           if (!act) return
+          if (act === 'toggle-expand') {
+            if (!state.expandedTaskIds) state.expandedTaskIds = new Set()
+            const nowOpen = !card.classList.contains('is-expanded')
+            card.classList.toggle('is-expanded', nowOpen)
+            if (nowOpen) state.expandedTaskIds.add(t.id)
+            else state.expandedTaskIds.delete(t.id)
+            return
+          }
           if (act === 'cycle-status') {
             const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, {
               method: 'PATCH',
@@ -11049,6 +12427,8 @@
             openScreenshotLightbox(t)
           } else if (act === 'capture') {
             captureTaskFigma(t)
+          } else if (act === 'paste-img') {
+            openTaskImagePasteModal(t)
           } else if (act === 'upload') {
             state.uploadTargetTaskId = t.id
             $('taskImageUploadInput').click()
@@ -11196,6 +12576,184 @@
       }
     })
 
+    function updatePmSummaryStrip() {
+      const tasks = state.tasksStore?.tasks || []
+      const count = (s) => tasks.filter((t) => t.status === s).length
+      if ($('pmKpiActive')) $('pmKpiActive').textContent = String(count('in_progress'))
+      if ($('pmKpiTesting')) $('pmKpiTesting').textContent = String(count('testing'))
+      if ($('pmKpiBlocked')) $('pmKpiBlocked').textContent = String(count('blocked'))
+      if ($('pmKpiDone')) $('pmKpiDone').textContent = String(count('done'))
+      if ($('pmKpiEsc')) $('pmKpiEsc').textContent = String((state.escalationsStore?.items || []).filter((x) => x.status === 'pending').length)
+    }
+
+    document.querySelectorAll('[data-pm-jump]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.pmJump
+        if (target === 'escalations') {
+          $('tabEscalationsView')?.click()
+        } else {
+          state.taskFilter = target
+          $('tabTasksView')?.click()
+          if (typeof renderTasksBoard === 'function') renderTasksBoard()
+        }
+      })
+    })
+
+    function seedTemporaryMockDataIfEmpty() {
+      state.config = state.config || {}
+      if (!Array.isArray(state.config.contacts) || state.config.contacts.length === 0) {
+        state.config.contacts = [
+          { id: 'mock-c1', name: '#dev-scalvis', channelId: '1290001001', role: 'Dev Team' },
+          { id: 'mock-c2', name: '#qa-handoff', channelId: '1290001002', role: 'QA Team' },
+          { id: 'mock-c3', name: '@anh-pm', channelId: '1290001003', role: 'PM' }
+        ]
+        renderContacts()
+      }
+      if (!Array.isArray(state.config.mdLinks) || state.config.mdLinks.length === 0) {
+        state.config.mdLinks = [
+          { id: 'mock-md1', title: 'FEAT-101 · macOS DMG & UI Polish', url: 'https://github.com/dagkien71/scalvis/blob/main/docs/build-mac.yml' },
+          { id: 'mock-md2', title: 'FEAT-102 · Auto-Pilot Pipeline Spec', url: 'https://github.com/dagkien71/scalvis' }
+        ]
+        renderResourceList('mdList', state.config.mdLinks, 'md')
+      }
+      if (!Array.isArray(state.config.figmaLinks) || state.config.figmaLinks.length === 0) {
+        state.config.figmaLinks = [
+          { id: 'mock-fig1', title: 'SCALVIS 2.0 UI Kit', url: 'https://www.figma.com/design/mock-scalvis-ui' },
+          { id: 'mock-fig2', title: 'Tasks & Escalation Cards', url: 'https://www.figma.com/design/mock-tasks-cards' }
+        ]
+        renderResourceList('figmaList', state.config.figmaLinks, 'figma')
+      }
+      populateTaskSelectors()
+
+      if (!state.tasksStore || !Array.isArray(state.tasksStore.tasks) || state.tasksStore.tasks.length === 0) {
+        state.tasksStore = {
+          tasks: [
+            { id: 'MOCK-1', code: 'TASK-01', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFDF5%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23E0F2FE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%23059669%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23059669%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3ETasks%20Filter%20Bar%3C/text%3E%3C/svg%3E', title: 'Tách tab Tasks khỏi nhóm Role AI & mở sẵn bộ lọc', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-101', branchName: 'main', description: 'Tách Tasks, Chờ, :3000 khỏi PM/BA/Dev/QA/Ops và hiển thị sẵn filter row.' },
+            { id: 'MOCK-2', code: 'TASK-02', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23EEF2FF%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23E0F2FE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%234F46E5%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%234F46E5%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3EFigma%20%C2%B7%20UI%202.0%3C/text%3E%3C/svg%3E', title: 'Cải thiện độ tương phản font chữ & Command Palette ⌘K', status: 'in_progress', progress: 55, category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Dùng system font rõ nét, tăng kích thước chữ và thêm phím tắt ⌘K.' },
+            { id: 'MOCK-3', code: 'TASK-03', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFEFF%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23EEF2FF%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%230891B2%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%230891B2%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3EmacOS%20DMG%20Flow%3C/text%3E%3C/svg%3E', title: 'Kiểm tra luồng Auto-Pilot A→Z trên macOS DMG', status: 'testing', progress: 85, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', qaNotes: 'QA PASS 5/5 gates — sẵn sàng deploy & thả 😇 Discord.', category: 'Bug Logic', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Chạy thử quy trình BA → Dev → QA → Ops trên bản build arm64.' },
+            { id: 'MOCK-4', code: 'TASK-04', title: 'Đồng bộ webhook Discord #scalably-deployment', status: 'testing', progress: 70, qaVerdict: 'fail', qaNotes: 'QA FAIL: thiếu xử lý timeout khi mất mạng tạm thời.', category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Xác thực tin nhắn deploy thành công và tự động thả react.' },
+            { id: 'MOCK-5', code: 'TASK-05', title: 'Chờ xác nhận release v1.0.3 lên GitHub Releases', status: 'staging_verified', progress: 95, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Đã verify bản build local trên Apple Silicon.' },
+            { id: 'MOCK-6', code: 'TASK-06', title: 'Chờ anh Tâm cấp tài khoản test-membership Staging', status: 'blocked', progress: 20, category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Đang bị block do chưa có tài khoản test-membership trong Connections.' }
+          ]
+        }
+        renderTasksBoard()
+      }
+
+      if (!state.escalationsStore || !Array.isArray(state.escalationsStore.items) || state.escalationsStore.items.length === 0) {
+        state.escalationsStore = {
+          items: [
+            {
+              id: 'mock-esc-1',
+              fromRole: 'QA',
+              taskCode: 'MOCK-3',
+              askWho: 'dagkien',
+              status: 'pending',
+              createdAt: new Date().toISOString(),
+              title: 'Xác nhận đưa build-mac.yml lên .github/workflows/',
+              question: 'Workflow build macOS DMG hiện đang nằm ở docs/build-mac.yml nên GitHub Actions chưa tự chạy. Bạn có muốn chuyển sang .github/workflows/build-mac.yml không?',
+              missingInfo: 'Cần chốt có bật tự động tạo GitHub Release mỗi khi push main hay chỉ chạy manual.',
+              options: ['Bật tự động khi push main', 'Chỉ chạy manual (workflow_dispatch)', 'Giữ build local'],
+              draftMessage: 'Nhờ team check giúp: mình chuẩn bị bật GitHub Actions tự build SCALVIS .dmg cho macOS khi merge vào main.'
+            },
+            {
+              id: 'mock-esc-2',
+              fromRole: 'BA',
+              taskCode: 'MOCK-4',
+              askWho: 'Anh Tâm',
+              status: 'pending',
+              createdAt: new Date(Date.now() - 1800000).toISOString(),
+              title: 'Xác nhận tài khoản test-membership trên Staging',
+              question: 'OPS cần tài khoản test-membership hợp lệ để verify luồng đăng nhập trước khi thả 😇 trên #scalably-deployment.',
+              missingInfo: 'Thiếu email/password tài khoản test-membership ở mục Connections.',
+              options: ['Dùng tài khoản QA mặc định', 'Tạo user test mới trên staging'],
+              draftMessage: 'Anh Tâm ơi cho em xin lại tài khoản test-membership trên staging để QA/OPS verify ạ.'
+            },
+            {
+              id: 'mock-esc-3',
+              fromRole: 'DEV',
+              taskCode: 'MOCK-1',
+              askWho: 'dagkien',
+              status: 'resolved',
+              createdAt: new Date(Date.now() - 3600000).toISOString(),
+              resolvedAt: new Date(Date.now() - 1200000).toISOString(),
+              title: 'Tách tab Tasks khỏi nhóm Role AI',
+              question: 'Xác nhận tách Tasks, Chờ, :3000 thành cụm riêng và mở sẵn bộ lọc.',
+              answer: 'Đã duyệt — giữ theme sáng gốc, tách Tasks và tăng font size.'
+            }
+          ]
+        }
+        if (typeof renderEscalations === 'function') renderEscalations()
+      }
+
+      if ($('memoryCount') && ($('memoryCount').textContent === '0' || !$('memoryCount').textContent)) {
+        $('memoryCount').textContent = '4'
+      }
+
+      const seedFeed = (boxId, emptyId, _cardClass, author, bodyHtml) => {
+        const box = $(boxId)
+        if (!box) return
+        const existingCards = box.querySelectorAll('.msg-card')
+        if (existingCards.length === 0) {
+          const emptyEl = $(emptyId)
+          if (emptyEl) emptyEl.style.display = 'none'
+          const userCard = document.createElement('div')
+          userCard.className = 'msg-card msg-user'
+          userCard.innerHTML = `<div class="msg-meta"><span>dagkien</span><span>22:15</span></div><div>Kiểm tra tiến độ &amp; xử lý các task hiện tại giúp mình.</div>`
+          box.appendChild(userCard)
+
+          const botCard = document.createElement('div')
+          botCard.className = 'msg-card msg-ai'
+          botCard.innerHTML = `<div class="msg-meta"><span>${author}</span><span>22:15 · Mock</span></div><div>${bodyHtml}</div>`
+          box.appendChild(botCard)
+        }
+      }
+
+      seedFeed('chatInner', 'standbyHero', 'assistant', 'SCALVIS DEV', 'Đã tách tab <b>Tasks</b> khỏi nhóm Role AI, mở sẵn hàng lọc và tăng cỡ chữ toàn giao diện lên 15px.')
+      seedFeed('pmStreamBox', 'pmEmptyState', 'pm-msg-bot', 'SCALVIS PM', 'Tổng quan nhanh: <b>1 Active</b>, <b>1 Testing</b>, <b>2 Chờ duyệt</b>, <b>1 Done</b>. Team BA/DEV/QA/OPS đang sẵn sàng điều phối.')
+      seedFeed('baStreamBox', 'baEmptyState', 'ba-msg-bot', 'SCALVIS BA', 'Đã quét 3 kênh Discord và phân rã 5 task từ <code>FEAT-101</code> &amp; <code>FEAT-102</code>.')
+      seedFeed('qaStreamBox', 'qaEmptyState', 'qa-msg-qa', 'SCALVIS QA', 'Đang theo dõi 1 task ở trạng thái <b>Testing</b> (<code>MOCK-3</code>). Sẵn sàng chạy 5-Gate Verify.')
+      seedFeed('opsStreamBox', 'opsEmptyState', 'assistant', 'SCALVIS OPS', 'Bản build <code>SCALVIS-1.0.2-arm64.dmg</code> đã cài đặt và chạy ổn định trên macOS.')
+
+      if ($('pmTabCount') && $('pmTabCount').textContent === '0') $('pmTabCount').textContent = '1'
+      if ($('baTabCount') && $('baTabCount').textContent === '0') $('baTabCount').textContent = '2'
+      if ($('qaTabCount') && $('qaTabCount').textContent === '0') $('qaTabCount').textContent = '1'
+      if ($('opsTabCount') && $('opsTabCount').textContent === '0') $('opsTabCount').textContent = '1'
+
+      if ($('quotaChipBody') && $('quotaChipBody').textContent.includes('Quota')) {
+        $('quotaChipBody').textContent = 'Quota 84%'
+      }
+
+      if ($('gitBranch') && ($('gitBranch').textContent === '-' || !$('gitBranch').textContent.trim())) {
+        $('gitBranch').textContent = 'main'
+        if ($('branchBadgeText')) $('branchBadgeText').textContent = 'main'
+        if ($('gitDevHead')) $('gitDevHead').textContent = 'dev: 517a19a'
+        if ($('gitMainHead')) $('gitMainHead').textContent = 'main: 517a19a'
+        if ($('gitAheadMain')) $('gitAheadMain').textContent = '+0 vs main'
+        if ($('gitPendingDev')) $('gitPendingDev').textContent = 'develop: synced'
+      }
+
+      const gitList = $('gitFilesList')
+      if (gitList && gitList.children.length === 0) {
+        const mockFiles = [
+          { path: 'public/index.html', status: 'M' },
+          { path: 'tests/feature-branch-workflow.test.mjs', status: 'M' },
+          { path: 'docs/build-mac.yml', status: 'A' }
+        ]
+        if ($('gitFileCount')) $('gitFileCount').textContent = String(mockFiles.length)
+        if ($('rightPanelFileBadge')) {
+          $('rightPanelFileBadge').textContent = String(mockFiles.length)
+          $('rightPanelFileBadge').style.display = 'inline-flex'
+        }
+        mockFiles.forEach((f) => {
+          const row = document.createElement('div')
+          row.className = 'git-file-item'
+          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:5px 8px;font-size:13px;'
+          row.innerHTML = `<span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.path}</span><span style="font-weight:700;color:${f.status === 'A' ? '#059669' : '#D97706'};">${f.status}</span>`
+          gitList.appendChild(row)
+        })
+      }
+    }
+
     async function init() {
       state.config = await apiJson('/api/config')
       $('workspaceLabel').textContent = (state.config.workspacePath || 'Select Folder').split(/[/\\]/).pop()
@@ -11230,6 +12788,8 @@
       await loadLastRunInfo()
       await loadTasksStore()
       await refreshGitStatus()
+      seedTemporaryMockDataIfEmpty()
+      if (typeof updatePmSummaryStrip === 'function') updatePmSummaryStrip()
       refreshAccountsBadge()
 
       renderQuotaChip()
@@ -11448,6 +13008,7 @@
 
     let activeHoloAgent = ''
     const HOLO_AGENT_META = {
+      pm: { name: 'SCALVIS PM', sub: 'Project Manager · Điều phối 4 phòng BA / DEV / QA / OPS', avatar: '/avatars/scalvis-pm.jpg', accent: '#7C3AED', srcId: 'pmStreamBox', tab: 'pm', quickLabel: '⚡ Điều phối team' },
       ba: { name: 'SCALVIS BA', sub: 'Phòng BA · Đọc Discord & Phân rã Task', avatar: '/avatars/scalvis-ba.jpg', accent: '#B45309', srcId: 'baStreamBox', tab: 'ba', quickLabel: '▶ Quét Discord' },
       dev: { name: 'SCALVIS DEV', sub: 'Phòng Dev · Lead Engineer & Auto Git', avatar: '/avatars/scalvis-dev.jpg', accent: '#1D4ED8', srcId: 'chatInner', tab: 'ai', quickLabel: '▶ Làm Task Stack' },
       qa: { name: 'SCALVIS QA', sub: 'Phòng QA · Staff QA Verifier (5 Gate)', avatar: '/avatars/scalvis-qa.jpg', accent: '#0E7490', srcId: 'qaStreamBox', tab: 'qa', quickLabel: '▶ Verify Testing' },
@@ -11686,6 +13247,7 @@
       $('tabPreviewView').classList.toggle('active', isPreview)
       $('hqPane').classList.toggle('active', isHq)
       $('pmPane').classList.toggle('active', isPm)
+      if ($('devToolbar')) $('devToolbar').style.display = isAi ? 'flex' : 'none'
       $('streamBox').style.display = isAi ? 'flex' : 'none'
       $('composerDock').style.display = isAi ? 'block' : 'none'
       $('baPane').classList.toggle('active', isBa)
@@ -11733,6 +13295,9 @@
     async function loadEscalations() {
       try {
         state.escalationsStore = await apiJson('/api/escalations')
+        if (!state.escalationsStore?.items?.length && typeof seedTemporaryMockDataIfEmpty === 'function') {
+          seedTemporaryMockDataIfEmpty()
+        }
         renderEscalations()
       } catch { }
     }
@@ -11809,24 +13374,23 @@
         card.className = `esc-card ${item.status === 'resolved' ? 'is-resolved' : ''}`
         card.innerHTML = `
           <div class="esc-card-head">
-            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-              <span class="qa-actor-badge ${rm.cls}"><img class="msg-avatar-mini" src="${rm.avatar}" alt="${rm.label}" /><span>${rm.label}</span></span>
-              ${item.taskCode ? `<span class="task-code">${escapeHtml(item.taskCode)}</span>` : ''}
-              <span class="pill">Cần hỏi: ${escapeHtml(item.askWho || 'dagkien')}</span>
-              <span class="pill" style="background:${item.status === 'resolved' ? 'var(--emerald-bg)' : '#FFE4E6'};color:${item.status === 'resolved' ? 'var(--emerald)' : '#BE123C'};">${item.status === 'resolved' ? 'Đã chốt' : 'Chờ chốt'}</span>
-              ${escTimeStr ? `<span class="pill" style="font-size:10px;background:#F1F5FD;color:#475569;border-color:#DBEAFE;" title="Thời gian tạo yêu cầu chờ${taskAssignedStr ? ` · Task giao lúc: ${taskAssignedStr}` : ''}${resolvedTimeStr ? ` · Chốt lúc: ${resolvedTimeStr}` : ''}">🕒 ${escapeHtml(escTimeStr)}</span>` : ''}
-              ${taskAssignedStr ? `<span class="pill" style="font-size:10px;background:#FFF7ED;color:#C2410C;border-color:#FED7AA;" title="Thời điểm task được giao trên Discord">📌 Giao ${escapeHtml(taskAssignedStr)}</span>` : ''}
-              ${Number(item.repeatCount || 1) > 1 ? `<span class="pill" style="font-size:10px;background:#FEF3C7;color:#92400E;border-color:#FDE68A;">Lặp ×${Number(item.repeatCount)}</span>` : ''}
+            <div class="esc-chat-meta">
+              <span class="esc-chat-author"><img src="${rm.avatar}" alt="${rm.label}" /><span>${rm.label}</span></span>
+              ${item.taskCode ? `<span class="esc-code-chip">${escapeHtml(item.taskCode)}</span>` : ''}
+              <span>· Hỏi <strong>${escapeHtml(item.askWho || 'dagkien')}</strong></span>
+              ${escTimeStr ? `<span>· ${escapeHtml(escTimeStr)}</span>` : ''}
+              ${Number(item.repeatCount || 1) > 1 ? `<span>· Lặp ×${Number(item.repeatCount)}</span>` : ''}
             </div>
-            <div style="display:flex;align-items:center;gap:4px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="esc-status-dot ${item.status === 'resolved' ? 'is-done' : 'is-pending'}">${item.status === 'resolved' ? '✓ Đã chốt' : '● Chờ chốt'}</span>
               ${item.discordUrl ? `<button type="button" class="icon-btn" data-eact="discord" title="Mở tin nhắn Discord">${ICONS.discordLg}</button>` : ''}
               <button type="button" class="icon-btn" data-eact="delete" title="Xóa">${ICONS.trash}</button>
             </div>
           </div>
           ${showTitle ? `<div class="esc-title">${escapeHtml(titleText)}</div>` : ''}
           <div class="esc-body">${formatEscalationRichText(questionText || titleText)}</div>
-          ${item.missingInfo ? `<div><div class="esc-section-label">Thiếu / cần làm rõ</div><div class="esc-missing">${escapeHtml(item.missingInfo)}</div></div>` : ''}
-          ${opts.length && item.status === 'pending' ? `<div><div class="esc-section-label">Chọn nhanh phương án</div><div class="esc-options">${opts.map((o) => `<button type="button" class="esc-opt-btn" data-eopt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div></div>` : ''}
+          ${item.missingInfo ? `<div><div class="esc-section-label">Cần làm rõ</div><div class="esc-missing">${escapeHtml(item.missingInfo)}</div></div>` : ''}
+          ${opts.length && item.status === 'pending' ? `<div><div class="esc-section-label">Phương án gợi ý</div><div class="esc-options">${opts.map((o) => `<button type="button" class="esc-opt-btn" data-eopt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div></div>` : ''}
           ${draftText && item.status === 'pending' ? `<div><div class="esc-section-label">Tin nhắn nháp gửi team</div><div class="esc-draft"><div class="esc-draft-text">${escapeHtml(draftText)}</div><button type="button" class="btn-xs" data-eact="copy-draft" style="flex-shrink:0;">Copy</button></div></div>` : ''}
           ${item.status === 'resolved' && item.answer ? `<div class="esc-missing" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;"><strong>dagkien đã chốt:</strong> ${escapeHtml(item.answer)}</div>` : ''}
           <div class="esc-reply-row">
@@ -12228,7 +13792,7 @@
         <div class="msg-head">
           <span class="qa-actor-badge ${role === 'user' ? 'is-user' : 'is-pm'}">${role === 'user'
             ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
-            : '<img class="msg-avatar-mini" src="/avatars/scalvis-pm.svg" alt="SCALVIS PM" />'}<span>${escapeHtml(tag)}</span></span>
+            : '<img class="msg-avatar-mini" src="/avatars/scalvis-pm.jpg" alt="SCALVIS PM" />'}<span>${escapeHtml(tag)}</span></span>
           <span class="msg-status"></span>
         </div>
         <div class="msg-body"></div>
@@ -13616,7 +15180,7 @@
         const res = await apiJson('/api/agy/conversations')
         const items = res.items || []
         if (!items.length) {
-          appendMessage('ai', 'Sessions', '```text\n' + (res.raw || 'Empty') + '\n```')
+          openModal('Sessions', '<div style="padding:12px 4px;font-size:14px;color:#475569;line-height:1.6;">Chưa có phiên hội thoại nào được lưu trên máy này. Khi bạn nhắn tin với AI, phiên làm việc sẽ tự động được lưu tại đây.</div>', null)
           return
         }
         const rowsHtml = items
@@ -13754,17 +15318,31 @@
       attachBtn.addEventListener('click', () => fileInp.click())
       inputEl.parentElement.insertBefore(attachBtn, inputEl.nextSibling)
 
-      // Ctrl+V paste image handler
-      inputEl.addEventListener('paste', async (e) => {
-        const dt = e.clipboardData
-        if (!dt) return
-        const imgFiles = []
+      // Cmd+V / Ctrl+V paste image handler (supports macOS screenshots, Finder & browser copy)
+      const extractClipboardImages = (dt) => {
+        if (!dt) return []
+        const files = []
+        const seen = new Set()
+        const isImg = (f) => f && (String(f.type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(f.name || ''))
         for (const item of [...(dt.items || [])]) {
-          if (item.kind === 'file' && String(item.type || '').startsWith('image/')) {
+          if (item.kind === 'file') {
             const f = item.getAsFile()
-            if (f) imgFiles.push(f)
+            if (isImg(f)) {
+              const key = `${f.name}:${f.size}:${f.type}`
+              if (!seen.has(key)) { seen.add(key); files.push(f) }
+            }
           }
         }
+        for (const f of [...(dt.files || [])]) {
+          if (isImg(f)) {
+            const key = `${f.name}:${f.size}:${f.type}`
+            if (!seen.has(key)) { seen.add(key); files.push(f) }
+          }
+        }
+        return files
+      }
+      inputEl.addEventListener('paste', async (e) => {
+        const imgFiles = extractClipboardImages(e.clipboardData)
         if (!imgFiles.length) return
         e.preventDefault()
         for (const f of imgFiles) await uploadAndAttachChatImage(inputId, f)
@@ -13789,7 +15367,34 @@
       })
     }
 
-    ;['promptInput', 'baPromptInput', 'qaPromptInput', 'opsPromptInput', 'hqHoloInput'].forEach(setupChatImagePaste)
+    ;['promptInput', 'pmPromptInput', 'baPromptInput', 'qaPromptInput', 'opsPromptInput', 'hqHoloInput'].forEach(setupChatImagePaste)
+
+    // Allow Cmd+V / Ctrl+V pasting an image even if focus is on the chat area outside textarea
+    document.addEventListener('paste', async (e) => {
+      const ae = document.activeElement
+      if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) return
+      const dt = e.clipboardData
+      if (!dt) return
+      const imgFiles = []
+      const isImg = (f) => f && (String(f.type || '').startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(f.name || ''))
+      for (const item of [...(dt.items || [])]) {
+        if (item.kind === 'file') { const f = item.getAsFile(); if (isImg(f)) imgFiles.push(f) }
+      }
+      if (!imgFiles.length) {
+        for (const f of [...(dt.files || [])]) { if (isImg(f)) imgFiles.push(f) }
+      }
+      if (!imgFiles.length) return
+      let targetId = 'promptInput'
+      if ($('hqHoloOverlay')?.classList.contains('open')) targetId = 'hqHoloInput'
+      else if ($('pmPane')?.classList.contains('active')) targetId = 'pmPromptInput'
+      else if ($('baPane')?.classList.contains('active')) targetId = 'baPromptInput'
+      else if ($('qaPane')?.classList.contains('active')) targetId = 'qaPromptInput'
+      else if ($('opsPane')?.classList.contains('active')) targetId = 'opsPromptInput'
+      else if ($('composerDock')?.style.display === 'none') return
+      e.preventDefault()
+      for (const f of imgFiles) await uploadAndAttachChatImage(targetId, f)
+      $(targetId)?.focus()
+    })
 
     $('promptInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -15373,6 +16978,84 @@
       $('webBootSplash').classList.add('hidden')
       alert(`Không thể khởi động SCALVIS. ${err.message}`)
     })
+
+    ;(() => {
+      const backdrop = document.getElementById('cmdPaletteBackdrop')
+      const input = document.getElementById('cmdPaletteInput')
+      const list = document.getElementById('cmdPaletteList')
+      const commands = [
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', label: 'Mở Trung tâm (HQ 3D)', tag: 'HQ', run: () => document.getElementById('tabHqView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20l-2-10-4.5 4L12 5l-3.5 7L4 8l-2 10z"/></svg>', label: 'Mở phòng PM · Điều phối team', tag: 'Role', run: () => document.getElementById('tabPmView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>', label: 'Mở phòng BA · Discord & Spec', tag: 'Role', run: () => document.getElementById('tabBaView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>', label: 'Mở phòng Dev · Lead Engineer', tag: 'Role', run: () => document.getElementById('tabAiView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L5.2 18.2A2 2 0 0 0 6.9 21h10.2a2 2 0 0 0 1.7-2.8L14 9.5V3"/></svg>', label: 'Mở phòng QA · Verifier', tag: 'Role', run: () => document.getElementById('tabQaView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>', label: 'Mở phòng Ops · Staging & Deploy', tag: 'Role', run: () => document.getElementById('tabOpsView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>', label: 'Mở bảng Tasks', tag: 'Tasks', run: () => document.getElementById('tabTasksView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>', label: 'Mở danh sách Chờ xác nhận', tag: 'View', run: () => document.getElementById('tabEscalationsView')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>', label: 'Chạy / Dừng Auto-Pilot A→Z', tag: 'Auto', run: () => document.getElementById('btnAutopilot')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>', label: 'Bật / Tắt Focus Mode (ẩn 2 thanh bên)', tag: 'View', run: () => document.getElementById('btnToggleSidebars')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>', label: 'Đóng / Mở thanh Git & Deploy', tag: 'Git', run: () => document.getElementById('btnToggleRightPanel')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>', label: 'Mở Connections (Discord / MD / Figma)', tag: 'Modal', run: () => document.getElementById('btnAccounts')?.click() },
+        { icon: '<svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>', label: 'Mở Settings', tag: 'Modal', run: () => document.getElementById('btnSettings')?.click() }
+      ]
+      let selectedIdx = 0
+      let currentMatches = commands
+      const updateSelection = () => {
+        if (!list) return
+        const rows = [...list.querySelectorAll('.cmd-palette-item')]
+        rows.forEach((r, idx) => {
+          r.classList.toggle('selected', idx === selectedIdx)
+          if (idx === selectedIdx) r.scrollIntoView({ block: 'nearest' })
+        })
+      }
+      const renderCmds = (q = '') => {
+        if (!list) return
+        const term = q.trim().toLowerCase()
+        currentMatches = commands.filter((c) => !term || c.label.toLowerCase().includes(term) || c.tag.toLowerCase().includes(term))
+        selectedIdx = 0
+        list.innerHTML = ''
+        if (!currentMatches.length) {
+          list.innerHTML = '<div class="cmd-palette-empty">Không tìm thấy lệnh phù hợp.</div>'
+          return
+        }
+        currentMatches.forEach((c, idx) => {
+          const item = document.createElement('div')
+          item.className = `cmd-palette-item${idx === 0 ? ' selected' : ''}`
+          item.innerHTML = `<span class="cmd-palette-item-left"><span class="cmd-palette-ico">${c.icon}</span><span>${c.label}</span></span><span class="cmd-palette-tag">${c.tag}</span>`
+          item.onmouseenter = () => { selectedIdx = idx; updateSelection() }
+          item.onclick = () => { closeCmd(); c.run() }
+          list.appendChild(item)
+        })
+      }
+      const openCmd = () => {
+        if (!backdrop) return
+        backdrop.classList.add('open')
+        if (input) { input.value = ''; renderCmds(''); input.focus() }
+      }
+      const closeCmd = () => backdrop?.classList.remove('open')
+      document.getElementById('btnCmdPalette')?.addEventListener('click', openCmd)
+      backdrop?.addEventListener('click', (e) => { if (e.target === backdrop) closeCmd() })
+      input?.addEventListener('input', (e) => renderCmds(e.target.value))
+      input?.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          if (currentMatches.length) { selectedIdx = (selectedIdx + 1) % currentMatches.length; updateSelection() }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          if (currentMatches.length) { selectedIdx = (selectedIdx - 1 + currentMatches.length) % currentMatches.length; updateSelection() }
+        } else if (e.key === 'Enter') {
+          if (currentMatches[selectedIdx]) { e.preventDefault(); closeCmd(); currentMatches[selectedIdx].run() }
+        }
+      })
+      window.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault()
+          backdrop?.classList.contains('open') ? closeCmd() : openCmd()
+        } else if (e.key === 'Escape' && backdrop?.classList.contains('open')) {
+          closeCmd()
+        }
+      })
+    })()
   </script>
 </body>
 

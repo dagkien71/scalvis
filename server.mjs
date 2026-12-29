@@ -2704,14 +2704,12 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
 }
 
 const RESPONSE_FORMAT_RULE = [
-  '[TWO-LAYER RESPONSE FORMAT — HUMAN SCAN + AI MEMORY]',
-  'Format every substantial reply into TWO sections separated by a single line containing exactly `---DETAILS---`:',
-  '1. ABOVE `---DETAILS---` (for Kiên — 5-second scan, max 6–8 lines):',
-  '   - Line 1: concise status badge + outcome (e.g. `✅ XONG: ...`, `⏳ ĐANG CHẠY: ...`, `🚫 CẦN KIÊN CHỐT: ...`, or `❌ LỖI: ...`).',
-  '   - 3–5 crisp bullets or a compact Markdown table (task codes, commit hash, test link, and what Kiên needs to decide — or "Không cần thao tác").',
-  '2. BELOW `---DETAILS---` (auto-collapsed in UI as "▶ Chi tiết kỹ thuật", preserved for AI memory & deep inspection):',
-  '   - Exact changed files/lines, commands & test outputs (`tsc`, unit tests), QA gate breakdown, API/Discord evidence.',
-  'Note: For trivial 1–2 line replies (e.g. "Không có tin nhắn mới"), reply directly without `---DETAILS---`.'
+  '[CLEAR & CONCISE RESPONSE STYLE]',
+  'Reply clearly, directly, and concisely in plain, natural language (matching the user’s language):',
+  '1. Lead with a 1-sentence direct answer/outcome (what is done, or why something is blocked).',
+  '2. Use 2–5 short bullet points with bolded key terms (files, task codes, decisions) — no fluff, no repeating the prompt, no walls of text.',
+  '3. Only if the user needs to decide or provide something, end with 1 short, specific question or action.',
+  '4. Do NOT dump raw logs, full file contents, or long command outputs into the chat unless explicitly asked; if you must include technical details, put them below a single `---DETAILS---` line.'
 ].join('\n')
 
 function interAgentRule(fromRole = 'QA') {

@@ -1,12 +1,148 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
-  <rect x="4" y="4" width="56" height="56" rx="13" fill="#F4F7FC"/>
-  <circle cx="32" cy="14" r="6" fill="#36499B"/>
-  <circle cx="32" cy="50" r="6" fill="#36499B"/>
-  <circle cx="46.5" cy="20.5" r="3.8" fill="#626AAF"/>
-  <circle cx="17.5" cy="43.5" r="3.8" fill="#626AAF"/>
-  <circle cx="51" cy="34" r="2.5" fill="#8A8CC3"/>
-  <circle cx="13" cy="30" r="2.5" fill="#8A8CC3"/>
-  <circle cx="32" cy="32" r="4.5" fill="#36499B" opacity="0.18"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Deep Apple-grade Sapphire-Indigo-Cobalt Canvas Gradient -->
+    <linearGradient id="bgMain" x1="12%" y1="4%" x2="88%" y2="96%">
+      <stop offset="0%" stop-color="#1E2B7A" />
+      <stop offset="42%" stop-color="#273694" />
+      <stop offset="78%" stop-color="#161E54" />
+      <stop offset="100%" stop-color="#0D1236" />
+    </linearGradient>
 
+    <!-- Aurora Top-Right & Bottom-Left Volumetric Glows -->
+    <radialGradient id="auroraCyan" cx="80%" cy="16%" r="58%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.62" />
+      <stop offset="45%" stop-color="#6366F1" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="auroraViolet" cx="18%" cy="84%" r="56%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.52" />
+      <stop offset="52%" stop-color="#4F46E5" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Top Glass Specular Rim Highlight -->
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
+      <stop offset="35%" stop-color="#93C5FD" stop-opacity="0.22" />
+      <stop offset="70%" stop-color="#818CF8" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.34" />
+    </linearGradient>
+
+    <!-- Soft Inner Sheen -->
+    <linearGradient id="topSheen" x1="50%" y1="0%" x2="50%" y2="55%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Sculpted 3D Platinum-White Orbital Ribbon Gradients -->
+    <linearGradient id="ribbonTop" x1="15%" y1="15%" x2="88%" y2="75%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="45%" stop-color="#E0F2FE" />
+      <stop offset="85%" stop-color="#93C5FD" />
+      <stop offset="100%" stop-color="#60A5FA" />
+    </linearGradient>
+    <linearGradient id="ribbonBottom" x1="85%" y1="85%" x2="12%" y2="25%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="42%" stop-color="#EDE9FE" />
+      <stop offset="82%" stop-color="#A5B4FC" />
+      <stop offset="100%" stop-color="#818CF8" />
+    </linearGradient>
+
+    <!-- Central Crystalline AI Core -->
+    <radialGradient id="coreHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.95" />
+      <stop offset="38%" stop-color="#38BDF8" stop-opacity="0.45" />
+      <stop offset="72%" stop-color="#6366F1" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="coreStar" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="52%" stop-color="#E0F2FE" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+
+    <!-- Crisp 3D Drop Shadow for Sculpted Emblem -->
+    <filter id="emblemShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#070B24" flood-opacity="0.52" />
+    </filter>
+    <filter id="coreGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Apple Continuous-Curve Squircle Clip -->
+    <clipPath id="squircleClip">
+      <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircleClip)">
+    <!-- Base Deep Gradient + Dual Aurora -->
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bgMain)" />
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#auroraCyan)" />
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#auroraViolet)" />
+
+    <!-- Subtle Futuristic Concentric HUD Rings -->
+    <circle cx="512" cy="512" r="372" fill="none" stroke="#93C5FD" stroke-opacity="0.11" stroke-width="2" />
+    <circle cx="512" cy="512" r="312" fill="none" stroke="#A5B4FC" stroke-opacity="0.14" stroke-width="2" stroke-dasharray="18 14" />
+
+    <!-- Top Glass Gloss Reflection -->
+    <ellipse cx="512" cy="120" rx="540" ry="280" fill="url(#topSheen)" />
+
+    <!-- Ambient Core Backlight -->
+    <circle cx="512" cy="512" r="248" fill="url(#coreHalo)" />
+
+    <!-- Sculpted 3D Orbital "S" Intelligence Emblem -->
+    <g filter="url(#emblemShadow)">
+      <!-- Back Orbital Ring Accent -->
+      <ellipse cx="512" cy="512" rx="310" ry="158" transform="rotate(-32 512 512)"
+        fill="none" stroke="#7DD3FC" stroke-opacity="0.28" stroke-width="10" />
+
+      <!-- Upper Interlocking Platinum Ribbon (Forms top arc of stylized S) -->
+      <path d="M 738 338
+               C 694 236, 566 198, 444 226
+               C 314 256, 232 348, 250 444
+               C 266 530, 366 566, 488 576
+               C 554 582, 594 592, 608 614
+               C 586 550, 514 514, 422 498
+               C 348 484, 314 452, 326 400
+               C 342 332, 434 290, 536 300
+               C 624 308, 690 344, 738 338 Z"
+            fill="url(#ribbonTop)" />
+
+      <!-- Lower Interlocking Platinum Ribbon (Forms bottom arc of stylized S) -->
+      <path d="M 286 686
+               C 330 788, 458 826, 580 798
+               C 710 768, 792 676, 774 580
+               C 758 494, 658 458, 536 448
+               C 470 442, 430 432, 416 410
+               C 438 474, 510 510, 602 526
+               C 676 540, 710 572, 698 624
+               C 682 692, 590 734, 488 724
+               C 400 716, 334 680, 286 686 Z"
+            fill="url(#ribbonBottom)" />
+
+      <!-- Orbiting Satellite Nodes -->
+      <circle cx="748" cy="342" r="22" fill="#38BDF8" stroke="#FFFFFF" stroke-width="6" />
+      <circle cx="276" cy="682" r="22" fill="#A78BFA" stroke="#FFFFFF" stroke-width="6" />
+    </g>
+
+    <!-- Radiant 4-Point AI Core Spark in Center -->
+    <g filter="url(#coreGlow)">
+      <path d="M 512 426
+               Q 522 496 598 512
+               Q 522 528 512 598
+               Q 502 528 426 512
+               Q 502 496 512 426 Z"
+            fill="url(#coreStar)" />
+      <circle cx="512" cy="512" r="18" fill="#FFFFFF" />
+    </g>
+
+    <!-- Precision Inner Glass Border -->
+    <rect x="6" y="6" width="1012" height="1012" rx="222" ry="222"
+          fill="none" stroke="url(#rimStroke)" stroke-width="10" />
+  </g>
+</svg>

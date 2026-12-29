@@ -86,12 +86,12 @@ test('sanitizeBranchName rejects main/develop so tasks cannot lock onto protecte
   assert.equal(bad.json.config.featureBranches['CR-005-02'], 'feat/cr-005-02')
 })
 
-test('Tasks UI includes Option B single-row Feature dropdown, filter popover, search, and Push/Branch guards', () => {
+test('Tasks UI includes Option B single-row Feature dropdown, inline filters, search, and Push/Branch guards', () => {
   const html = fs.readFileSync(path.resolve('public/index.html'), 'utf8')
   assert.ok(html.includes('id="btnFeatureDropdown"'))
   assert.ok(html.includes('id="featureDropdownPopover"'))
-  assert.ok(html.includes('id="btnTasksFilterPop"'))
-  assert.ok(html.includes('id="tasksFilterPopover"'))
+  assert.ok(html.includes('id="taskFilterGroup"'))
+  assert.ok(html.includes('id="taskCategoryFilterGroup"'))
   assert.ok(html.includes('id="taskSearchInput"'))
   assert.ok(html.includes('id="tasksToolsPopover"'))
   assert.ok(html.includes('KHÓA NHÁNH GIT BẮT BUỘC'))

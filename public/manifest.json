@@ -3,9 +3,24 @@
   "short_name": "SCALVIS",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F4F7FC",
-  "theme_color": "#36499B",
+  "background_color": "#0D1236",
+  "theme_color": "#273694",
   "icons": [
+    {
+      "src": "/icons/icon-128.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
     {
       "src": "/scalably-mark.svg",
       "sizes": "any",

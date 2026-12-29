@@ -37,6 +37,7 @@
       "discord-bot.mjs",
       "public/**/*",
       "assets/scalably-hub.ico",
+      "assets/scalvis.icns",
       "data/config.json"
     ],
     "win": {
@@ -68,7 +69,7 @@
       "shortcutName": "SCALVIS"
     },
     "mac": {
-      "icon": "public/icons/icon-512.png",
+      "icon": "assets/scalvis.icns",
       "category": "public.app-category.developer-tools",
       "identity": null,
       "artifactName": "SCALVIS-${version}-${arch}.${ext}",

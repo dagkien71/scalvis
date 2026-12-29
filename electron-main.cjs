@@ -3,7 +3,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
-const { app, BrowserWindow, dialog, shell, nativeImage } = require('electron')
+const { app, BrowserWindow, Menu, dialog, shell, nativeImage } = require('electron')
 const headless = require('./electron-headless.cjs')
 
 process.env.SCALVIS_EMBEDDED = '1'
@@ -152,6 +152,17 @@ if (!gotLock) {
   }
 
   app.whenReady().then(async () => {
+    if (process.platform === 'darwin') {
+      if (app.dock) {
+        const dockImg = nativeImage.createFromPath(path.join(__dirname, 'public', 'icons', 'icon-512.png'))
+        if (!dockImg.isEmpty()) app.dock.setIcon(dockImg)
+      }
+      Menu.setApplicationMenu(Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        { role: 'editMenu' },
+        { role: 'windowMenu' }
+      ]))
+    }
 
     const serverUrl = pathToFileURL(path.join(__dirname, 'server.mjs')).href
     const { startServer, stopAllChildren } = await import(serverUrl)

@@ -1,17 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#5666F5"/>
-      <stop offset="1" stop-color="#1F2685"/>
+    <linearGradient id="bgSm" x1="10%" y1="5%" x2="90%" y2="95%">
+      <stop offset="0%" stop-color="#25369B" />
+      <stop offset="55%" stop-color="#1B256B" />
+      <stop offset="100%" stop-color="#0F1542" />
     </linearGradient>
+    <radialGradient id="glowSm" cx="78%" cy="18%" r="60%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="clipSm">
+      <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" />
+    </clipPath>
   </defs>
-  <rect x="0" y="0" width="256" height="256" rx="52" fill="url(#bg)"/>
-  <g transform="rotate(-28 128 128)" fill="none" stroke="#FFFFFF" stroke-linecap="round">
-    <path d="M22 128 A106 46 0 0 1 234 128" stroke-width="26" stroke-opacity="0.65"/>
-  </g>
-  <circle cx="128" cy="128" r="58" fill="#7DE3FF"/>
-  <circle cx="128" cy="128" r="34" fill="#FFFFFF"/>
-  <g transform="rotate(-28 128 128)" fill="none" stroke="#FFFFFF" stroke-linecap="round">
-    <path d="M234 128 A106 46 0 0 1 22 128" stroke-width="26"/>
+  <g clip-path="url(#clipSm)">
+    <rect width="1024" height="1024" fill="url(#bgSm)" />
+    <rect width="1024" height="1024" fill="url(#glowSm)" />
+    <!-- Bold simplified orbital S + core star for 16px-32px crispness -->
+    <path d="M 756 320 C 698 208, 540 176, 408 214 C 270 254, 198 358, 224 468 C 248 566, 366 602, 514 614 C 584 620, 622 632, 636 654 C 606 574, 522 526, 412 508 C 336 496, 306 462, 322 406 C 340 340, 444 298, 558 310 C 650 320, 710 350, 756 320 Z" fill="#FFFFFF" />
+    <path d="M 268 704 C 326 816, 484 848, 616 810 C 754 770, 826 666, 800 556 C 776 458, 658 422, 510 410 C 440 404, 402 392, 388 370 C 418 450, 502 498, 612 516 C 688 528, 718 562, 702 618 C 684 684, 580 726, 466 714 C 374 704, 314 674, 268 704 Z" fill="#C7D2FE" />
+    <path d="M 512 404 Q 528 492 620 512 Q 528 532 512 620 Q 496 532 404 512 Q 496 492 512 404 Z" fill="#38BDF8" />
+    <circle cx="512" cy="512" r="30" fill="#FFFFFF" />
   </g>
 </svg>
