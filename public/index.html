@@ -13318,6 +13318,16 @@
       for (const rid of runIds) {
         try { await apiJson('/api/agy/stop', { method: 'POST', body: JSON.stringify({ runId: rid }) }) } catch { }
       }
+      state.runningRunId = null
+      state.pmRunningRunId = null
+      state.baRunningRunId = null
+      state.qaRunningRunId = null
+      state.opsRunningRunId = null
+      state.taskJobRunId = null
+      if (typeof setQaBusy === 'function') setQaBusy(false)
+      if (typeof setOpsBusy === 'function') setOpsBusy(false)
+      if (typeof setBaBusy === 'function') setBaBusy(false)
+      if (typeof setPmBusy === 'function') setPmBusy(false)
       if (typeof syncAutoDeptPills === 'function') syncAutoDeptPills()
       renderHqDashboard()
       if (btn) {
