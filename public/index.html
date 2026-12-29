@@ -8194,6 +8194,10 @@
       flex-wrap: wrap;
       gap: 5px;
     }
+    .pm-tray-row.is-open .pm-tray-chev {
+      transform: rotate(90deg);
+      stroke: #36499B;
+    }
 
     .sidebar-utility-foot {
       margin-top: auto;
@@ -14109,7 +14113,10 @@
             { id: 'MOCK-4', code: 'TASK-04', title: 'Đồng bộ webhook Discord #scalably-deployment', status: 'testing', progress: 70, qaVerdict: 'fail', qaNotes: 'QA FAIL: thiếu xử lý timeout khi mất mạng tạm thời.', category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Xác thực tin nhắn deploy thành công và tự động thả react.' },
             { id: 'MOCK-5', code: 'TASK-05', title: 'Chờ xác nhận release v1.0.3 lên GitHub Releases', status: 'staging_verified', progress: 95, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Đã verify bản build local trên Apple Silicon.' },
             { id: 'MOCK-6', code: 'TASK-06', title: 'Chờ anh Tâm cấp tài khoản test-membership Staging', status: 'blocked', progress: 20, category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Đang bị block do chưa có tài khoản test-membership trong Connections.' },
-            { id: 'MOCK-7', code: 'TASK-07', title: 'Fix lệch padding header & thiếu icon i18n (chị Vân báo)', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'HOTFIX', branchName: 'fix/hotfix-ui', description: 'Bug vặt chị Vân báo trên Discord, gom vào nhánh HOTFIX riêng tách từ main.' }
+            { id: 'MOCK-7', code: 'TASK-07', title: 'Fix lệch padding header & thiếu icon i18n (chị Vân báo)', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'HOTFIX', branchName: 'fix/hotfix-ui', description: 'Bug vặt chị Vân báo trên Discord, gom vào nhánh HOTFIX riêng tách từ main.' },
+            { id: 'MOCK-8', code: 'TASK-08', title: 'Xuất CSV danh sách thành viên theo bộ lọc Pass', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hoàn thiện API & nút Export CSV cho bảng Members.' },
+            { id: 'MOCK-9', code: 'TASK-09', title: 'Thêm progress toast khi xuất file CSV lớn', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hiển thị thanh tiến độ khi export > 5.000 dòng.' },
+            { id: 'MOCK-10', code: 'TASK-10', title: 'Tối ưu tốc độ quét QR Check-in trên mobile Safari', status: 'staging_verified', progress: 100, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', category: 'Bug Logic', featureCode: 'CR-008', branchName: 'feat/cr-008-qr-checkin', description: 'Giảm độ trễ khởi tạo camera QR xuống dưới 400ms trên iOS Safari.' }
           ]
         }
         renderTasksBoard()
@@ -18877,15 +18884,16 @@
             const chipsHtml = item.list.map((t) => `<span class="pm-approval-chip">✓ ${escapeHtml(t.code || '')} ${escapeHtml(t.title)}</span>`).join('')
             row.innerHTML = `
               <div class="pm-tray-row-main">
-                <div class="pm-tray-row-info" title="${tr('Bấm để xem danh sách task', 'Click to view tasks')}">
+                <div class="pm-tray-row-info" title="${tr('Bấm để xem danh sách task trong PR', 'Click to view tasks in PR')}">
+                  <svg class="pm-tray-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;transition:transform 0.15s ease;"><polyline points="9 18 15 12 9 6"/></svg>
                   <span class="pm-approval-dot"></span>
                   <span class="pm-tray-row-code">${escapeHtml(item.fc)}</span>
                   <span class="pm-tray-row-br">${escapeHtml(item.branch)}</span>
                   <span class="pm-tray-row-cnt">✓ ${item.list.length}/${item.list.length} PASS</span>
                 </div>
                 <div class="pm-approval-actions" style="margin:0;">
-                  <button type="button" class="pm-approval-btn-primary" style="height:28px;padding:0 11px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>
-                  <button type="button" class="pm-approval-btn-ghost" style="height:28px;padding:0 10px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
+                  <button type="button" class="pm-approval-btn-primary" style="height:30px;padding:0 12px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>
+                  <button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
                 </div>
               </div>
               <div class="pm-tray-row-detail">${chipsHtml}</div>
