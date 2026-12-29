@@ -15430,12 +15430,32 @@
       syncLiveAgentIndicators()
     }
 
-    function triggerBaForDiscordContact(contactId, contactName = '') {
+    function formatIncomingDiscordBatchForBa(msgs) {
+      return (msgs || []).map((m, idx) => {
+        const lines = [
+          `[Tin #${idx + 1}] Người gửi: ${m.author || 'Unknown'}${m.time ? ` (${m.time})` : ''}`,
+          m.messageUrl ? `- messageUrl: ${m.messageUrl}` : '',
+          m.replyTo ? `- Đang reply: ${m.replyTo}${m.replyToUrl ? ` (${m.replyToUrl})` : ''}${m.replyToText ? ` — "${m.replyToText}"` : ''}` : '',
+          `- Nội dung: ${String(m.text || '(không có chữ)').trim()}`,
+          Array.isArray(m.images) && m.images.length ? `- Ảnh đính kèm (${m.images.length}): ${m.images.join(', ')}` : ''
+        ].filter(Boolean)
+        return lines.join('\n')
+      }).join('\n\n')
+    }
+
+    function triggerBaForDiscordContact(contactId, contactName = '', incomingMsgs = null) {
       // Never wake SCALVIS BA on #scalably-deployment (other teammates' deploys would burn tokens)
       if (isDeployChannelContact(contactId, contactName)) return
       const c = (state.config?.contacts || []).find((x) => (x.id || x.name) === contactId)
       const name = contactName || c?.name || contactId
+      if (!state.baIncomingQueue) state.baIncomingQueue = {}
+      const batch = Array.isArray(incomingMsgs) && incomingMsgs.length
+        ? incomingMsgs
+        : (state.baIncomingQueue[contactId]?.length ? state.baIncomingQueue[contactId].splice(0) : [])
       if (state.baRunningRunId) {
+        if (batch.length) {
+          state.baIncomingQueue[contactId] = [...(state.baIncomingQueue[contactId] || []), ...batch].slice(-12)
+        }
         state.baPendingContacts.add(contactId)
         return
       }
@@ -15443,9 +15463,36 @@
       if (badge) badge.textContent = String((Number(badge.textContent) || 0) + 1)
       // Reset BA context per auto-trigger so token usage stays tiny (~10k instead of 1M+)
       state.baConversationId = ''
+
+      if (batch.length > 0) {
+        const formattedBatch = formatIncomingDiscordBatchForBa(batch)
+        const hasReplyUrl = batch.some((m) => m.replyToUrl)
+        const prompt = [
+          `[DISCORD PUSH TRỰC TIẾP — TIẾT KIỆM TOKEN]`,
+          `Kênh / Contact: ${name} [contactId: ${contactId}]${c?.url ? ` (${c.url})` : ''}`,
+          '',
+          formattedBatch,
+          '',
+          'HƯỚNG DẪN XỬ LÝ NHANH:',
+          '- Toàn bộ nội dung tin nhắn mới, `messageUrl` và ảnh đã được đẩy trực tiếp ở trên — **KHÔNG cần gọi `/api/headless/discord` đọc lại cả kênh**' + (hasReplyUrl ? ' (chỉ gọi `/api/headless/discord` với `url: <replyToUrl>` nếu cần xem ngữ cảnh tin nhắn gốc được reply).' : '.'),
+          '- Nếu có việc/bug/design mới giao cho user: gọi ngay `POST /api/tasks` (gắn đúng `featureCode` / `HOTFIX`, `discordUrl = messageUrl`, và ảnh đính kèm nếu có).',
+          '- Nếu bổ sung cho task cũ trên bảng: gọi `PATCH /api/tasks/<id>` nối yêu cầu & mở lại `todo`.',
+          '- Nếu chỉ là trao đổi thường không có việc: bỏ qua và trả lời 1 dòng ngắn.'
+        ].join('\n')
+        const previewLines = batch.slice(-3).map((m) => {
+          const snip = String(m.text || '').replace(/\s+/g, ' ').trim().slice(0, 140)
+          const imgTag = m.images?.length ? ` (+${m.images.length} ảnh)` : ''
+          return `- **${m.author || name}:** ${snip || '(đính kèm)'}${imgTag}`
+        })
+        const displayPrompt = [`Tin nhắn Discord mới từ **${name}** (đẩy trực tiếp, không quét lại kênh):`, ...previewLines].join('\n')
+        runBaPrompt(prompt, `BA · ${name}`, { displayPrompt })
+        return
+      }
+
       runBaPrompt(
         `Có tin nhắn Discord mới từ ${name} [contactId: ${contactId}]. Hãy đọc tin nhắn mới qua /api/headless/discord: nếu có công việc/bug/design mới thì tạo task (kèm discordUrl & ảnh nếu có), nếu là bổ sung cho task cũ thì PATCH mở lại về todo; nếu chỉ là chém gió không có việc thì bỏ qua.`,
-        `BA · ${name}`
+        `BA · ${name}`,
+        { displayPrompt: `Quét tin nhắn mới từ **${name}** để phân rã task nếu có.` }
       )
     }
 
@@ -18168,10 +18215,27 @@
       if (!state.actionChips?.length) renderActionChips()
       showDiscordToast(payload)
       if ($('chkBaAutoWatch')?.checked) {
+        // 0-token noise gate: ignore trivial chatter ("ok", "dạ", "thanks", pure emoji) without waking BA
+        if (payload.trivialChatter === true) return
+        if (!state.baIncomingQueue) state.baIncomingQueue = {}
+        const q = state.baIncomingQueue[payload.contactId] || []
+        q.push({
+          id: payload.id || '',
+          author: payload.author || '',
+          time: payload.time || '',
+          text: payload.text || '',
+          messageUrl: payload.messageUrl || '',
+          replyTo: payload.replyTo || '',
+          replyToUrl: payload.replyToUrl || '',
+          replyToText: payload.replyToText || '',
+          images: Array.isArray(payload.images) ? payload.images : []
+        })
+        state.baIncomingQueue[payload.contactId] = q.slice(-10)
         clearTimeout(state.baWatchTimers[payload.contactId])
         state.baWatchTimers[payload.contactId] = setTimeout(() => {
-          triggerBaForDiscordContact(payload.contactId, payload.contactName || '')
-        }, 4000)
+          const batch = (state.baIncomingQueue[payload.contactId] || []).splice(0)
+          if (batch.length) triggerBaForDiscordContact(payload.contactId, payload.contactName || '', batch)
+        }, 4500)
       }
     }
 

@@ -15,6 +15,7 @@ import {
   parseDiscordChannelUrl,
   parseDiscordMessageUrl,
   classifyReactionEmoji,
+  isTrivialDiscordChatter,
   fetchChannelMessages,
   fetchMessageReactions,
   verifyBotToken,
@@ -2311,7 +2312,27 @@ function broadcastDiscordMessageOnce(payload) {
     recentDiscordIds.add(msgId)
     if (recentDiscordIds.size > 500) recentDiscordIds.delete(recentDiscordIds.values().next().value)
   }
-  broadcastDiscord('message', payload)
+  let messageUrl = String(payload.messageUrl || '').trim()
+  if (!messageUrl && /^\d{15,22}$/.test(msgId)) {
+    const chanId = String(payload.channelId || '').trim()
+    const guildId = String(payload.guildId || '').trim()
+    if (chanId) {
+      messageUrl = `https://discord.com/channels/${guildId || '@me'}/${chanId}/${msgId}`
+    } else if (payload.contactId) {
+      const cfg = readConfig()
+      const ct = (cfg.contacts || []).find((c) => (c.id || c.name) === payload.contactId)
+      const parsed = parseDiscordChannelUrl(ct?.url || '')
+      if (parsed?.channelId) {
+        messageUrl = `https://discord.com/channels/${parsed.isDm ? '@me' : parsed.guildId}/${parsed.channelId}/${msgId}`
+      }
+    }
+  }
+  const enriched = {
+    ...payload,
+    messageUrl,
+    trivialChatter: isTrivialDiscordChatter(payload)
+  }
+  broadcastDiscord('message', enriched)
 }
 
 export function shouldTriggerBaForWatchMessage(config, contact, msg) {
@@ -2419,9 +2440,11 @@ function onDiscordWatchEvent(ev) {
       const mergedText = batch.length === 1
         ? String(latest.text || '')
         : batch.map((m) => String(m.text || '').trim()).filter(Boolean).join('\n')
+      const mergedImages = [...new Set(batch.flatMap((m) => Array.isArray(m.images) ? m.images : []).filter(Boolean))].slice(0, 8)
       broadcastDiscordMessageOnce({
         ...latest,
         text: mergedText,
+        images: mergedImages,
         batchCount: batch.length,
         isBot: false,
         source: 'watcher',

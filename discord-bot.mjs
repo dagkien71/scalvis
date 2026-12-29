@@ -51,6 +51,27 @@ export function classifyReactionEmoji(rawName) {
   return 'other'
 }
 
+export function isTrivialDiscordChatter(msg) {
+  if (!msg || typeof msg !== 'object') return false
+  if (Array.isArray(msg.images) && msg.images.length > 0) return false
+  if (msg.replyTo || msg.replyToUrl || msg.replyToId) return false
+  const raw = String(msg.text || '').trim()
+  if (!raw) return true
+  if (/https?:\/\/|\[file:|\[embed:/i.test(raw)) return false
+  if (/\b(?:FEAT|CR|REQ|TASK|BUG|PR)[-_]?\d+/i.test(raw)) return false
+  // Strip emoji, punctuation, extra whitespace
+  const stripped = raw
+    .replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ')
+    .replace(/[.,!?~…:;'"`()[\]{}\-–—_/*+]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+  if (!stripped) return true // Pure emoji / punctuation
+  if (stripped.length > 36) return false
+  const ackRe = /^(?:ok+|oke+|okie+|oki+|okela|okay|kk+|k|yes|yep|yup|yeah|ya|no|nope|nah|uh|uhm|um|ừm?|ờ|ồ|à|ạ|dạ|da|vâng|vang|được|duoc|dc|đc|rồi|roi|xong|good|nice|great|cool|awesome|chuẩn|chuan|tuyệt|tuyet|ngon|thanks|thank you|thank|tks|thx|ty|cảm ơn|cam on|cám ơn|haha+|hihi+|hehe+|huhu+|lol|lmao|hi+|hello|hey+|chào|chao|morning|good morning|bye+|pp|see ya|noted|got it|roger|copy)(?:\s+(?:nha|nhé|nhe|ạ|a|ah|à|ơi|oi|anh|chị|chi|c|e|em|bạn|ban|bác|bac|sếp|sep|bro|nhiều|nhieu|nhaaa|nhéeee|vâng|vang|ok+|oke+|dạ|da|rồi|roi|luôn|luon|nha\s+chị|nha\s+anh|nha\s+em|nhé\s+chị|nhé\s+anh|nhé\s+em))*$/i
+  return ackRe.test(stripped)
+}
+
 export function normalizeDiscordMessage(m) {
   const author = m.member?.nick || m.author?.global_name || m.author?.username || 'Unknown'
   const parts = [String(m.content || '').trim()]
@@ -60,16 +81,27 @@ export function normalizeDiscordMessage(m) {
     if (t) parts.push(`[embed: ${t}]`)
   }
   const ref = m.referenced_message
+  const refId = String(ref?.id || m.message_reference?.message_id || '')
+  const channelId = String(m.channel_id || '')
+  const guildId = String(m.guild_id || '')
+  const id = String(m.id || '')
+  const baseChan = channelId ? `https://discord.com/channels/${guildId || '@me'}/${channelId}` : ''
+  const messageUrl = baseChan && id ? `${baseChan}/${id}` : ''
+  const replyToUrl = baseChan && refId ? `${baseChan}/${refId}` : ''
   const text = parts.filter(Boolean).join('\n')
   return {
-    id: String(m.id || ''),
-    channelId: String(m.channel_id || ''),
-    guildId: String(m.guild_id || ''),
+    id,
+    channelId,
+    guildId,
+    messageUrl,
     author,
     isBot: Boolean(m.author?.bot),
     time: m.timestamp || '',
     text: ref ? `↪ ${ref.author?.global_name || ref.author?.username || ''}: ${String(ref.content || '').slice(0, 80)}\n${text}` : text,
     replyTo: ref ? ref.member?.nick || ref.author?.global_name || ref.author?.username || '' : '',
+    replyToId: refId,
+    replyToUrl,
+    replyToText: ref ? String(ref.content || '').slice(0, 200) : '',
     mentionNames: (m.mentions || []).flatMap((u) => [u.global_name, u.username, u.member?.nick]).filter(Boolean),
     images: (m.attachments || [])
       .filter((a) => /^image\//.test(a.content_type || '') || /\.(png|jpe?g|gif|webp)$/i.test(a.filename || ''))

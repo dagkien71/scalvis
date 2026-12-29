@@ -8,7 +8,9 @@ import {
   DiscordGateway,
   parseDiscordMessageUrl,
   classifyReactionEmoji,
-  fetchMessageReactions
+  fetchMessageReactions,
+  isTrivialDiscordChatter,
+  normalizeDiscordMessage
 } from '../discord-bot.mjs'
 const { startServer } = await import('../server.mjs')
 
@@ -129,4 +131,32 @@ test('PATCH /api/tasks/:id persists testerApproved, testerStatus, and testerNote
     started.server?.close()
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
+})
+
+test('isTrivialDiscordChatter filters casual acks (0 tokens) while keeping real tasks, links, images & replies', () => {
+  assert.equal(isTrivialDiscordChatter({ text: 'ok' }), true)
+  assert.equal(isTrivialDiscordChatter({ text: 'Dạ ok chị nha!' }), true)
+  assert.equal(isTrivialDiscordChatter({ text: 'Cảm ơn anh nhiều 🙏' }), true)
+  assert.equal(isTrivialDiscordChatter({ text: '👍👍👍' }), true)
+  assert.equal(isTrivialDiscordChatter({ text: 'haha' }), true)
+  assert.equal(isTrivialDiscordChatter({ text: 'Chỉnh lại padding chỗ nút Save giúp chị nhé' }), false)
+  assert.equal(isTrivialDiscordChatter({ text: 'ok', images: ['https://cdn.discordapp.com/a.png'] }), false)
+  assert.equal(isTrivialDiscordChatter({ text: 'ok', replyTo: 'van' }), false)
+  assert.equal(isTrivialDiscordChatter({ text: 'FEAT-004' }), false)
+  assert.equal(isTrivialDiscordChatter({ text: 'https://test-membership.scalably.com/en' }), false)
+})
+
+test('normalizeDiscordMessage builds direct messageUrl and replyToUrl for zero-refetch BA push', () => {
+  const m = normalizeDiscordMessage({
+    id: '999888777666555444',
+    channel_id: '222333444',
+    guild_id: '111222333',
+    content: 'Sửa lại icon nút này nhé',
+    author: { username: 'van' },
+    referenced_message: { id: '555444333222111000', content: 'Tin nhắn gốc', author: { username: 'kien' } },
+    attachments: [{ filename: 'bug.png', content_type: 'image/png', url: 'https://cdn.discordapp.com/bug.png' }]
+  })
+  assert.equal(m.messageUrl, 'https://discord.com/channels/111222333/222333444/999888777666555444')
+  assert.equal(m.replyToUrl, 'https://discord.com/channels/111222333/222333444/555444333222111000')
+  assert.equal(m.images.length, 1)
 })
