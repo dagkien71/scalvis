@@ -8152,7 +8152,7 @@
           </svg>
         </button>
         <img class="app-logo ai-orb-clickable" id="aiOrb" src="/icons/icon-128.png" width="28" height="28" alt="SCALVIS"
-          title="Click SCALVIS icon to start/stop Auto-Pilot A→Z" />
+          title="Mở Trung tâm SCALVIS" />
         <span class="app-name">SCALVIS</span>
         <span class="sep-v"></span>
         <span class="pill pill-mono" id="workspaceLabel">...</span>
@@ -8176,32 +8176,6 @@
       </button>
 
       <div class="titlebar-right">
-        <div class="autopilot-split" style="display:none;">
-          <button class="btn-xs btn-autopilot" id="btnAutopilot"
-            title="Launch autonomous A→Z flow with on-screen AI cursor">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="5 3 19 12 5 21 5 3" />
-            </svg>
-            <span><span class="autopilot-label-short">Auto</span><span class="autopilot-label-full">-Pilot
-                A→Z</span></span>
-          </button>
-          <button class="btn-xs btn-autopilot-cfg" id="btnAutopilotConfig"
-            title="Customize Auto-Pilot A→Z steps, channels &amp; rules">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <line x1="4" y1="21" x2="4" y2="14" />
-              <line x1="4" y1="10" x2="4" y2="3" />
-              <line x1="12" y1="21" x2="12" y2="12" />
-              <line x1="12" y1="8" x2="12" y2="3" />
-              <line x1="20" y1="21" x2="20" y2="16" />
-              <line x1="20" y1="12" x2="20" y2="3" />
-              <line x1="1" y1="14" x2="7" y2="14" />
-              <line x1="9" y1="8" x2="15" y2="8" />
-              <line x1="17" y1="16" x2="23" y2="16" />
-            </svg>
-          </button>
-        </div>
         <button class="btn-xs quota-chip" id="btnQuota" title="Hạn mức / sử dụng của engine đang chọn">
           <span id="quotaChipBody" class="quota-mini">Quota…</span>
         </button>
@@ -8585,7 +8559,7 @@
         <div class="chat-scroll" id="streamBox">
           <div class="chat-inner" id="chatInner">
             <div class="empty-state" id="standbyHero">
-              <div class="ai-orb-ring" id="heroOrbBtn" title="Click SCALVIS Core to launch Auto-Pilot A→Z">
+              <div class="ai-orb-ring" id="heroOrbBtn" title="Mở Trung tâm SCALVIS">
                 <div class="ai-orb-wave"></div>
                 <div class="ai-orb-frame">
                   <img src="/avatars/scalvis-dev.jpg" width="76" height="76" alt="SCALVIS DEV" style="border-radius:50%;object-fit:cover;" />
@@ -10979,7 +10953,7 @@
               fastScanCooldownMinutes: Math.max(0, Number($('sCooldown').value || 0)),
               agentTimeoutMinutes: Math.max(1, Math.min(240, Number($('sAgentTimeout').value || 30))),
               autoPilotGitPush: $('sAutoPush').checked,
-              autoPilotOnLaunch: $('sAutoLaunch').checked,
+              autoPilotOnLaunch: false,
               autoSwitchCli: $('sAutoSwitchCli').checked,
               deployChannelUrl: $('sDeployChannel').value.trim(),
               deployWaitMinutes: Math.max(10, Math.min(60, Number($('sDeployWait').value || 12))),
@@ -13045,11 +13019,6 @@
 
       if (location.hash === '#settings') {
         openSettingsModal()
-      } else if (state.config.autoPilotOnLaunch) {
-        await modelsReady
-        setTimeout(() => {
-          if (!state.autopilot.running) runAutopilotAZ()
-        }, 650)
       }
     }
 
@@ -17235,10 +17204,8 @@
       }
     }
 
-    $('aiOrb').onclick = () => runAutopilotAZ()
-    $('heroOrbBtn').onclick = () => runAutopilotAZ()
-    $('btnAutopilot').onclick = () => runAutopilotAZ()
-    $('btnAutopilotConfig').onclick = () => openAutopilotConfigModal()
+    $('aiOrb').onclick = () => switchCenterTab('hq')
+    $('heroOrbBtn').onclick = () => switchCenterTab('hq')
     $('btnAutopilotStop').onclick = () => stopAutopilot()
     $('btnAutopilotSkip').onclick = () => {
       if (state.autopilot.running) state.autopilot.skipStep = true
