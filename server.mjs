@@ -2088,8 +2088,13 @@ function startDiscordBot(config) {
     else list.push(msg)
     if (list.length > DISCORD_BUFFER_MAX) list.splice(0, list.length - DISCORD_BUFFER_MAX)
     discordBot.buffers.set(msg.channelId, list)
-    const contact = discordContactChannels(readConfig()).find((c) => c.channelId && c.channelId === msg.channelId)
-    if (contact) broadcastDiscordMessageOnce({ ...msg, source: 'bot', contactId: contact.contactId, contactName: contact.name })
+    const cfg = readConfig()
+    const contact = discordContactChannels(cfg).find((c) => c.channelId && c.channelId === msg.channelId)
+    if (!contact) return
+    const fullContact = (cfg.contacts || []).find((c) => (c.id || c.name) === contact.contactId)
+    const isDeployChan = /deployment/i.test(contact.name || '') || (cfg.deployChannelUrl && fullContact?.url === cfg.deployChannelUrl)
+    if (!isDeployChan && !shouldTriggerBaForWatchMessage(cfg, fullContact || { url: msg.messageUrl }, msg)) return
+    broadcastDiscordMessageOnce({ ...msg, source: 'bot', contactId: contact.contactId, contactName: contact.name })
   })
   discordBot.gateway = gw
   discordBot.token = bot.token

@@ -12,7 +12,7 @@ import {
   isTrivialDiscordChatter,
   normalizeDiscordMessage
 } from '../discord-bot.mjs'
-const { startServer } = await import('../server.mjs')
+const { startServer, shouldTriggerBaForWatchMessage } = await import('../server.mjs')
 
 test('BOT_INTENTS includes guild and DM message reactions', () => {
   assert.ok((BOT_INTENTS & (1 << 10)) !== 0, 'GUILD_MESSAGE_REACTIONS intent enabled')
@@ -159,4 +159,24 @@ test('normalizeDiscordMessage builds direct messageUrl and replyToUrl for zero-r
   assert.equal(m.messageUrl, 'https://discord.com/channels/111222333/222333444/999888777666555444')
   assert.equal(m.replyToUrl, 'https://discord.com/channels/111222333/222333444/555444333222111000')
   assert.equal(m.images.length, 1)
+})
+
+test('shouldTriggerBaForWatchMessage blocks own messages and untagged multi-person channel chatter', () => {
+  const cfg = { myIdentity: 'Kien, Kiên, dagkien' }
+  const dmContact = { name: 'Anh Tâm', url: 'https://discord.com/channels/@me/111222' }
+  const serverContact = { name: '#scalably-dev3', url: 'https://discord.com/channels/100/200' }
+
+  // User's own DM or channel message -> never triggers BA
+  assert.equal(shouldTriggerBaForWatchMessage(cfg, dmContact, { author: 'dagkien', text: 'Anh Tâm check giúp em API này với' }), false)
+  assert.equal(shouldTriggerBaForWatchMessage(cfg, serverContact, { author: 'Kien', text: 'Em vừa push lên develop rồi ạ' }), false)
+
+  // Teammates chatting with each other in #scalably-dev3 (not tagging user) -> never triggers BA
+  assert.equal(shouldTriggerBaForWatchMessage(cfg, serverContact, { author: 'Anh Tâm', text: 'Chị Vân test giúp em PR backend nhé', mentionNames: ['van'] }), false)
+
+  // Someone directly tagging or replying to user in #scalably-dev3 -> triggers BA
+  assert.equal(shouldTriggerBaForWatchMessage(cfg, serverContact, { author: 'van', text: '@Kien sửa giúp chị padding nút Save', mentionNames: ['Kien'] }), true)
+  assert.equal(shouldTriggerBaForWatchMessage(cfg, serverContact, { author: 'Anh Tâm', text: 'Em đổi giúp anh field này nhé', replyTo: 'dagkien' }), true)
+
+  // DM from Anh Tâm to user -> triggers BA
+  assert.equal(shouldTriggerBaForWatchMessage(cfg, dmContact, { author: 'Anh Tâm', text: 'Em đổi giúp anh endpoint /members nhé' }), true)
 })
