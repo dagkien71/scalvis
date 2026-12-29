@@ -8944,6 +8944,173 @@
       .hq-pm-connectors { display: none; }
       .hq-pm-pod-wrap { margin-bottom: 12px; }
     }
+
+    /* === Unified Same-Row Control Height System (Zero-Mismatch Pixel Parity) === */
+    /* Row 1: Titlebar — all pills, inputs, switches & icon dock = 32px */
+    .titlebar #workspaceLabel,
+    .titlebar #branchBadge,
+    .titlebar #aiStatePill,
+    .titlebar #btnCmdPalette,
+    .titlebar #btnQuota,
+    .titlebar #langSwitch,
+    .titlebar .header-icon-dock {
+      height: 32px !important;
+      min-height: 32px !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+    .titlebar #btnQuota {
+      padding: 0 11px !important;
+    }
+    .titlebar #langSwitch {
+      padding: 2px !important;
+      border-radius: 9px !important;
+    }
+    .titlebar #langSwitch .lang-btn {
+      height: 26px !important;
+      line-height: 26px !important;
+      padding: 0 8px !important;
+      border-radius: 6px !important;
+    }
+    .titlebar .header-icon-dock {
+      padding: 2px !important;
+      border-radius: 9px !important;
+      gap: 2px !important;
+    }
+    .titlebar .header-icon-dock .btn-xs {
+      height: 26px !important;
+      min-height: 26px !important;
+      border-radius: 6px !important;
+      padding: 0 8px !important;
+    }
+
+    /* Row 2: Center Nav Tabs + AI Config trigger = 34px */
+    .view-tabs {
+      height: 34px !important;
+      padding: 2px !important;
+      box-sizing: border-box !important;
+      align-items: center !important;
+    }
+    .view-tabs .view-tab {
+      height: 28px !important;
+      box-sizing: border-box !important;
+    }
+    #btnAgentSetupTrigger {
+      height: 34px !important;
+      box-sizing: border-box !important;
+    }
+
+    /* Row 3: Pending / Escalations Toolbar = 32px */
+    .esc-toolbar #escFilterGroup {
+      height: 32px !important;
+      padding: 2px !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+    .esc-toolbar #escFilterGroup .filter-pill {
+      height: 26px !important;
+      padding: 0 11px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      line-height: 1 !important;
+      font-size: 12.5px !important;
+    }
+    .esc-toolbar #btnEscReverifyAll,
+    .esc-toolbar #btnAddManualEsc,
+    .esc-toolbar #btnClearResolvedEsc {
+      height: 32px !important;
+      min-height: 32px !important;
+      padding: 0 12px !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+
+    /* Row 4: Tasks Toolbar = 32px */
+    .tasks-toolbar #selectedFeatureBranchTag {
+      height: 32px !important;
+      min-height: 32px !important;
+      box-sizing: border-box !important;
+      align-items: center !important;
+    }
+    .tasks-toolbar #selectedFeatureBranchTag:empty {
+      display: none !important;
+    }
+    .tasks-toolbar #btnFeatureDropdown,
+    .tasks-toolbar #taskSearchInput,
+    .tasks-toolbar #taskViewToggle,
+    .tasks-toolbar #btnRunAllStackTop,
+    .tasks-toolbar #btnAddManualTask,
+    .tasks-toolbar #btnTasksMoreTools,
+    .tasks-toolbar .tb-active-chip {
+      height: 32px !important;
+      min-height: 32px !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+    .tasks-toolbar #taskViewToggle {
+      padding: 2px !important;
+      gap: 2px !important;
+    }
+    .tasks-toolbar #taskViewToggle .tvt-btn {
+      height: 26px !important;
+      width: 28px !important;
+      padding: 0 !important;
+    }
+
+    /* Row 5: HQ Command Hub HUD Bar = 32px */
+    .hq-hud-bar #hqHudProgress,
+    .hq-hud-bar .hq-stat-pill,
+    .hq-hud-bar #hqOpsWinChip,
+    .hq-hud-bar .hq-ctl-btn {
+      height: 32px !important;
+      min-height: 32px !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+
+    /* Row 6: Room Toolbars (PM, BA, QA, Ops) = 32px */
+    #btnPmOrchestrate,
+    #btnPmReset,
+    #btnBaScanAll,
+    #btnBaReset,
+    #lblQaAutoDebate,
+    #btnQaVerifyAll,
+    #btnQaReset,
+    #btnOpsVerifyAll,
+    #btnOpsReset {
+      height: 32px !important;
+      min-height: 32px !important;
+      box-sizing: border-box !important;
+      display: inline-flex !important;
+      align-items: center !important;
+    }
+    #btnOpsReset {
+      width: 32px !important;
+    }
+
+    /* Row 7: Task Card Footer & List Row Actions = 32px */
+    .task-card-footer button,
+    .task-list-row .icon-btn,
+    .task-list-row .btn-xs {
+      height: 32px !important;
+      box-sizing: border-box !important;
+    }
+    .task-list-row .icon-btn {
+      width: 32px !important;
+    }
+
+    /* Row 8: Chat Composers (.prompt-row) = 36px */
+    .prompt-row .btn-ai-send,
+    .prompt-row .btn-chat-stop,
+    .prompt-row .chat-paste-img-btn {
+      height: 36px !important;
+      box-sizing: border-box !important;
+    }
   </style>
 </head>
 
