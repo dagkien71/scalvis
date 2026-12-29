@@ -13042,6 +13042,12 @@
       $('hqCardQa')?.classList.toggle('is-auto', qaAuto)
       $('hqCardOps')?.classList.toggle('is-working', opsWork)
       $('hqCardOps')?.classList.toggle('is-auto', opsAuto)
+      const anyActive = Boolean(baAuto || devAuto || qaAuto || opsAuto || baWork || devWork || qaWork || opsWork || state.pmRunningRunId)
+      $('hqCardPm')?.classList.toggle('is-working', anyActive)
+      document.querySelectorAll('.hq-pm-pulse').forEach((el) => {
+        el.style.animationPlayState = anyActive ? 'running' : 'paused'
+        el.style.opacity = anyActive ? '1' : '0.18'
+      })
 
       if ($('hqPowerBa')) $('hqPowerBa').textContent = baAuto ? 'AUTO' : 'OFF'
       if ($('hqPowerDev')) $('hqPowerDev').textContent = devAuto ? 'AUTO' : 'OFF'
@@ -13275,16 +13281,31 @@
     $('btnHqStopAll')?.addEventListener('click', async () => {
       const btn = $('btnHqStopAll')
       state.stackAutoStopRequested = true
+      state.stackAutoRunning = false
+      if (typeof autoDeptTimer !== 'undefined') clearTimeout(autoDeptTimer)
+      if (state.baWatchTimers) {
+        Object.values(state.baWatchTimers).forEach((t) => clearTimeout(t))
+        state.baWatchTimers = {}
+      }
+      if (state.baPendingContacts?.clear) state.baPendingContacts.clear()
       if (state.autopilot?.running && typeof stopAutopilot === 'function') {
         try { stopAutopilot() } catch { }
       }
-      ;['chkBaAutoWatch', 'chkDevAutoWork', 'chkQaAutoWatch', 'chkOpsAutoWatch', 'chkAutoShip'].forEach((id) => {
+      ;[
+        ['chkBaAutoWatch', 'scalvis_auto_ba'],
+        ['chkDevAutoWork', 'scalvis_auto_dev'],
+        ['chkQaAutoWatch', 'scalvis_auto_qa'],
+        ['chkOpsAutoWatch', 'scalvis_auto_ops'],
+        ['chkAutoShip', 'scalvis_auto_ship']
+      ].forEach(([id, key]) => {
+        try { localStorage.setItem(key, '0') } catch { }
         const el = $(id)
-        if (el && el.checked) {
+        if (el) {
           el.checked = false
           el.dispatchEvent(new Event('change'))
         }
       })
+      if (typeof autoDeptTimer !== 'undefined') clearTimeout(autoDeptTimer)
       const runIds = [
         state.runningRunId,
         state.pmRunningRunId,
@@ -13297,11 +13318,13 @@
       for (const rid of runIds) {
         try { await apiJson('/api/agy/stop', { method: 'POST', body: JSON.stringify({ runId: rid }) }) } catch { }
       }
+      if (typeof syncAutoDeptPills === 'function') syncAutoDeptPills()
       renderHqDashboard()
       if (btn) {
-        const origHtml = btn.innerHTML
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML
+        clearTimeout(btn._resetTimer)
         btn.textContent = '✓ Đã dừng'
-        setTimeout(() => { btn.innerHTML = origHtml }, 1400)
+        btn._resetTimer = setTimeout(() => { btn.innerHTML = btn.dataset.origHtml }, 1400)
       }
     })
     $('btnHqAutoAll').onclick = () => {
