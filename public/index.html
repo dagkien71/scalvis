@@ -13211,9 +13211,36 @@
     bindHqAutoToggle('btnHqToggleQaAuto', 'chkQaAutoWatch')
     bindHqAutoToggle('btnHqToggleOpsAuto', 'chkOpsAutoWatch')
     $('btnHqStopAll')?.addEventListener('click', async () => {
-      try { await apiJson('/api/agy/stop', { method: 'POST', body: '{}' }) } catch { }
+      const btn = $('btnHqStopAll')
       state.stackAutoStopRequested = true
+      if (state.autopilot?.running && typeof stopAutopilot === 'function') {
+        try { stopAutopilot() } catch { }
+      }
+      ;['chkBaAutoWatch', 'chkDevAutoWork', 'chkQaAutoWatch', 'chkOpsAutoWatch', 'chkAutoShip'].forEach((id) => {
+        const el = $(id)
+        if (el && el.checked) {
+          el.checked = false
+          el.dispatchEvent(new Event('change'))
+        }
+      })
+      const runIds = [
+        state.runningRunId,
+        state.pmRunningRunId,
+        state.baRunningRunId,
+        state.qaRunningRunId,
+        state.opsRunningRunId,
+        state.taskJobRunId
+      ].filter(Boolean)
+      try { await apiJson('/api/agy/stop', { method: 'POST', body: '{}' }) } catch { }
+      for (const rid of runIds) {
+        try { await apiJson('/api/agy/stop', { method: 'POST', body: JSON.stringify({ runId: rid }) }) } catch { }
+      }
       renderHqDashboard()
+      if (btn) {
+        const origHtml = btn.innerHTML
+        btn.textContent = '✓ Đã dừng'
+        setTimeout(() => { btn.innerHTML = origHtml }, 1400)
+      }
     })
     $('btnHqAutoAll').onclick = () => {
       ['chkBaAutoWatch', 'chkDevAutoWork', 'chkQaAutoWatch', 'chkOpsAutoWatch', 'chkAutoShip'].forEach((id) => {
