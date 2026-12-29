@@ -1513,20 +1513,21 @@
 
     .esc-card {
       background: #FFFFFF;
-      border: 1.5px solid rgba(225, 29, 72, 0.22);
+      border: 1px solid rgba(225, 29, 72, 0.22);
       border-left: 4px solid #E11D48;
       border-radius: 13px;
       padding: 14px 16px;
-      box-shadow: 0 3px 12px rgba(225, 29, 72, 0.06);
+      box-shadow: 0 3px 12px rgba(225, 29, 72, 0.05);
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      gap: 10px;
+      min-width: 0;
     }
 
     .esc-card.is-resolved {
       border-color: var(--line);
       border-left-color: #10B981;
-      opacity: 0.88;
+      opacity: 0.9;
       box-shadow: none;
     }
 
@@ -1536,23 +1537,147 @@
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #F1F5F9;
     }
 
-    .esc-question {
+    .esc-title {
       font-size: 13.5px;
       font-weight: 700;
       color: var(--text);
-      line-height: 1.45;
+      line-height: 1.4;
+    }
+
+    .esc-body {
+      font-size: 12.75px;
+      font-weight: 400;
+      color: #1E293B;
+      line-height: 1.58;
+      overflow-x: auto;
+      word-break: break-word;
+    }
+
+    .esc-body p {
+      margin: 0 0 6px;
+    }
+
+    .esc-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .esc-body ul, .esc-body ol {
+      margin: 4px 0 8px 18px;
+      padding: 0;
+    }
+
+    .esc-body li {
+      margin-bottom: 3px;
+    }
+
+    .esc-body h3, .esc-body h4 {
+      margin: 10px 0 5px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+
+    .esc-body code {
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.2px;
+      color: #0F172A;
+    }
+
+    .esc-body table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0;
+      font-size: 11.8px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .esc-body th, .esc-body td {
+      padding: 6px 9px;
+      border: 1px solid #E2E8F0;
+      text-align: left;
+      vertical-align: top;
+      line-height: 1.42;
+    }
+
+    .esc-body th {
+      background: #F8FAFC;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .esc-section-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748B;
+      margin-bottom: 4px;
     }
 
     .esc-missing {
       font-size: 12px;
-      color: var(--muted);
-      background: #F8FAFC;
-      border: 1px solid var(--line);
+      color: #92400E;
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
       border-radius: 8px;
-      padding: 7px 10px;
-      line-height: 1.45;
+      padding: 8px 11px;
+      line-height: 1.48;
+      white-space: pre-wrap;
+    }
+
+    .esc-options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .esc-opt-btn {
+      font-size: 11.5px;
+      line-height: 1.35;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid #C7D2FE;
+      background: #EEF2FF;
+      color: #312E81;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .esc-opt-btn:hover {
+      background: #E0E7FF;
+      border-color: #818CF8;
+    }
+
+    .esc-draft {
+      background: #F0F9FF;
+      border: 1px solid #BAE6FD;
+      border-radius: 9px;
+      padding: 8px 11px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #0C4A6E;
+      line-height: 1.48;
+    }
+
+    .esc-draft-text {
+      flex: 1;
+      min-width: 0;
       white-space: pre-wrap;
     }
 
@@ -1560,12 +1685,15 @@
       display: flex;
       align-items: flex-end;
       gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px solid #F1F5F9;
     }
 
     .esc-reply-row textarea {
-      flex: 1;
+      flex: 1 1 220px;
       min-height: 36px;
-      max-height: 96px;
+      max-height: 100px;
       resize: vertical;
       border: 1px solid var(--line);
       border-radius: 9px;
@@ -1574,6 +1702,80 @@
       font-size: 12px;
       color: var(--text);
       background: #F8FAFD;
+    }
+
+    /* Collapsible Right Git & Deploy Panel */
+    @media (min-width: 961px) {
+      body.right-inspector-collapsed:not(.focus-hide-sidebars) .workspace-split {
+        grid-template-columns: 256px minmax(0, 1fr);
+      }
+
+      body.right-inspector-collapsed .inspector {
+        display: none !important;
+      }
+    }
+
+    @media (min-width: 961px) and (max-width: 1120px) {
+      body.right-inspector-collapsed:not(.focus-hide-sidebars) .workspace-split {
+        grid-template-columns: 230px minmax(0, 1fr);
+      }
+    }
+
+    .git-advanced-drawer {
+      border-top: 1px solid var(--line);
+      padding-top: 8px;
+    }
+
+    .git-advanced-drawer > summary {
+      cursor: pointer;
+      list-style: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 7px;
+      background: #F8FAFC;
+      border: 1px solid var(--line);
+      user-select: none;
+    }
+
+    .git-advanced-drawer > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .git-advanced-drawer > summary::after {
+      content: '▸';
+      font-size: 11px;
+      transition: transform 0.15s;
+    }
+
+    .git-advanced-drawer[open] > summary::after {
+      transform: rotate(90deg);
+    }
+
+    .git-advanced-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 10px;
+    }
+
+    .right-panel-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 15px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: #E0E7FF;
+      color: #3730A3;
+      font-size: 9.5px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
     }
 
     #tabEscalationsView.active {
@@ -6697,6 +6899,16 @@
               <line x1="15" y1="3" x2="15" y2="21" />
             </svg>
           </button>
+          <button class="btn-xs" id="btnToggleRightPanel" title="Đóng/Mở thanh Git &amp; File changes bên phải" style="gap:4px;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="6" y1="3" x2="6" y2="15" />
+              <circle cx="18" cy="6" r="3" />
+              <circle cx="6" cy="18" r="3" />
+              <path d="M18 9a9 9 0 0 1-9 9" />
+            </svg>
+            <span class="right-panel-badge" id="rightPanelFileBadge" style="display:none;">0</span>
+          </button>
           <button class="btn-xs" id="btnHeaderNewBuild" style="display:none;background:linear-gradient(135deg,#0EA5E9,#4F46E5);color:#fff;border-color:#2563EB;font-weight:700;animation:deptGlowPulse 2.2s infinite;" title="Source code SCALVIS có bản cập nhật mới — bấm để vào Settings tự build .exe">✨ Đã có bản mới</button>
           <button class="btn-xs" id="btnSettings" title="Settings">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -7491,13 +7703,22 @@
             </svg>
             GIT &amp; DEPLOY
           </span>
-          <button class="icon-btn" id="btnRefreshGit" title="git status">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="23 4 23 10 17 10" />
-              <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-            </svg>
-          </button>
+          <div style="display:flex;align-items:center;gap:2px;">
+            <button class="icon-btn" id="btnRefreshGit" title="git status">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+              </svg>
+            </button>
+            <button class="icon-btn" id="btnCloseRightInspector" title="Thu gọn thanh Git &amp; Deploy">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         <div class="branch-spotlight">
@@ -7529,68 +7750,73 @@
 
         <div class="git-files" id="gitFilesList"></div>
 
-        <div class="step-group">
-          <span class="step-caption">Quality Gate</span>
-          <div class="quality-card" id="qualityCard">
-            <div class="quality-row">
-              <span class="quality-label">TypeScript</span>
-              <span class="quality-badge" id="qTsc">—</span>
+        <details class="git-advanced-drawer" id="gitAdvancedDrawer">
+          <summary>Quality Gate &amp; Push / Deploy</summary>
+          <div class="git-advanced-body">
+            <div class="step-group">
+              <span class="step-caption">Quality Gate</span>
+              <div class="quality-card" id="qualityCard">
+                <div class="quality-row">
+                  <span class="quality-label">TypeScript</span>
+                  <span class="quality-badge" id="qTsc">—</span>
+                </div>
+                <div class="quality-row">
+                  <span class="quality-label">ESLint</span>
+                  <span class="quality-badge" id="qLint">—</span>
+                </div>
+                <div class="quality-row">
+                  <span class="quality-label">Merge → main</span>
+                  <span class="quality-badge" id="qMerge">—</span>
+                </div>
+              </div>
+              <div class="two-col">
+                <button class="btn-soft-brand btn-xs" id="btnRunChecks" style="height:30px;"
+                  title="tsc --noEmit + ESLint trên các file đã đổi">Run Checks</button>
+                <button class="btn-soft-brand btn-xs" id="btnTestMergeMain" style="height:30px;"
+                  title="Thử merge branch vào origin/main trên worktree tạm — không đụng working tree">Test Merge main</button>
+              </div>
             </div>
-            <div class="quality-row">
-              <span class="quality-label">ESLint</span>
-              <span class="quality-badge" id="qLint">—</span>
+
+            <div class="step-group">
+              <span class="step-caption">Push &amp; Sync (AI auto-commit)</span>
+              <div class="two-col">
+                <button class="btn-primary btn-xs" id="btnPushBranch" style="height:34px;"
+                  title="AI commit & push origin HEAD">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 19V5" />
+                    <polyline points="5 12 12 5 19 12" />
+                  </svg>
+                  Commit &amp; Push
+                </button>
+                <button class="btn-accent btn-xs" id="btnPushAndCherryPick" style="height:34px;"
+                  title="AI commit, push branch, and cherry-pick to origin/develop">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="4" />
+                    <line x1="2" y1="12" x2="7" y2="12" />
+                    <line x1="17" y1="12" x2="22" y2="12" />
+                  </svg>
+                  Push + develop
+                </button>
+              </div>
+
+              <button class="btn-soft-brand btn-xs" id="btnCherryPickOnly" style="height:31px;width:100%;"
+                title="Cherry-pick mọi commit chưa có trên origin/develop (qua worktree tạm)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="18" cy="18" r="3" />
+                  <circle cx="6" cy="6" r="3" />
+                  <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+                  <line x1="6" y1="9" x2="6" y2="21" />
+                </svg>
+                Sync commits → develop
+              </button>
             </div>
-            <div class="quality-row">
-              <span class="quality-label">Merge → main</span>
-              <span class="quality-badge" id="qMerge">—</span>
-            </div>
-          </div>
-          <div class="two-col">
-            <button class="btn-soft-brand btn-xs" id="btnRunChecks" style="height:30px;"
-              title="tsc --noEmit + ESLint trên các file đã đổi">Run Checks</button>
-            <button class="btn-soft-brand btn-xs" id="btnTestMergeMain" style="height:30px;"
-              title="Thử merge branch vào origin/main trên worktree tạm — không đụng working tree">Test Merge main</button>
-          </div>
-        </div>
 
-        <div class="step-group">
-          <span class="step-caption">Push &amp; Sync (AI auto-commit)</span>
-          <div class="two-col">
-            <button class="btn-primary btn-xs" id="btnPushBranch" style="height:34px;"
-              title="AI commit & push origin HEAD">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 19V5" />
-                <polyline points="5 12 12 5 19 12" />
-              </svg>
-              Commit &amp; Push
-            </button>
-            <button class="btn-accent btn-xs" id="btnPushAndCherryPick" style="height:34px;"
-              title="AI commit, push branch, and cherry-pick to origin/develop">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="4" />
-                <line x1="2" y1="12" x2="7" y2="12" />
-                <line x1="17" y1="12" x2="22" y2="12" />
-              </svg>
-              Push + develop
-            </button>
+            <div class="git-log" id="gitLog" style="height:108px;">$ ready</div>
           </div>
-
-          <button class="btn-soft-brand btn-xs" id="btnCherryPickOnly" style="height:31px;width:100%;"
-            title="Cherry-pick mọi commit chưa có trên origin/develop (qua worktree tạm)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="18" cy="18" r="3" />
-              <circle cx="6" cy="6" r="3" />
-              <path d="M13 6h3a2 2 0 0 1 2 2v7" />
-              <line x1="6" y1="9" x2="6" y2="21" />
-            </svg>
-            Sync commits → develop
-          </button>
-        </div>
-
-        <div class="git-log" id="gitLog" style="height:108px;">$ ready</div>
+        </details>
       </aside>
     </div>
   </div>
@@ -9793,7 +10019,13 @@
           pendingDev.textContent = `develop: ${g.pendingDevelop} chờ sync`
           pendingDev.className = 'pill pill-mono pill-amber'
         }
-        $('gitFileCount').textContent = String((g.files || []).length)
+        const fileCount = (g.files || []).length
+        $('gitFileCount').textContent = String(fileCount)
+        const rightBadge = $('rightPanelFileBadge')
+        if (rightBadge) {
+          rightBadge.textContent = String(fileCount)
+          rightBadge.style.display = fileCount > 0 ? 'inline-flex' : 'none'
+        }
 
         const list = $('gitFilesList')
         if (g.needsRepoSelection) {
@@ -11340,9 +11572,20 @@
       document.body.classList.toggle('focus-hide-sidebars', Boolean(hidden))
       localStorage.setItem('scalvis_hide_sidebars', hidden ? '1' : '0')
     }
+    function setRightPanelCollapsed(collapsed) {
+      document.body.classList.toggle('right-inspector-collapsed', Boolean(collapsed))
+      localStorage.setItem('scalvis_right_collapsed', collapsed ? '1' : '0')
+      const btn = $('btnToggleRightPanel')
+      if (btn) btn.classList.toggle('active', !collapsed)
+    }
     if (localStorage.getItem('scalvis_hide_sidebars') === '1') setSidebarsHidden(true)
+    // Default right Git & Deploy panel to collapsed for a cleaner workspace unless user explicitly opened it.
+    const savedRightPref = localStorage.getItem('scalvis_right_collapsed')
+    setRightPanelCollapsed(savedRightPref === null ? true : savedRightPref === '1')
     $('btnToggleSidebars').onclick = () => setSidebarsHidden(!document.body.classList.contains('focus-hide-sidebars'))
     $('btnHqToggleSidebars').onclick = () => setSidebarsHidden(!document.body.classList.contains('focus-hide-sidebars'))
+    if ($('btnToggleRightPanel')) $('btnToggleRightPanel').onclick = () => setRightPanelCollapsed(!document.body.classList.contains('right-inspector-collapsed'))
+    if ($('btnCloseRightInspector')) $('btnCloseRightInspector').onclick = () => setRightPanelCollapsed(true)
     document.querySelectorAll('[data-toggle-auto]').forEach((orb) => {
       orb.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -11494,6 +11737,32 @@
       } catch { }
     }
 
+    // Normalizes flattened markdown blobs (e.g. single-line pipe tables, ---DETAILS---, ### headings, (1)/(2)/(3) items)
+    // so escalation cards render cleanly as structured sections, tables, and collapsible detail drawers.
+    function formatEscalationRichText(raw) {
+      let s = String(raw || '').trim()
+      if (!s) return ''
+      // Put ---DETAILS--- on its own line so formatMarkdown auto-collapses it
+      s = s.replace(/\s*\|\s*---DETAILS---\s*/gi, '\n---DETAILS---\n')
+      s = s.replace(/\s*---DETAILS---\s*/gi, '\n---DETAILS---\n')
+      // Split flattened markdown headings onto new lines
+      s = s.replace(/([^\n])\s+(#{2,4}\s+)/g, '$1\n\n$2')
+      // Only unflatten pipe tables when rows were genuinely collapsed onto one line ("| |" or glued separator)
+      if (/\|\s+\|/.test(s)) {
+        s = s.replace(/\|\s+\|/g, '|\n|')
+      }
+      // Only break before a separator row when preceded by a real non-separator cell ending in "|"
+      s = s.replace(/([^\n|:-])\|?\s+(\|\s*:?-{2,}(?:\s*\|\s*:?-{2,})+)/g, '$1\n$2')
+      // Split flattened "(1) ... (2) ... (3) ..." numbered lists onto readable bullet lines
+      if (/\(1\)\s/.test(s) && /\(2\)\s/.test(s)) {
+        s = s.replace(/([:.;!?]|\))\s+\((\d+)\)\s+/g, '$1\n- **($2)** ')
+      }
+      let html = formatMarkdown(s)
+      html = html.replace(/(?:^|<br\s*\/?>)-\s+/g, '<br />• ')
+      html = html.replace(/^<br\s*\/>/, '')
+      return html
+    }
+
     function renderEscalations() {
       const items = state.escalationsStore?.items || []
       const pendingCount = items.filter((x) => x.status === 'pending').length
@@ -11531,6 +11800,11 @@
         const resolvedTimeStr = formatShortTimeVN(item.resolvedAt)
         const linkedTask = item.taskCode ? (state.tasksStore?.tasks || []).find((x) => x.code === item.taskCode) : null
         const taskAssignedStr = linkedTask ? getTaskAssignedTime(linkedTask) : ''
+        const titleText = String(item.title || '').trim()
+        const questionText = String(item.question || '').trim()
+        const showTitle = titleText && (!questionText || !questionText.startsWith(titleText))
+        const opts = Array.isArray(item.options) ? item.options.filter(Boolean) : []
+        const draftText = String(item.draftMessage || '').trim()
         const card = document.createElement('div')
         card.className = `esc-card ${item.status === 'resolved' ? 'is-resolved' : ''}`
         card.innerHTML = `
@@ -11542,25 +11816,52 @@
               <span class="pill" style="background:${item.status === 'resolved' ? 'var(--emerald-bg)' : '#FFE4E6'};color:${item.status === 'resolved' ? 'var(--emerald)' : '#BE123C'};">${item.status === 'resolved' ? 'Đã chốt' : 'Chờ chốt'}</span>
               ${escTimeStr ? `<span class="pill" style="font-size:10px;background:#F1F5FD;color:#475569;border-color:#DBEAFE;" title="Thời gian tạo yêu cầu chờ${taskAssignedStr ? ` · Task giao lúc: ${taskAssignedStr}` : ''}${resolvedTimeStr ? ` · Chốt lúc: ${resolvedTimeStr}` : ''}">🕒 ${escapeHtml(escTimeStr)}</span>` : ''}
               ${taskAssignedStr ? `<span class="pill" style="font-size:10px;background:#FFF7ED;color:#C2410C;border-color:#FED7AA;" title="Thời điểm task được giao trên Discord">📌 Giao ${escapeHtml(taskAssignedStr)}</span>` : ''}
+              ${Number(item.repeatCount || 1) > 1 ? `<span class="pill" style="font-size:10px;background:#FEF3C7;color:#92400E;border-color:#FDE68A;">Lặp ×${Number(item.repeatCount)}</span>` : ''}
             </div>
             <div style="display:flex;align-items:center;gap:4px;">
               ${item.discordUrl ? `<button type="button" class="icon-btn" data-eact="discord" title="Mở tin nhắn Discord">${ICONS.discordLg}</button>` : ''}
               <button type="button" class="icon-btn" data-eact="delete" title="Xóa">${ICONS.trash}</button>
             </div>
           </div>
-          <div class="esc-question">${escapeHtml(item.question || item.title)}</div>
-          ${item.missingInfo ? `<div class="esc-missing"><strong>Thiếu / cần làm rõ:</strong> ${escapeHtml(item.missingInfo)}</div>` : ''}
+          ${showTitle ? `<div class="esc-title">${escapeHtml(titleText)}</div>` : ''}
+          <div class="esc-body">${formatEscalationRichText(questionText || titleText)}</div>
+          ${item.missingInfo ? `<div><div class="esc-section-label">Thiếu / cần làm rõ</div><div class="esc-missing">${escapeHtml(item.missingInfo)}</div></div>` : ''}
+          ${opts.length && item.status === 'pending' ? `<div><div class="esc-section-label">Chọn nhanh phương án</div><div class="esc-options">${opts.map((o) => `<button type="button" class="esc-opt-btn" data-eopt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div></div>` : ''}
+          ${draftText && item.status === 'pending' ? `<div><div class="esc-section-label">Tin nhắn nháp gửi team</div><div class="esc-draft"><div class="esc-draft-text">${escapeHtml(draftText)}</div><button type="button" class="btn-xs" data-eact="copy-draft" style="flex-shrink:0;">Copy</button></div></div>` : ''}
           ${item.status === 'resolved' && item.answer ? `<div class="esc-missing" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;"><strong>dagkien đã chốt:</strong> ${escapeHtml(item.answer)}</div>` : ''}
           <div class="esc-reply-row">
             <textarea rows="1" placeholder="Nhập thông tin đã chốt hoặc câu trả lời cho ${rm.label}..." data-einput>${escapeHtml(item.answer || '')}</textarea>
-            <button type="button" class="btn-xs btn-primary" style="height:36px;" data-eact="resolve-send">Chốt &amp; Gửi ${item.fromRole}</button>
-            ${item.status === 'pending' ? `<button type="button" class="btn-xs" style="height:36px;color:#0369A1;border-color:#BAE6FD;background:#F0F9FF;" data-eact="ai-recheck" title="Cho AI tự đọc lại Discord & trạng thái task xem mục này đã có câu trả lời hoặc đã xong chưa">🔍 AI Check</button>` : ''}
-            <button type="button" class="btn-xs" style="height:36px;" data-eact="toggle">${item.status === 'resolved' ? 'Mở lại' : 'Đã xong'}</button>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn-xs btn-primary" style="height:36px;" data-eact="resolve-send">Chốt &amp; Gửi ${item.fromRole}</button>
+              ${item.status === 'pending' ? `<button type="button" class="btn-xs" style="height:36px;color:#0369A1;border-color:#BAE6FD;background:#F0F9FF;" data-eact="ai-recheck" title="Cho AI tự đọc lại Discord & trạng thái task xem mục này đã có câu trả lời hoặc đã xong chưa">🔍 AI Check</button>` : ''}
+              <button type="button" class="btn-xs" style="height:36px;" data-eact="toggle">${item.status === 'resolved' ? 'Mở lại' : 'Đã xong'}</button>
+            </div>
           </div>
         `
         card.addEventListener('click', async (e) => {
-          const act = e.target.closest('[data-eact]')?.dataset?.eact
+          const optBtn = e.target.closest('[data-eopt]')
+          if (optBtn) {
+            const input = card.querySelector('[data-einput]')
+            if (input) {
+              input.value = optBtn.dataset.eopt || ''
+              input.focus()
+            }
+            return
+          }
+          const actBtn = e.target.closest('[data-eact]')
+          const act = actBtn?.dataset?.eact
           if (!act) return
+          if (act === 'copy-draft' && draftText) {
+            try {
+              await navigator.clipboard.writeText(draftText)
+              const prev = actBtn.textContent
+              actBtn.textContent = '✓ Đã copy'
+              setTimeout(() => { actBtn.textContent = prev }, 1500)
+            } catch {
+              prompt('Copy tin nhắn nháp:', draftText)
+            }
+            return
+          }
           if (act === 'discord' && item.discordUrl) {
             openExternalUrl(item.discordUrl)
           } else if (act === 'delete') {
