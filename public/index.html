@@ -10449,7 +10449,8 @@
     }
     const uiIcon = (name, size = 13) => {
       const svg = ICONS[name] || ICONS.spark
-      return svg.replace(/width="\d+"/, `width="${size}"`).replace(/height="\d+"/, `height="${size}"`).replace('<svg ', '<svg class="ui-ico" ')
+      const sized = svg.replace(/width="\d+"/, `width="${size}"`).replace(/height="\d+"/, `height="${size}"`)
+      return sized.includes('class="ui-ico"') ? sized : sized.replace('<svg ', '<svg class="ui-ico" ')
     }
 
     function detectPlatform(url, fallback = 'web') {
@@ -13886,6 +13887,124 @@
           ...doneList.map(renderRow),
           unassignedTotal && !q ? `<div class="tb-drop-row ${state.taskFeatureFilter === '__unassigned__' ? 'active' : ''}" data-pick-feature="__unassigned__"><span>Khác (chưa gắn Feature)</span><span style="font-size:11px;color:#64748B;">${unassignedOpen}/${unassignedTotal}</span></div>` : ''
         ].filter(Boolean).join('')
+
+        dropList.querySelectorAll('[data-pick-feature]').forEach((row) => {
+          row.onclick = (e) => {
+            if (e.target.closest('button')) return
+            state.taskFeatureFilter = row.dataset.pickFeature || 'all'
+            $('featureDropdownPopover')?.classList.remove('open')
+            renderTasksBoard()
+          }
+        })
+        dropList.querySelectorAll('[data-edit-feat]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation()
+            $('featureDropdownPopover')?.classList.remove('open')
+            openFeatureBranchesModal(btn.dataset.editFeat || '', btn.dataset.editBr || '')
+          }
+        })
+        dropList.querySelectorAll('[data-del-feat]').forEach((btn) => {
+          btn.onclick = async (e) => {
+            e.stopPropagation()
+            await deleteFeatureGroup(btn.dataset.delFeat || '', Number(btn.dataset.delTotal || 0))
+          }
+        })
+      }
+
+      const chipsEl = $('activeFilterChips')
+      if (chipsEl) {
+        const statusNames = { todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
+        const chips = []
+        if (state.taskFilter !== 'all') {
+          chips.push(`<span class="tb-chip">${escapeHtml(statusNames[state.taskFilter] || state.taskFilter)} <button type="button" data-clear-filter="status">✕</button></span>`)
+        }
+        if (state.taskCategoryFilter !== 'all') {
+          chips.push(`<span class="tb-chip">${escapeHtml(state.taskCategoryFilter)} <button type="button" data-clear-filter="cat">✕</button></span>`)
+        }
+        chipsEl.innerHTML = chips.join('')
+        chipsEl.querySelectorAll('[data-clear-filter]').forEach((b) => {
+          b.onclick = () => {
+            if (b.dataset.clearFilter === 'status') state.taskFilter = 'all'
+            if (b.dataset.clearFilter === 'cat') state.taskCategoryFilter = 'all'
+            renderTasksBoard()
+          }
+        })
+      }
+
+      const searchQ = String(state.taskSearchQuery || '').trim().toLowerCase()
+      const searchMatch = (t) => !searchQ || `${t.code} ${t.title} ${t.description || ''} ${t.featureCode || ''} ${t.branchName || ''}`.toLowerCase().includes(searchQ)
+
+      const featureMatch = (t) => {
+        if (state.taskFeatureFilter === 'all') return true
+        const fc = String(t.featureCode || '').trim().toUpperCase()
+        if (state.taskFeatureFilter === '__unassigned__') return !fc
+        return fc === state.taskFeatureFilter
+      }
+
+      const filtered = tasks
+        .filter((t) =>
+          (state.taskFilter === 'all' || t.status === state.taskFilter) &&
+          catMatch(t, state.taskCategoryFilter) &&
+          featureMatch(t) &&
+          searchMatch(t)
+        )
+        .sort((a, b) => {
+          const da = a.status === 'done' ? 1 : 0
+          const db = b.status === 'done' ? 1 : 0
+          if (da !== db) return da - db
+          return (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999)
+        })
+
+      renderTaskStack(tasks)
+      const container = $('tasksContainer')
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="empty-state" style="padding:48px 16px;">
+            <img src="/icons/icon-128.png" width="52" height="52" alt="Tasks" />
+            <div class="empty-title" style="font-size:16px;">${tasks.length ? 'No tasks match this filter' : 'Break Down MD Spec + Figma'}</div>
+            <div class="empty-sub" style="max-width:460px;">
+              ${tasks.length
+            ? 'Switch filter above to view your remaining tasks.'
+            : 'Pick an MD Spec and Figma link above, then click <strong>Break Down + Figma</strong> to split tasks and capture screenshots per task, or click <strong>Quick Split .md</strong> for a local file.'}
+            </div>
+          </div>
+        `
+        return
+      }
+
+      const viewMode = state.taskViewMode || (() => { try { return localStorage.getItem('scalvis_task_view') || 'grid' } catch { return 'grid' } })()
+      state.taskViewMode = viewMode
+      document.querySelectorAll('#taskViewToggle [data-tview]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tview === viewMode)
+      })
+
+      const grid = document.createElement('div')
+      grid.className = viewMode === 'list' ? 'tasks-list-view' : 'tasks-grid is-compact'
+      const statusLabel = { todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
+      const nextStatus = { todo: 'in_progress', in_progress: 'testing', testing: 'done', blocked: 'todo', staging_verified: 'done', done: 'todo' }
+
+      for (const t of filtered) {
+        const card = document.createElement('div')
+        if (!state.expandedTaskIds) state.expandedTaskIds = new Set()
+        const isExpanded = state.expandedTaskIds.has(t.id)
+        card.className = viewMode === 'list'
+          ? `task-list-item ${isExpanded ? 'is-expanded' : ''}`
+          : `task-card ${t.status === 'in_progress' ? 'is-active' : ''} ${t.status === 'done' ? 'is-done' : ''}`
+        card.dataset.taskId = t.id
+
+        const pct = Number(t.progress ?? (t.status === 'done' ? 100 : t.status === 'staging_verified' ? 95 : t.status === 'testing' ? 85 : t.status === 'in_progress' ? 45 : 0))
+        const catCls = (() => {
+          const c = String(t.category || '').toLowerCase()
+          if (c === 'new design') return 'cat-new-design'
+          if (c === 'bug ui') return 'cat-bug-ui'
+          if (c === 'bug logic') return 'cat-bug-logic'
+          if (c === 'bug api') return 'cat-bug-api'
+          return ''
+        })()
+        const qaVerdictHtml = t.qaVerdict
+          ? `<span class="task-verdict-chip ${t.qaVerdict === 'pass' ? 'pass' : 'fail'}">${t.qaVerdict === 'pass' ? '✓ QA PASS' : '✕ QA FAIL'}</span>`
+          : ''
+        const haloSvg = '<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="4.2" rx="6.5" ry="2" stroke="#38BDF8" stroke-width="2"/><circle cx="12" cy="14" r="7.5" fill="#FDE68A" stroke="#D97706" stroke-width="1.6"/><circle cx="9.5" cy="12.8" r="1" fill="#92400E"/><circle cx="14.5" cy="12.8" r="1" fill="#92400E"/><path d="M9.2 16.2c.8 1.1 1.8 1.6 2.8 1.6s2-.5 2.8-1.6" stroke="#92400E" stroke-width="1.6" stroke-linecap="round"/></svg>'
         const branchSvg = '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>'
         const reactHtml = t.discordReacted
           ? `<button type="button" class="task-react-chip is-btn is-reacted" data-act="ops-check-discord" style="padding:2px 6px;" title="${tr('Kêu AI Ops vào link Discord kiểm tra lại đã thả icon chưa & kiểm tra thay đổi trên môi trường test', 'Ask AI Ops to check Discord react & verify changes on Staging')}">${haloSvg}</button>`
