@@ -2114,10 +2114,11 @@ function applyDiscordReactionToTasks(ev) {
     let patch = null
     if (ev.action === 'add') {
       if (ev.kind === 'check') {
+        if (ev.isInitialSync && t.testerApproved && t.testerStatus === 'approved' && t.status === 'done') return t
         patch = {
           testerApproved: true,
           testerStatus: 'approved',
-          testerCheckedAt: nowIso,
+          testerCheckedAt: t.testerCheckedAt || nowIso,
           testerNotes: ev.memberName ? `${ev.memberName} đã thả ✅ xác nhận xong` : 'Tester đã thả ✅ xác nhận xong',
           discordReacted: true,
           status: 'done',
@@ -2125,6 +2126,8 @@ function applyDiscordReactionToTasks(ev) {
           updatedAt: nowIso
         }
       } else if (ev.kind === 'rework') {
+        // On startup baseline sync, never blindly reopen already-fixed tasks from an older 🔄 reaction
+        if (ev.isInitialSync) return t
         patch = {
           testerApproved: false,
           testerStatus: 'rework',
@@ -2137,6 +2140,7 @@ function applyDiscordReactionToTasks(ev) {
           updatedAt: nowIso
         }
       } else if (ev.kind === 'dev_done') {
+        if (ev.isInitialSync && t.discordReacted) return t
         patch = {
           discordReacted: true,
           discordReactedAt: t.discordReactedAt || nowIso,
@@ -2175,6 +2179,33 @@ function applyDiscordReactionToTasks(ev) {
   return { updated: updatedTasks.length, tasks: updatedTasks, store: saved }
 }
 
+function collectWatcherReactionsMap() {
+  const map = new Map()
+  if (!headlessHooks?.listDiscordWatches || !headlessHooks?.getDiscordWatch) return map
+  try {
+    for (const st of headlessHooks.listDiscordWatches() || []) {
+      const w = headlessHooks.getDiscordWatch(st.key)
+      if (!w || !Array.isArray(w.messages)) continue
+      for (const m of w.messages) {
+        const msgId = String(m.id || '').split('-').pop()
+        if (!/^\d{15,22}$/.test(msgId)) continue
+        const reacts = Array.isArray(m.reactions) ? m.reactions : []
+        const kinds = reacts.map((r) => classifyReactionEmoji(r?.emoji))
+        map.set(msgId, {
+          ok: true,
+          hasCheck: kinds.includes('check'),
+          hasRework: kinds.includes('rework'),
+          hasDevDone: kinds.includes('dev_done'),
+          hasAck: kinds.includes('ack'),
+          reactions: reacts,
+          source: 'watcher'
+        })
+      }
+    }
+  } catch { }
+  return map
+}
+
 async function syncTasksDiscordReactions(opts = {}) {
   const cfg = readConfig()
   const bot = getDiscordBotConfig(cfg)
@@ -2186,8 +2217,17 @@ async function syncTasksDiscordReactions(opts = {}) {
     return Boolean(parsed && parsed.messageId)
   })
   if (!targets.length) return { ok: true, checked: 0, approved: 0, rework: 0, waiting: 0, skippedDm: 0, store }
-  if (!bot.enabled || !bot.token) {
-    return { ok: false, error: 'Chưa bật Discord Bot trong Connections (cần Bot token để tự quét icon ✅/🔄).', checked: 0, store }
+
+  // 1. Read reactions from Headless Watcher FIRST (0 tokens, NO Bot needed, covers BOTH DMs & server channels!)
+  const watcherReactions = collectWatcherReactionsMap()
+  const hasBot = Boolean(bot.enabled && bot.token)
+  if (!hasBot && watcherReactions.size === 0) {
+    return {
+      ok: false,
+      error: 'Chưa có Discord Watcher đang chạy hoặc Discord Bot token để quét icon ✅/🔄.',
+      checked: 0,
+      store
+    }
   }
   const nowIso = new Date().toISOString()
   let checked = 0
@@ -2200,12 +2240,16 @@ async function syncTasksDiscordReactions(opts = {}) {
 
   for (const t of targets) {
     const parsed = parseDiscordMessageUrl(t.discordUrl)
-    if (!parsed || parsed.isDm) {
-      skippedDm++
-      continue
+    if (!parsed) continue
+    let r = watcherReactions.get(String(parsed.messageId)) || null
+    if (!r) {
+      if (parsed.isDm || !hasBot) {
+        if (parsed.isDm) skippedDm++
+        continue
+      }
+      r = await fetchMessageReactions({ token: bot.token, channelId: parsed.channelId, messageId: parsed.messageId, fetchImpl: opts.fetchImpl })
     }
-    const r = await fetchMessageReactions({ token: bot.token, channelId: parsed.channelId, messageId: parsed.messageId, fetchImpl: opts.fetchImpl })
-    if (!r.ok) continue
+    if (!r?.ok) continue
     checked++
     // Precedence matching team workflow: ✅ wins (final check) -> 🔄 rework -> 😇 waiting
     if (r.hasCheck) {
@@ -2431,6 +2475,23 @@ const discordWatchDebounce = new Map()
 function onDiscordWatchEvent(ev) {
   const cfg = readConfig()
   const contact = (cfg.contacts || []).find((c) => (c.id || c.name) === ev.key)
+  if (ev.type === 'reaction') {
+    const kind = classifyReactionEmoji(ev.emojiName)
+    if (kind === 'other') return
+    try {
+      applyDiscordReactionToTasks({
+        action: ev.action,
+        kind,
+        emojiName: ev.emojiName,
+        memberName: contact?.name || ev.memberName || '',
+        channelId: ev.channelId || '',
+        messageId: ev.messageId || '',
+        isInitialSync: Boolean(ev.isInitialSync),
+        source: 'watcher'
+      })
+    } catch { }
+    return
+  }
   if (ev.type === 'message') {
     if (!shouldTriggerBaForWatchMessage(cfg, contact, ev.message)) return
     const key = String(ev.key || 'default')

@@ -30,6 +30,7 @@ vm.runInNewContext([
   extractFn(scriptText, 'function escapeHtml('),
   extractFn(scriptText, 'function appendStreamDelta('),
   extractFn(scriptText, 'function renderMarkdownTables('),
+  extractFn(scriptText, 'function formatInlineMd('),
   extractFn(scriptText, 'function formatMarkdownBlock('),
   extractFn(scriptText, 'function formatMarkdown(')
 ].join('\n'), sandbox)

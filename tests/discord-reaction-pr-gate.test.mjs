@@ -180,3 +180,90 @@ test('shouldTriggerBaForWatchMessage blocks own messages and untagged multi-pers
   // DM from Anh Tâm to user -> triggers BA
   assert.equal(shouldTriggerBaForWatchMessage(cfg, dmContact, { author: 'Anh Tâm', text: 'Em đổi giúp anh endpoint /members nhé' }), true)
 })
+
+test('Headless Watcher reaction events sync ✅/🔄 in personal 1:1 DMs without any Discord Bot token', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-watcher-react-'))
+  let emitWatch = null
+  const watchMessages = new Map()
+  const headless = {
+    watchDiscord: (spec, onEvent) => {
+      emitWatch = onEvent
+      return { key: spec.key, state: 'live', url: spec.url }
+    },
+    unwatchDiscord: () => {},
+    stopAllDiscordWatches: () => {},
+    listDiscordWatches: () => [{ key: 'chi-van', state: 'live', url: 'https://discord.com/channels/@me/999000111' }],
+    getDiscordWatch: (key) => ({ key, state: 'live', messages: watchMessages.get(key) || [] })
+  }
+  const started = await startServer({ port: 0, userDataDir: path.join(root, 'userdata'), headless })
+  try {
+    const page = await (await fetch(`${started.url}/`)).text()
+    const token = page.match(/name="scalvis-token" content="([^"]+)"/)?.[1]
+    const req = async (method, p, body) => {
+      const r = await fetch(`${started.url}${p}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-Scalvis-Token': token },
+        body: body ? JSON.stringify(body) : undefined
+      })
+      return { status: r.status, json: await r.json() }
+    }
+    await req('POST', '/api/config', {
+      discordWatch: { enabled: true },
+      contacts: [{ id: 'chi-van', name: 'Chị Vân', url: 'https://discord.com/channels/@me/999000111' }]
+    })
+    // Trigger watcher registration cleanly via API
+    await req('POST', '/api/discord/watch', { enabled: true })
+    assert.ok(typeof emitWatch === 'function', 'Watcher callback should be registered')
+
+    const dmMsgId = '1589000000000000101'
+    const dmMsgId2 = '1589000000000000102'
+    const t1 = (await req('POST', '/api/tasks', {
+      title: '[FEAT-301] Task in DM with Chị Vân',
+      status: 'staging_verified',
+      discordUrl: `https://discord.com/channels/@me/999000111/${dmMsgId}`
+    })).json.task
+    const t2 = (await req('POST', '/api/tasks', {
+      title: '[FEAT-301] Already fixed task with old rework emoji',
+      status: 'testing',
+      qaVerdict: 'pass',
+      discordUrl: `https://discord.com/channels/@me/999000111/${dmMsgId2}`
+    })).json.task
+
+    // 1. Live ✅ in DM -> marks testerApproved=true & status=done (0 Bot token!)
+    emitWatch({ type: 'reaction', key: 'chi-van', action: 'add', emojiName: '✅', count: 1, channelId: '999000111', messageId: dmMsgId, isInitialSync: false })
+    let cur1 = (await req('GET', `/api/tasks/${t1.id}`)).json.task
+    assert.equal(cur1.testerApproved, true)
+    assert.equal(cur1.testerStatus, 'approved')
+    assert.equal(cur1.status, 'done')
+
+    // 2. Live 🔄 in DM -> reopens to todo + marks rework
+    emitWatch({ type: 'reaction', key: 'chi-van', action: 'add', emojiName: '🔄', count: 1, channelId: '999000111', messageId: dmMsgId, isInitialSync: false })
+    cur1 = (await req('GET', `/api/tasks/${t1.id}`)).json.task
+    assert.equal(cur1.testerApproved, false)
+    assert.equal(cur1.testerStatus, 'rework')
+    assert.equal(cur1.status, 'todo')
+
+    // 3. Initial startup sync with old 🔄 must NOT falsely reopen t2
+    emitWatch({ type: 'reaction', key: 'chi-van', action: 'add', emojiName: '🔄', count: 1, channelId: '999000111', messageId: dmMsgId2, isInitialSync: true })
+    const cur2 = (await req('GET', `/api/tasks/${t2.id}`)).json.task
+    assert.equal(cur2.status, 'testing')
+    assert.notEqual(cur2.testerStatus, 'rework')
+
+    // 4. REST sync button (/api/tasks/sync-discord-reactions) reads watcher cache with NO Bot token!
+    watchMessages.set('chi-van', [
+      { id: `999000111-${dmMsgId}`, reactions: [{ emoji: '✅', count: 1, me: false }] },
+      { id: `999000111-${dmMsgId2}`, reactions: [{ emoji: '😇', count: 1, me: true }] }
+    ])
+    const synced = await req('POST', '/api/tasks/sync-discord-reactions', {})
+    assert.equal(synced.status, 200)
+    assert.equal(synced.json.ok, true)
+    assert.equal(synced.json.approved, 1)
+    assert.equal(synced.json.waiting, 1)
+    cur1 = (await req('GET', `/api/tasks/${t1.id}`)).json.task
+    assert.equal(cur1.testerApproved, true)
+    assert.equal(cur1.status, 'done')
+  } finally {
+    started.server?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

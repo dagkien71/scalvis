@@ -1225,7 +1225,34 @@ const WATCH_SCRIPT = `(() => {
   if (!nodes.length) return { ready: false, url: href };
   const pathParts = href.split('?')[0].split('/').filter(Boolean);
   const chIdx = pathParts.indexOf('channels');
+  const channelId = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? String(pathParts[chIdx + 2] || '') : '';
   const baseChanUrl = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? ('https://discord.com/channels/' + pathParts[chIdx + 1] + '/' + pathParts[chIdx + 2]) : '';
+  const readReactions = (li) => {
+    const out = [];
+    const items = li.querySelectorAll('[class*="reactions"] [class*="reaction_"], [class*="reactions"] [role="button"], [class*="reactions"] button');
+    const seenEmoji = new Set();
+    for (const el of items) {
+      if (el.closest('[class*="reactionBtn"], [aria-label*="Add Reaction" i]')) continue;
+      const btn = el.matches('button, [role="button"]') ? el : el.querySelector('button, [role="button"]');
+      const aria = String(btn?.getAttribute('aria-label') || el.getAttribute('aria-label') || '');
+      const img = el.querySelector('img[alt]');
+      let emoji = String(img?.getAttribute('alt') || '').trim();
+      if (!emoji) {
+        const mAria = aria.match(/^([^\s,]+)/);
+        if (mAria && !/^(add|remove|more|reaction)/i.test(mAria[1])) emoji = mAria[1];
+      }
+      emoji = emoji.replace(/^:+|:+$/g, '');
+      if (!emoji || seenEmoji.has(emoji)) continue;
+      const countText = el.querySelector('[class*="reactionCount"]')?.textContent?.trim() || '';
+      const ariaCount = aria.match(/(\d+)\s+reaction/i)?.[1] || '';
+      const count = Math.max(1, parseInt(countText || ariaCount || '1', 10) || 1);
+      const cls = String(el.className || '') + ' ' + String(btn?.className || '');
+      const me = /reactionMe/.test(cls) || btn?.getAttribute('aria-pressed') === 'true';
+      seenEmoji.add(emoji);
+      out.push({ emoji, count, me });
+    }
+    return out;
+  };
   const msgs = nodes.slice(-50).map((li) => {
     const timeEl = li.querySelector('time');
     const ownContentEl = [...li.querySelectorAll('[id^="message-content-"]')].find((el) => !el.closest('[id^="message-reply-context-"]') && !el.closest('[id^="message-accessories-"]'));
@@ -1246,11 +1273,13 @@ const WATCH_SCRIPT = `(() => {
     const replyToUrl = (replyToId && baseChanUrl) ? (baseChanUrl + '/' + replyToId) : '';
     return {
       id: li.id.replace('chat-messages-', ''),
+      channelId,
       author: li.querySelector('h3 span[class*="username"]')?.textContent?.trim() || '',
       time: timeEl?.getAttribute('datetime') || '',
       timeLabel: timeEl?.getAttribute('aria-label') || '',
       text: contentText,
       images: discordImages(li),
+      reactions: readReactions(li),
       mentioned: /mentioned/.test(li.className) || !!li.querySelector('[class*="mentioned"]'),
       replyTo,
       ...(replyToText ? { replyToText: replyToText.slice(0, 220) } : {}),
@@ -1258,7 +1287,7 @@ const WATCH_SCRIPT = `(() => {
       ...(replyToUrl ? { replyToUrl } : {})
     };
   });
-  return { ready: true, url: href, title: document.title, messages: msgs };
+  return { ready: true, url: href, channelId, title: document.title, messages: msgs };
 })()`
 
 function watchStatus(w) {
@@ -1369,15 +1398,61 @@ async function pollWatcher(w) {
     const firstLoad = w.state !== 'live'
     const savedCursor = firstLoad ? extractSnowflakeBigInt(readDiscordCursors()[w.key]) : 0n
     const fresh = []
+    const reactionEvents = []
     const byId = new Map(w.messages.map((m) => [m.id, m]))
+    const chanId = String(res.channelId || '').trim()
     let maxSnowflake = savedCursor
     for (const m of res.messages) {
       const mSf = extractSnowflakeBigInt(m.id)
+      const msgSnowflake = mSf > 0n ? mSf.toString() : String(m.id || '').split('-').pop()
       if (mSf > maxSnowflake) maxSnowflake = mSf
+
+      // Track reaction diffs (✅/🔄/😇/❤️) on every visible message in both DMs and server channels (0 tokens)
+      const nextReacts = Array.isArray(m.reactions) ? m.reactions : []
+      const nextMap = new Map()
+      for (const r of nextReacts) {
+        if (r?.emoji) nextMap.set(String(r.emoji), Number(r.count || 1))
+      }
+      const prevMap = w.reactionState.get(msgSnowflake) || new Map()
+      for (const [emoji, count] of nextMap.entries()) {
+        const prevCount = prevMap.get(emoji) || 0
+        if (firstLoad || count > prevCount) {
+          reactionEvents.push({
+            action: 'add',
+            emojiName: emoji,
+            count,
+            channelId: String(m.channelId || chanId),
+            messageId: msgSnowflake,
+            isInitialSync: firstLoad,
+            source: 'watcher'
+          })
+        }
+      }
+      if (!firstLoad) {
+        for (const [emoji, prevCount] of prevMap.entries()) {
+          if (prevCount > 0 && !nextMap.has(emoji)) {
+            reactionEvents.push({
+              action: 'remove',
+              emojiName: emoji,
+              count: 0,
+              channelId: String(m.channelId || chanId),
+              messageId: msgSnowflake,
+              isInitialSync: false,
+              source: 'watcher'
+            })
+          }
+        }
+      }
+      w.reactionState.set(msgSnowflake, nextMap)
+
       if (w.seen.has(m.id)) {
-        // Attachments render after the text, so a message seen earlier may only now have its images.
+        // Attachments & reactions render/update dynamically after initial text.
         const known = byId.get(m.id)
-        if (known && m.images?.length > (known.images?.length || 0)) known.images = m.images
+        if (known) {
+          if (m.images?.length > (known.images?.length || 0)) known.images = m.images
+          known.reactions = nextReacts
+          if (chanId && !known.channelId) known.channelId = chanId
+        }
         continue
       }
       w.seen.add(m.id)
@@ -1392,6 +1467,12 @@ async function pollWatcher(w) {
     if (maxSnowflake > 0n) saveDiscordCursor(w.key, maxSnowflake.toString())
     if (w.messages.length > WATCH_BUFFER_MAX) w.messages.splice(0, w.messages.length - WATCH_BUFFER_MAX)
     if (w.seen.size > WATCH_BUFFER_MAX * 4) w.seen = new Set(w.messages.map((m) => m.id))
+    if (w.reactionState.size > WATCH_BUFFER_MAX * 4) {
+      const keepIds = new Set(w.messages.map((m) => String(m.id || '').split('-').pop()))
+      for (const k of [...w.reactionState.keys()]) {
+        if (!keepIds.has(k)) w.reactionState.delete(k)
+      }
+    }
     if (firstLoad) {
       setAuthFlag('discord', true)
       setWatchState(w, 'live')
@@ -1399,6 +1480,9 @@ async function pollWatcher(w) {
     for (const m of fresh) {
       w.lastMessageAt = new Date().toISOString()
       w.onEvent?.({ type: 'message', key: w.key, message: m, catchup: Boolean(m.catchup) })
+    }
+    for (const rev of reactionEvents) {
+      w.onEvent?.({ type: 'reaction', key: w.key, ...rev })
     }
   } finally {
     w.polling = false
@@ -1444,6 +1528,7 @@ function watchDiscord(spec, onEvent) {
     attempts: 0,
     retryTimer: null,
     seen: new Set(),
+    reactionState: new Map(),
     messages: [],
     state: 'idle',
     error: '',

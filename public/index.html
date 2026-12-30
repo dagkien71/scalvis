@@ -10463,9 +10463,9 @@
             i++
           }
           i--
-          const thead = `<thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>`
+          const thead = `<thead><tr>${headers.map((h) => `<th>${formatInlineMd(h)}</th>`).join('')}</tr></thead>`
           const tbody = bodyRows.length
-            ? `<tbody>${bodyRows.map((r) => `<tr>${headers.map((_, idx) => `<td>${r[idx] ?? ''}</td>`).join('')}</tr>`).join('')}</tbody>`
+            ? `<tbody>${bodyRows.map((r) => `<tr>${headers.map((_, idx) => `<td>${formatInlineMd(r[idx] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>`
             : ''
           out.push(`<div class="md-table-wrap"><table class="md-table">${thead}${tbody}</table></div>`)
         } else {
@@ -14154,165 +14154,6 @@
       })
     })
 
-    function seedTemporaryMockDataIfEmpty() {
-      state.config = state.config || {}
-      if (!Array.isArray(state.config.contacts) || state.config.contacts.length === 0) {
-        state.config.contacts = [
-          { id: 'mock-c1', name: '#dev-scalvis', channelId: '1290001001', role: 'Dev Team' },
-          { id: 'mock-c2', name: '#qa-handoff', channelId: '1290001002', role: 'QA Team' },
-          { id: 'mock-c3', name: '@anh-pm', channelId: '1290001003', role: 'PM' }
-        ]
-        renderContacts()
-      }
-      if (!Array.isArray(state.config.mdLinks) || state.config.mdLinks.length === 0) {
-        state.config.mdLinks = [
-          { id: 'mock-md1', title: 'FEAT-101 · macOS DMG & UI Polish', url: 'https://github.com/dagkien71/scalvis/blob/main/docs/build-mac.yml' },
-          { id: 'mock-md2', title: 'FEAT-102 · Auto-Pilot Pipeline Spec', url: 'https://github.com/dagkien71/scalvis' }
-        ]
-        renderResourceList('mdList', state.config.mdLinks, 'md')
-      }
-      if (!Array.isArray(state.config.figmaLinks) || state.config.figmaLinks.length === 0) {
-        state.config.figmaLinks = [
-          { id: 'mock-fig1', title: 'SCALVIS 2.0 UI Kit', url: 'https://www.figma.com/design/mock-scalvis-ui' },
-          { id: 'mock-fig2', title: 'Tasks & Escalation Cards', url: 'https://www.figma.com/design/mock-tasks-cards' }
-        ]
-        renderResourceList('figmaList', state.config.figmaLinks, 'figma')
-      }
-      populateTaskSelectors()
-
-      if (!state.tasksStore || !Array.isArray(state.tasksStore.tasks) || state.tasksStore.tasks.length === 0) {
-        state.tasksStore = {
-          tasks: [
-            { id: 'MOCK-1', code: 'TASK-01', testerApproved: true, testerStatus: 'approved', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFDF5%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23E0F2FE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%23059669%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%23059669%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3ETasks%20Filter%20Bar%3C/text%3E%3C/svg%3E', title: 'Tách tab Tasks khỏi nhóm Role AI & mở sẵn bộ lọc', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-101', branchName: 'main', description: 'Tách Tasks, Chờ, :3000 khỏi PM/BA/Dev/QA/Ops và hiển thị sẵn filter row.' },
-            { id: 'MOCK-2', code: 'TASK-02', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23EEF2FF%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23E0F2FE%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%234F46E5%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%234F46E5%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3EFigma%20%C2%B7%20UI%202.0%3C/text%3E%3C/svg%3E', title: 'Cải thiện độ tương phản font chữ & Command Palette ⌘K', status: 'in_progress', progress: 55, category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Dùng system font rõ nét, tăng kích thước chữ và thêm phím tắt ⌘K.' },
-            { id: 'MOCK-3', code: 'TASK-03', screenshotUrl: 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20640%20320%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23ECFEFF%22/%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23EEF2FF%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22640%22%20height%3D%22320%22%20fill%3D%22url%28%23g%29%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%22276%22%20rx%3D%2216%22%20fill%3D%22%23FFFFFF%22%20stroke%3D%22%23DCE4F2%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2222%22%20width%3D%22592%22%20height%3D%2244%22%20rx%3D%2216%22%20fill%3D%22%23F8FAFC%22/%3E%3Ccircle%20cx%3D%2248%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCA5A5%22/%3E%3Ccircle%20cx%3D%2268%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%23FCD34D%22/%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2244%22%20r%3D%226%22%20fill%3D%22%236EE7B7%22/%3E%3Crect%20x%3D%22118%22%20y%3D%2236%22%20width%3D%22160%22%20height%3D%2216%22%20rx%3D%228%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22492%22%20y%3D%2232%22%20width%3D%22104%22%20height%3D%2224%22%20rx%3D%228%22%20fill%3D%22%230891B2%22/%3E%3Crect%20x%3D%2244%22%20y%3D%2284%22%20width%3D%22136%22%20height%3D%22192%22%20rx%3D%2210%22%20fill%3D%22%23F1F5F9%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22102%22%20width%3D%2296%22%20height%3D%2212%22%20rx%3D%226%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22126%22%20width%3D%22104%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22148%22%20width%3D%2284%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%2260%22%20y%3D%22170%22%20width%3D%2294%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23DCE4F2%22/%3E%3Crect%20x%3D%22198%22%20y%3D%2284%22%20width%3D%22398%22%20height%3D%2282%22%20rx%3D%2212%22%20fill%3D%22%23F8FAFC%22%20stroke%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22102%22%20width%3D%22190%22%20height%3D%2214%22%20rx%3D%227%22%20fill%3D%22%230891B2%22%20fill-opacity%3D%220.85%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22126%22%20width%3D%22320%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23CBD5E1%22/%3E%3Crect%20x%3D%22216%22%20y%3D%22144%22%20width%3D%22240%22%20height%3D%2210%22%20rx%3D%225%22%20fill%3D%22%23E2E8F0%22/%3E%3Crect%20x%3D%22198%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23EEF2FF%22%20stroke%3D%22%23C7D2FE%22/%3E%3Crect%20x%3D%22406%22%20y%3D%22182%22%20width%3D%22190%22%20height%3D%2294%22%20rx%3D%2212%22%20fill%3D%22%23F0FDF4%22%20stroke%3D%22%23BBF7D0%22/%3E%3Ctext%20x%3D%22293%22%20y%3D%22235%22%20text-anchor%3D%22middle%22%20font-family%3D%22-apple-system%2Csans-serif%22%20font-size%3D%2216%22%20font-weight%3D%22700%22%20fill%3D%22%2336499B%22%3EmacOS%20DMG%20Flow%3C/text%3E%3C/svg%3E', title: 'Kiểm tra luồng Auto-Pilot A→Z trên macOS DMG', status: 'testing', progress: 85, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', qaNotes: 'QA PASS 5/5 gates — sẵn sàng deploy & thả 😇 Discord.', category: 'Bug Logic', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Chạy thử quy trình BA → Dev → QA → Ops trên bản build arm64.' },
-            { id: 'MOCK-4', code: 'TASK-04', title: 'Đồng bộ webhook Discord #scalably-deployment', status: 'testing', progress: 70, qaVerdict: 'fail', qaNotes: 'QA FAIL: thiếu xử lý timeout khi mất mạng tạm thời.', category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Xác thực tin nhắn deploy thành công và tự động thả react.' },
-            { id: 'MOCK-5', code: 'TASK-05', title: 'Chờ xác nhận release v1.0.3 lên GitHub Releases', status: 'staging_verified', progress: 95, qaVerdict: 'pass', discordReacted: false, discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-101', branchName: 'main', description: 'Đã verify bản build local trên Apple Silicon.' },
-            { id: 'MOCK-6', code: 'TASK-06', title: 'Chờ anh Tâm cấp tài khoản test-membership Staging', status: 'blocked', progress: 20, category: 'Bug API', featureCode: 'FEAT-102', branchName: 'feat/autopilot-mac', description: 'Đang bị block do chưa có tài khoản test-membership trong Connections.' },
-            { id: 'MOCK-7', code: 'TASK-07', title: 'Fix lệch padding header & thiếu icon i18n (chị Vân báo)', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: true, testerStatus: 'approved', discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'HOTFIX', branchName: 'fix/hotfix-ui', description: 'Bug vặt chị Vân báo trên Discord, gom vào nhánh HOTFIX riêng tách từ main.' },
-            { id: 'MOCK-8', code: 'TASK-08', title: 'Xuất CSV danh sách thành viên theo bộ lọc Pass', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: true, testerStatus: 'approved', discordUrl: 'https://discord.com/channels/@me', category: 'New Design', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hoàn thiện API & nút Export CSV cho bảng Members.' },
-            { id: 'MOCK-9', code: 'TASK-09', title: 'Thêm progress toast khi xuất file CSV lớn', status: 'done', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: true, testerStatus: 'approved', discordUrl: 'https://discord.com/channels/@me', category: 'Bug UI', featureCode: 'FEAT-103', branchName: 'feat/pass-export-csv', description: 'Hiển thị thanh tiến độ khi export > 5.000 dòng.' },
-            { id: 'MOCK-10', code: 'TASK-10', title: 'Tối ưu tốc độ quét QR Check-in trên mobile Safari', status: 'staging_verified', progress: 100, qaVerdict: 'pass', discordReacted: true, testerApproved: false, testerStatus: 'waiting', discordUrl: 'https://discord.com/channels/@me', category: 'Bug Logic', featureCode: 'CR-008', branchName: 'feat/cr-008-qr-checkin', description: 'Đã lên staging & thả 😇, đang chờ chị Vân thả ✅ xác nhận.' }
-          ]
-        }
-        renderTasksBoard()
-      }
-
-      if (!state.escalationsStore || !Array.isArray(state.escalationsStore.items) || state.escalationsStore.items.length === 0) {
-        state.escalationsStore = {
-          items: [
-            {
-              id: 'mock-esc-1',
-              fromRole: 'QA',
-              taskCode: 'MOCK-3',
-              askWho: 'dagkien',
-              status: 'pending',
-              createdAt: new Date().toISOString(),
-              title: 'Xác nhận đưa build-mac.yml lên .github/workflows/',
-              question: 'Workflow build macOS DMG hiện đang nằm ở docs/build-mac.yml nên GitHub Actions chưa tự chạy. Bạn có muốn chuyển sang .github/workflows/build-mac.yml không?',
-              missingInfo: 'Cần chốt có bật tự động tạo GitHub Release mỗi khi push main hay chỉ chạy manual.',
-              options: ['Bật tự động khi push main', 'Chỉ chạy manual (workflow_dispatch)', 'Giữ build local'],
-              draftMessage: 'Nhờ team check giúp: mình chuẩn bị bật GitHub Actions tự build SCALVIS .dmg cho macOS khi merge vào main.'
-            },
-            {
-              id: 'mock-esc-2',
-              fromRole: 'BA',
-              taskCode: 'MOCK-4',
-              askWho: 'Anh Tâm',
-              status: 'pending',
-              createdAt: new Date(Date.now() - 1800000).toISOString(),
-              title: 'Xác nhận tài khoản test-membership trên Staging',
-              question: 'OPS cần tài khoản test-membership hợp lệ để verify luồng đăng nhập trước khi thả 😇 trên #scalably-deployment.',
-              missingInfo: 'Thiếu email/password tài khoản test-membership ở mục Connections.',
-              options: ['Dùng tài khoản QA mặc định', 'Tạo user test mới trên staging'],
-              draftMessage: 'Anh Tâm ơi cho em xin lại tài khoản test-membership trên staging để QA/OPS verify ạ.'
-            },
-            {
-              id: 'mock-esc-3',
-              fromRole: 'DEV',
-              taskCode: 'MOCK-1',
-              askWho: 'dagkien',
-              status: 'resolved',
-              createdAt: new Date(Date.now() - 3600000).toISOString(),
-              resolvedAt: new Date(Date.now() - 1200000).toISOString(),
-              title: 'Tách tab Tasks khỏi nhóm Role AI',
-              question: 'Xác nhận tách Tasks, Chờ, :3000 thành cụm riêng và mở sẵn bộ lọc.',
-              answer: 'Đã duyệt — giữ theme sáng gốc, tách Tasks và tăng font size.'
-            }
-          ]
-        }
-        if (typeof renderEscalations === 'function') renderEscalations()
-      }
-
-      if ($('memoryCount') && ($('memoryCount').textContent === '0' || !$('memoryCount').textContent)) {
-        $('memoryCount').textContent = '4'
-      }
-
-      const seedFeed = (boxId, emptyId, _cardClass, author, bodyHtml) => {
-        const box = $(boxId)
-        if (!box) return
-        const existingCards = box.querySelectorAll('.msg-card')
-        if (existingCards.length === 0) {
-          const emptyEl = $(emptyId)
-          if (emptyEl) emptyEl.style.display = 'none'
-          const userCard = document.createElement('div')
-          userCard.className = 'msg-card msg-user'
-          userCard.innerHTML = `<div class="msg-meta"><span>dagkien</span><span>22:15</span></div><div>Kiểm tra tiến độ &amp; xử lý các task hiện tại giúp mình.</div>`
-          box.appendChild(userCard)
-
-          const botCard = document.createElement('div')
-          botCard.className = 'msg-card msg-ai'
-          botCard.innerHTML = `<div class="msg-meta"><span>${author}</span><span>22:15 · Mock</span></div><div>${bodyHtml}</div>`
-          box.appendChild(botCard)
-        }
-      }
-
-      seedFeed('chatInner', 'standbyHero', 'assistant', 'SCALVIS DEV', 'Đã tách tab <b>Tasks</b> khỏi nhóm Role AI, mở sẵn hàng lọc và tăng cỡ chữ toàn giao diện lên 15px.')
-      seedFeed('pmStreamBox', 'pmEmptyState', 'pm-msg-bot', 'SCALVIS PM', 'Tổng quan nhanh: <b>1 Active</b>, <b>1 Testing</b>, <b>2 Chờ duyệt</b>, <b>1 Done</b>. Team BA/DEV/QA/OPS đang sẵn sàng điều phối.')
-      seedFeed('baStreamBox', 'baEmptyState', 'ba-msg-bot', 'SCALVIS BA', 'Đã quét 3 kênh Discord và phân rã 5 task từ <code>FEAT-101</code> &amp; <code>FEAT-102</code>.')
-      seedFeed('qaStreamBox', 'qaEmptyState', 'qa-msg-qa', 'SCALVIS QA', 'Đang theo dõi 1 task ở trạng thái <b>Testing</b> (<code>MOCK-3</code>). Sẵn sàng chạy 5-Gate Verify.')
-      seedFeed('opsStreamBox', 'opsEmptyState', 'assistant', 'SCALVIS OPS', 'Bản build <code>SCALVIS-1.0.2-arm64.dmg</code> đã cài đặt và chạy ổn định trên macOS.')
-
-      if ($('pmTabCount') && $('pmTabCount').textContent === '0') $('pmTabCount').textContent = '1'
-      if ($('baTabCount') && $('baTabCount').textContent === '0') $('baTabCount').textContent = '2'
-      if ($('qaTabCount') && $('qaTabCount').textContent === '0') $('qaTabCount').textContent = '1'
-      if ($('opsTabCount') && $('opsTabCount').textContent === '0') $('opsTabCount').textContent = '1'
-
-      if ($('quotaChipBody') && $('quotaChipBody').textContent.includes('Quota')) {
-        $('quotaChipBody').textContent = 'Quota 84%'
-      }
-
-      if ($('gitBranch') && ($('gitBranch').textContent === '-' || !$('gitBranch').textContent.trim())) {
-        $('gitBranch').textContent = 'main'
-        if ($('branchBadgeText')) $('branchBadgeText').textContent = 'main'
-        if ($('gitDevHead')) $('gitDevHead').textContent = 'dev: 517a19a'
-        if ($('gitMainHead')) $('gitMainHead').textContent = 'main: 517a19a'
-        if ($('gitAheadMain')) $('gitAheadMain').textContent = '+0 vs main'
-        if ($('gitPendingDev')) $('gitPendingDev').textContent = 'develop: synced'
-      }
-
-      const gitList = $('gitFilesList')
-      if (gitList && gitList.children.length === 0) {
-        const mockFiles = [
-          { path: 'public/index.html', status: 'M' },
-          { path: 'tests/feature-branch-workflow.test.mjs', status: 'M' },
-          { path: 'docs/build-mac.yml', status: 'A' }
-        ]
-        if ($('gitFileCount')) $('gitFileCount').textContent = String(mockFiles.length)
-        if ($('rightPanelFileBadge')) {
-          $('rightPanelFileBadge').textContent = String(mockFiles.length)
-          $('rightPanelFileBadge').style.display = 'inline-flex'
-        }
-        mockFiles.forEach((f) => {
-          const row = document.createElement('div')
-          row.className = 'git-file-item'
-          row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:5px 8px;font-size:13px;'
-          row.innerHTML = `<span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.path}</span><span style="font-weight:700;color:${f.status === 'A' ? '#059669' : '#D97706'};">${f.status}</span>`
-          gitList.appendChild(row)
-        })
-      }
-    }
-
     async function init() {
       state.config = await apiJson('/api/config')
       $('workspaceLabel').textContent = (state.config.workspacePath || 'Select Folder').split(/[/\\]/).pop()
@@ -14347,7 +14188,6 @@
       await loadLastRunInfo()
       await loadTasksStore()
       await refreshGitStatus()
-      seedTemporaryMockDataIfEmpty()
       if (typeof updatePmSummaryStrip === 'function') updatePmSummaryStrip()
       refreshAccountsBadge()
 
@@ -15015,9 +14855,6 @@
     async function loadEscalations() {
       try {
         state.escalationsStore = await apiJson('/api/escalations')
-        if (!state.escalationsStore?.items?.length && typeof seedTemporaryMockDataIfEmpty === 'function') {
-          seedTemporaryMockDataIfEmpty()
-        }
         renderEscalations()
       } catch { }
     }
