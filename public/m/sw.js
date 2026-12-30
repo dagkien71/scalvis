@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scalvis-mobile-v1';
+const CACHE_NAME = 'scalvis-mobile-v3';
 const SHELL = ['/m', '/m/manifest.json', '/icons/icon-256.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

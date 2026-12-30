@@ -137,12 +137,13 @@
       margin-top: 14px;
     }
     .agent-chip {
-      display: flex; flex-direction: column; align-items: center; gap: 5px;
-      padding: 8px 4px; border-radius: 14px;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 9px 4px 8px; border-radius: 14px;
       background: var(--card); border: 1px solid var(--line);
+      box-shadow: 0 1px 2px rgba(15,23,42,0.03);
     }
-    .agent-ava-wrap { position: relative; width: 38px; height: 38px; }
-    .agent-ava { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; display: block; border: 1px solid var(--line); }
+    .agent-ava-wrap { position: relative; width: 42px; height: 42px; }
+    .agent-ava { width: 42px; height: 42px; border-radius: 999px; object-fit: cover; display: block; border: 1.5px solid #E2E8F0; background: #fff; }
     .agent-dot {
       position: absolute; right: -1px; bottom: -1px;
       width: 11px; height: 11px; border-radius: 999px;
@@ -164,13 +165,45 @@
 
     /* Urgent / Escalation / PR Cards */
     .triage-card {
-      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-      padding: 14px; margin-bottom: 10px;
-      border-left: 3.5px solid var(--amber);
-      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 14px; margin-bottom: 12px; position: relative; overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.05);
     }
-    .triage-card.is-rose { border-left-color: var(--rose); }
-    .triage-card.is-indigo { border-left-color: var(--primary); }
+    .triage-card::before {
+      content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3.5px;
+      border-radius: 0 4px 4px 0; background: var(--amber);
+    }
+    .triage-card.is-rose::before { background: var(--rose); }
+    .triage-card.is-indigo::before { background: var(--primary); }
+    .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .opt-chip {
+      padding: 7px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border);
+      text-align: left;
+    }
+    .task-code-pill {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+      background: var(--line-soft); color: var(--ink-2); font-size: 11.5px; font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0 4px 6px 0;
+    }
+    .search-wrap { position: relative; margin-top: 10px; }
+    .search-wrap .search-input { margin-top: 0; padding-left: 36px; padding-right: 36px; }
+    .search-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--hint); pointer-events: none; display: grid; }
+    .search-clr { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 99px; background: var(--line-soft); color: var(--muted); font-size: 15px; display: grid; place-items: center; }
+    .lightbox {
+      position: fixed; inset: 0; z-index: 120; background: rgba(2,6,23,0.96);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: calc(16px + var(--sat)) 12px calc(16px + var(--sab));
+    }
+    .lightbox img { max-width: 100%; max-height: 78dvh; object-fit: contain; border-radius: 10px; }
+    .lb-bar { position: absolute; top: calc(12px + var(--sat)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 14px; font-weight: 700; }
+    .lb-close { width: 40px; height: 40px; border-radius: 99px; background: rgba(255,255,255,0.16); color: #fff; font-size: 22px; display: grid; place-items: center; }
+    @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .is-spinning { animation: spin360 0.7s linear infinite; }
+    .group-row-l { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+    .group-ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: var(--line-soft); color: var(--ink-2); }
+    .msg-u-imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .msg-u-imgs img { width: 88px; height: 88px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35); }
     .triage-kicker { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
     .triage-title { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0 0 6px; line-height: 1.35; }
     .triage-body { font-size: 13.5px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.45; }
@@ -289,7 +322,8 @@
       background: #fff; border: 1px solid #CBD5E1; border-radius: 24px;
       padding: 5px 6px 5px 6px;
     }
-    .composer-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .composer-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(79,70,229,0.14); }
+    .composer-box.is-fast { border-color: #F59E0B; box-shadow: 0 0 0 2px rgba(245,158,11,0.18); }
     .composer-box textarea {
       flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
       resize: none; min-height: 36px; max-height: 112px; padding: 7px 4px; line-height: 1.4;
@@ -421,12 +455,13 @@
     /* Toast */
     #toast {
       position: fixed; left: 16px; right: 16px;
-      bottom: calc(var(--nav-h) + var(--sab) + 14px);
-      background: #0F172A; color: #fff;
-      padding: 11px 16px; border-radius: 14px;
-      font-size: 13.5px; font-weight: 600; text-align: center;
-      z-index: 90; opacity: 0; pointer-events: none; transform: translateY(10px);
+      top: calc(60px + var(--sat));
+      background: rgba(15,23,42,0.95); color: #fff;
+      padding: 10px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; text-align: center;
+      z-index: 130; opacity: 0; pointer-events: none; transform: translateY(-10px);
       transition: all 0.2s ease; box-shadow: 0 8px 24px rgba(15,23,42,0.22);
+      width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto;
     }
     #toast.show { opacity: 1; transform: translateY(0); }
 
@@ -540,6 +575,10 @@
     <div class="sheet-foot hidden" id="sheetFoot"></div>
   </div>
 
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
+    <div class="lb-bar"><span id="lbCnt">1/1</span><button type="button" class="lb-close" id="lbClose" aria-label="Đóng">×</button></div>
+    <img id="lbImg" src="" alt="" />
+  </div>
   <div id="toast"></div>
 
   <script>
@@ -563,14 +602,21 @@
       taskSearch: '',
       inboxFilter: 'all',
       collapsedFeats: new Set(),
+      taskSort: localStorage.getItem('sm_task_sort') || 'newest',
       fastMode: false,
       running: {},       // room -> runId
       queues: { pm: [], ba: [], dev: [], qa: [], ops: [] },
       messages: { pm: [], ba: [], dev: [], qa: [], ops: [] },
+      drafts: { pm: '', ba: '', dev: '', qa: '', ops: '' },
+      escDrafts: {},
+      histLoaded: { pm: false, ba: false, dev: false, qa: false, ops: false },
+      openThinks: new Set(),
       convIds: { pm: '', ba: '', dev: '', qa: '', ops: '' },
       attached: [],      // [{ url, filePath }]
+      pairing: null,
       pinInput: '',
       pinLen: 6,
+      pinBusy: false,
       online: true
     };
 
@@ -583,6 +629,55 @@
       el.classList.add('show');
       clearTimeout(toast._t);
       toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    async function copyText(text) {
+      const val = String(text || '');
+      if (!val) return false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(val);
+          return true;
+        }
+      } catch { }
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = val;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch { return false; }
+    }
+
+    function openLightbox(urls, startIdx = 0) {
+      const list = Array.isArray(urls) ? urls.filter(Boolean) : [];
+      if (!list.length) return;
+      let idx = Math.max(0, Math.min(list.length - 1, startIdx));
+      const lb = $('lightbox');
+      const img = $('lbImg');
+      const cnt = $('lbCnt');
+      const render = () => {
+        img.src = list[idx];
+        cnt.textContent = list.length > 1 ? `${idx + 1}/${list.length} · Chạm để đóng` : 'Chạm để đóng';
+      };
+      render();
+      lb.classList.remove('hidden');
+      let sx = 0;
+      lb.ontouchstart = (e) => { sx = e.touches?.[0]?.clientX || 0; };
+      lb.ontouchend = (e) => {
+        const dx = (e.changedTouches?.[0]?.clientX || 0) - sx;
+        if (list.length > 1 && Math.abs(dx) > 48) {
+          idx = dx < 0 ? (idx + 1) % list.length : (idx - 1 + list.length) % list.length;
+          render();
+        }
+      };
+      $('lbClose').onclick = () => lb.classList.add('hidden');
+      img.onclick = () => lb.classList.add('hidden');
     }
 
     function rewriteLocalUrl(u) {
@@ -701,11 +796,36 @@
     }
     function closeSheet() {
       $('sheetScrim').classList.remove('open');
+      if ($('sheet').contains(document.activeElement)) document.activeElement.blur();
       $('sheet').classList.remove('open');
       $('sheet').setAttribute('aria-hidden', 'true');
     }
     $('sheetScrim').onclick = closeSheet;
     $('sheetClose').onclick = closeSheet;
+    (() => {
+      let sy = 0, dy = 0;
+      const sh = $('sheet');
+      const head = sh.querySelector('.sheet-head');
+      const grab = sh.querySelector('.sheet-grab');
+      const onStart = (e) => { sy = e.touches?.[0]?.clientY || 0; dy = 0; sh.style.transition = 'none'; };
+      const onMove = (e) => {
+        if (!sy) return;
+        dy = Math.max(0, (e.touches?.[0]?.clientY || 0) - sy);
+        if (dy > 0) sh.style.transform = `translateY(${dy}px)`;
+      };
+      const onEnd = () => {
+        sh.style.transition = '';
+        if (dy > 95) { sh.style.transform = ''; closeSheet(); }
+        else { sh.style.transform = ''; }
+        sy = 0; dy = 0;
+      };
+      [head, grab].forEach((el) => {
+        if (!el) return;
+        el.addEventListener('touchstart', onStart, { passive: true });
+        el.addEventListener('touchmove', onMove, { passive: true });
+        el.addEventListener('touchend', onEnd);
+      });
+    })();
 
     /* ---- PIN Lock Screen ---- */
     function renderPinKeypad() {
@@ -725,6 +845,7 @@
           navigator.vibrate?.(10);
           $('pinErr').textContent = '';
           const k = b.dataset.k;
+          if (st.pinBusy) return;
           if (k === '⌫') { st.pinInput = st.pinInput.slice(0, -1); renderPinDots(); return; }
           if (st.pinInput.length >= st.pinLen) return;
           st.pinInput += k;
@@ -740,8 +861,13 @@
       });
     }
     async function submitPin() {
+      if (st.pinBusy) return;
+      st.pinBusy = true;
+      $('pinErr').style.color = 'var(--muted)';
+      $('pinErr').textContent = 'Đang xác thực…';
       try {
         await api('/api/mobile/login', { method: 'POST', body: JSON.stringify({ pin: st.pinInput }) });
+        $('pinErr').textContent = '';
         st.pinInput = '';
         $('pinScreen').classList.add('hidden');
         $('app').classList.remove('hidden');
@@ -750,12 +876,15 @@
         navigator.vibrate?.([30, 40, 30]);
         renderPinDots(true);
         $('pinDots').classList.add('shake');
+        $('pinErr').style.color = 'var(--rose-tx)';
         $('pinErr').textContent = err.message;
         setTimeout(() => {
           $('pinDots').classList.remove('shake');
           st.pinInput = '';
           renderPinDots(false);
         }, 480);
+      } finally {
+        st.pinBusy = false;
       }
     }
     function showPinScreen() {
@@ -766,10 +895,26 @@
       renderPinKeypad();
     }
 
+    window.addEventListener('keydown', (e) => {
+      if ($('pinScreen').classList.contains('hidden') || st.pinBusy) return;
+      if (/^\d$/.test(e.key) && st.pinInput.length < st.pinLen) {
+        st.pinInput += e.key;
+        renderPinDots();
+        if (st.pinInput.length === st.pinLen) submitPin();
+      } else if (e.key === 'Backspace' && st.pinInput.length) {
+        st.pinInput = st.pinInput.slice(0, -1);
+        renderPinDots();
+      }
+    });
+
     /* ---- Tab Switching ---- */
     function switchTab(tab) {
       st.tab = tab;
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.nav-btn').forEach((b) => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('active', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
       ['home', 'chat', 'tasks', 'inbox', 'more'].forEach((t) => {
         $('scr' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
       });
@@ -816,7 +961,7 @@
       if (st.tab === 'home') renderHome();
       else if (st.tab === 'chat') renderChat();
       else if (st.tab === 'tasks') renderTasks();
-      else if (st.tab === 'inbox') renderInbox();
+      else if (st.tab === 'inbox' && !document.activeElement?.id?.startsWith('escInp-')) renderInbox();
       else if (st.tab === 'more') renderMore();
     }
 
@@ -842,6 +987,7 @@
                 <span class="agent-dot${st.running[r.key] ? ' is-busy' : ''}"></span>
               </span>
               <span class="agent-lbl">${r.label}</span>
+              <span style="font-size:10px;color:${st.running[r.key] ? 'var(--blue-tx)' : 'var(--hint)'};font-weight:600;line-height:1;">${st.running[r.key] ? 'Đang chạy' : 'Sẵn sàng'}</span>
             </button>
           `).join('')}
         </div>
@@ -880,7 +1026,7 @@
             <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || e.source || 'AI')}</div>
             <div class="triage-title">${esc(e.title || e.question || 'Cần xác nhận')}</div>
             <div class="triage-actions">
-              <button class="btn-soft" data-open-inbox>Chốt ngay</button>
+              <button class="btn-primary" style="height:40px;font-size:13.5px;" data-open-inbox="esc">Chốt ngay</button>
             </div>
           </div>
         `).join('') : `
@@ -901,12 +1047,13 @@
           else { st.taskFilter = k; switchTab('tasks'); }
         };
       });
-      $('btnHomeToInbox').onclick = () => switchTab('inbox');
-      $('scrHome').querySelectorAll('[data-open-inbox]').forEach((b) => { b.onclick = () => switchTab('inbox'); });
+      $('btnHomeToInbox').onclick = () => { st.inboxFilter = 'all'; switchTab('inbox'); };
+      $('scrHome').querySelectorAll('[data-open-inbox]').forEach((b) => { b.onclick = () => { st.inboxFilter = b.dataset.openInbox || 'esc'; switchTab('inbox'); }; });
       $('btnHomeSync').onclick = () => syncIcons($('btnHomeSync'));
     }
 
     async function syncIcons(btn) {
+      const prevHtml = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.textContent = 'Đang quét…'; }
       try {
         const res = await api('/api/tasks/sync-discord-reactions', { method: 'POST', body: JSON.stringify({ deep: true }) });
@@ -915,14 +1062,15 @@
       } catch (err) {
         toast(err.message);
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Quét icon Discord'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
       }
     }
 
     /* ---- TAB 2: CHAT ---- */
     async function loadRoomHistory(roomKey) {
       const r = ROOMS.find((x) => x.key === roomKey);
-      if (!r || st.messages[roomKey]?.length) return;
+      if (!r || st.histLoaded[roomKey] || st.messages[roomKey]?.length) return;
+      st.histLoaded[roomKey] = true;
       try {
         const h = await api(r.hist);
         if (h?.conversationId) st.convIds[roomKey] = String(h.conversationId);
@@ -950,14 +1098,18 @@
       `).join('');
       seg.querySelectorAll('[data-r]').forEach((b) => {
         b.onclick = () => {
+          st.drafts[st.room] = $('chatInput').value;
           st.room = b.dataset.r;
+          $('chatInput').value = st.drafts[st.room] || '';
+          $('chatInput').style.height = 'auto';
           renderChat();
           loadRoomHistory(st.room);
         };
       });
       const rObj = ROOMS.find((x) => x.key === st.room);
-      $('chatInput').placeholder = `Nhắn cho ${rObj?.label || 'AI'}…`;
+      $('chatInput').placeholder = st.fastMode ? `⚡ Hỏi nhanh ${rObj?.label || 'AI'} (model nhẹ)…` : `Nhắn cho ${rObj?.label || 'AI'}…`;
       $('btnZap').classList.toggle('on', st.fastMode);
+      $('btnZap').closest('.composer-box')?.classList.toggle('is-fast', st.fastMode);
       const isBusy = Boolean(st.running[st.room]);
       const sendBtn = $('btnSend');
       sendBtn.className = `c-btn ${isBusy ? 'stop' : 'send'}`;
@@ -987,9 +1139,23 @@
             <div class="empty-t">${rObj?.full}</div>
             <div class="empty-s">Nhắn trực tiếp hoặc chọn gợi ý nhanh</div>
             <div class="starter-chips">
-              <button class="starter-chip" data-sp="cho xin link test làm nhanh">Link test Staging</button>
-              <button class="starter-chip" data-sp="tiến độ hiện tại còn bao nhiêu task?">Tiến độ hôm nay</button>
-              <button class="starter-chip" data-sp="task nào đang bị block?">Việc đang block</button>
+              ${(st.room === 'pm' ? [
+                ['Link test Staging', 'cho xin link test làm nhanh'],
+                ['Tiến độ hôm nay', 'tiến độ hiện tại còn bao nhiêu task?'],
+                ['Việc đang block', 'task nào đang bị block?']
+              ] : st.room === 'ba' ? [
+                ['Quét tin nhắn mới', 'kiểm tra tin nhắn mới trên Discord và phân loại task'],
+                ['Tóm tắt task mở', 'liệt kê các task đang mở theo feature']
+              ] : st.room === 'dev' ? [
+                ['Kiểm tra task mở', 'kiểm tra các task đang todo hoặc in_progress và đề xuất bước tiếp'],
+                ['Tóm tắt git', 'kiểm tra nhánh hiện tại và các commit chưa lên develop']
+              ] : st.room === 'qa' ? [
+                ['Verify task Testing', 'kiểm tra các task đang ở trạng thái testing'],
+                ['Rà task FAIL', 'kiểm tra các task QA FAIL hoặc đang làm lại']
+              ] : [
+                ['Check Staging', 'kiểm tra tình trạng Staging và các task chờ thả icon'],
+                ['Quét icon bù', 'đối chiếu các task đã deploy nhưng chưa có icon duyệt']
+              ]).map(([lbl, pr]) => `<button class="starter-chip" data-sp="${esc(pr)}">${esc(lbl)}</button>`).join('')}
             </div>
           </div>`;
         box.querySelectorAll('[data-sp]').forEach((b) => {
@@ -997,11 +1163,17 @@
         });
         return;
       }
+      const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120 || list.length <= 2;
       box.innerHTML = list.map((m, idx) => {
-        if (m.role === 'user') return `<div class="msg-u">${esc(m.text).replace(/\n/g, '<br/>')}</div>`;
+        if (m.role === 'user') {
+          const imgsHtml = (m.imgs || []).length ? `<div class="msg-u-imgs">${m.imgs.map((u, ii) => `<img src="${esc(u)}" data-chat-img="${idx}:${ii}" alt="" />`).join('')}</div>` : '';
+          return `<div class="msg-u">${imgsHtml}${esc(m.text).replace(/\n/g, '<br/>')}</div>`;
+        }
+        const tkKey = `${st.room}:${idx}`;
+        const isOpen = st.openThinks.has(tkKey);
         const body = m.text ? fmtMd(m.text) : (m.streaming ? '<span style="color:var(--muted);">Đang xử lý…</span>' : '');
         const thinkHtml = m.think
-          ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Chi tiết xử lý'} ▾</button><div class="think-body hidden" id="tkb-${idx}">${esc(m.think)}</div>`
+          ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Chi tiết xử lý'} ${isOpen ? '▴' : '▾'}</button><div class="think-body${isOpen ? '' : ' hidden'}" id="tkb-${idx}">${esc(m.think)}</div>`
           : '';
         return `<div class="msg-a">
           <div class="msg-a-head"><span>${esc(m.label || rObj?.full)}</span><span>${esc(m.badge || '')}</span></div>
@@ -1010,9 +1182,19 @@
         </div>`;
       }).join('');
       box.querySelectorAll('[data-tk]').forEach((b) => {
-        b.onclick = () => $('tkb-' + b.dataset.tk)?.classList.toggle('hidden');
+        b.onclick = () => {
+          const tkKey = `${st.room}:${b.dataset.tk}`;
+          if (st.openThinks.has(tkKey)) st.openThinks.delete(tkKey); else st.openThinks.add(tkKey);
+          renderChatThread();
+        };
       });
-      box.scrollTop = box.scrollHeight;
+      box.querySelectorAll('[data-chat-img]').forEach((el) => {
+        el.onclick = () => {
+          const [mi, ii] = el.dataset.chatImg.split(':').map(Number);
+          openLightbox(list[mi]?.imgs || [], ii || 0);
+        };
+      });
+      if (nearBottom) box.scrollTop = box.scrollHeight;
     }
 
     function renderAttachPrev() {
@@ -1045,6 +1227,9 @@
     $('btnZap').onclick = () => {
       st.fastMode = !st.fastMode;
       $('btnZap').classList.toggle('on', st.fastMode);
+      $('btnZap').closest('.composer-box')?.classList.toggle('is-fast', st.fastMode);
+      const rObj = ROOMS.find((x) => x.key === st.room);
+      $('chatInput').placeholder = st.fastMode ? `⚡ Hỏi nhanh ${rObj?.label || 'AI'} (model nhẹ)…` : `Nhắn cho ${rObj?.label || 'AI'}…`;
       toast(st.fastMode ? '⚡ Model nhẹ: BẬT' : 'Model mặc định');
     };
     $('btnSend').onclick = async () => {
@@ -1065,7 +1250,8 @@
       const fullPrompt = imgs.length
         ? `${raw}\n\n[Ảnh đính kèm từ điện thoại]:\n${imgs.map((x, i) => `- Ảnh ${i + 1}: ${x.filePath || x.url}`).join('\n')}`
         : raw;
-      await sendChatMessage(fullPrompt, st.fastMode, raw || `[${imgs.length} ảnh]`);
+      st.drafts[st.room] = '';
+      await sendChatMessage(fullPrompt, st.fastMode, raw || `[${imgs.length} ảnh]`, imgs.map((x) => x.url));
     };
     $('chatInput').addEventListener('input', (e) => {
       e.target.style.height = 'auto';
@@ -1094,16 +1280,16 @@
       return '';
     }
 
-    async function sendChatMessage(prompt, fast = false, display = '') {
+    async function sendChatMessage(prompt, fast = false, display = '', imgUrls = []) {
       const room = st.room;
       const rObj = ROOMS.find((x) => x.key === room);
       if (st.running[room]) {
-        st.queues[room].push({ prompt, fast, display: display || prompt });
+        st.queues[room].push({ prompt, fast, display: display || prompt, imgUrls });
         renderChat();
         toast('Đã xếp hàng chờ gửi');
         return;
       }
-      st.messages[room].push({ role: 'user', text: display || prompt });
+      st.messages[room].push({ role: 'user', text: display || prompt, imgs: imgUrls });
       if (room === 'pm') {
         const instant = tryPmFast(prompt);
         if (instant) {
@@ -1195,6 +1381,77 @@
     }
 
     /* ---- TAB 3: TASKS ---- */
+    function renderTasksListOnly() {
+      const box = $('taskListBody');
+      if (!box) return;
+      const q = st.taskSearch.trim().toLowerCase();
+      const dir = st.taskSort === 'oldest' ? 1 : -1;
+      const filtered = st.tasks.filter((t) => {
+        if (st.hideMain && t.mergedToMain) return false;
+        if (st.taskFilter !== 'all' && stageOf(t).k !== st.taskFilter) return false;
+        if (q && !`${t.code} ${t.featureCode} ${t.title} ${t.branchName}`.toLowerCase().includes(q)) return false;
+        return true;
+      }).sort((a, b) => (taskTime(a) - taskTime(b)) * dir);
+
+      const byFc = new Map();
+      for (const t of filtered) {
+        const fc = String(t.featureCode || '').trim().toUpperCase() || 'KHÁC';
+        if (!byFc.has(fc)) byFc.set(fc, []);
+        byFc.get(fc).push(t);
+      }
+      const groups = [...byFc.entries()].sort((a, b) => {
+        const am = a[1].every((x) => x.mergedToMain) ? 1 : 0;
+        const bm = b[1].every((x) => x.mergedToMain) ? 1 : 0;
+        if (am !== bm) return am - bm;
+        return (Math.max(...a[1].map(taskTime), 0) - Math.max(...b[1].map(taskTime), 0)) * dir;
+      });
+      box.innerHTML = groups.length ? groups.map(([fc, list]) => {
+        const mCnt = list.filter((x) => x.mergedToMain).length;
+        const pct = list.length ? Math.round((mCnt / list.length) * 100) : 0;
+        const col = st.collapsedFeats.has(fc);
+        return `<div class="feat-card">
+          <button class="feat-head" data-fc="${esc(fc)}">
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="feat-name">${esc(fc)}</span>
+                <span class="tabnum" style="font-size:12px;font-weight:700;color:var(--muted);">${mCnt}/${list.length} main</span>
+              </div>
+              <div class="feat-bar"><div style="width:${pct}%;background:${pct === 100 ? '#0D9488' : '#4F46E5'};"></div></div>
+            </div>
+            <span style="color:var(--muted);font-size:14px;">${col ? '▸' : '▾'}</span>
+          </button>
+          ${col ? '' : list.map((t) => {
+            const sg = stageOf(t);
+            const imgCnt = (t.screenshotUrls || []).length || (t.screenshotUrl ? 1 : 0);
+            return `<button class="task-row" data-tid="${esc(t.id)}">
+              <span class="dot" style="width:9px;height:9px;background:${sg.dot};"></span>
+              <div style="flex:1;min-width:0;">
+                <div class="task-row-title">${esc(fmtTitle(t))}</div>
+                <div class="task-row-meta">${esc(sg.lbl)}${t.branchName ? ` · <span class="mono">${esc(t.branchName)}</span>` : ''}${imgCnt ? ` · ${imgCnt} ảnh` : ''}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                ${taskShortDate(t) ? `<span class="tabnum" style="font-size:11px;font-weight:600;color:var(--hint);">${taskShortDate(t)}</span>` : ''}
+                <span style="color:var(--hint);font-size:16px;">›</span>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('') : `<div class="card empty"><div class="empty-t">Không có task phù hợp</div><div class="empty-s">Thử từ khóa khác hoặc bỏ bộ lọc</div><button class="btn-soft" id="btnClrTaskFilter">Xóa bộ lọc</button></div>`;
+
+      box.querySelectorAll('[data-fc]').forEach((b) => {
+        b.onclick = () => {
+          const fc = b.dataset.fc;
+          if (st.collapsedFeats.has(fc)) st.collapsedFeats.delete(fc); else st.collapsedFeats.add(fc);
+          renderTasksListOnly();
+        };
+      });
+      box.querySelectorAll('[data-tid]').forEach((b) => {
+        b.onclick = () => openTaskSheet(st.tasks.find((x) => x.id === b.dataset.tid));
+      });
+      if ($('btnClrTaskFilter')) $('btnClrTaskFilter').onclick = () => { st.taskFilter = 'all'; st.taskSearch = ''; st.hideMain = false; renderTasks(); };
+      if ($('taskSearchClr')) $('taskSearchClr').classList.toggle('hidden', !st.taskSearch);
+    }
+
     function renderTasks() {
       const cnt = { all: 0, blocked: 0, active: 0, testing: 0, waiting: 0, approved: 0, main: 0 };
       st.tasks.forEach((t) => { cnt.all++; cnt[stageOf(t).k] = (cnt[stageOf(t).k] || 0) + 1; });
@@ -1207,87 +1464,50 @@
         ['approved', 'Sẵn sàng PR', '#4F46E5'],
         ['main', 'Đã lên main', '#0D9488']
       ];
-      const q = st.taskSearch.trim().toLowerCase();
-      const filtered = st.tasks.filter((t) => {
-        if (st.hideMain && t.mergedToMain) return false;
-        if (st.taskFilter !== 'all' && stageOf(t).k !== st.taskFilter) return false;
-        if (q && !`${t.code} ${t.featureCode} ${t.title} ${t.branchName}`.toLowerCase().includes(q)) return false;
-        return true;
-      }).sort((a, b) => taskTime(b) - taskTime(a));
-
-      const byFc = new Map();
-      for (const t of filtered) {
-        const fc = String(t.featureCode || '').trim().toUpperCase() || 'KHÁC';
-        if (!byFc.has(fc)) byFc.set(fc, []);
-        byFc.get(fc).push(t);
-      }
-      const groups = [...byFc.entries()].sort((a, b) => {
-        const am = a[1].every((x) => x.mergedToMain) ? 1 : 0;
-        const bm = b[1].every((x) => x.mergedToMain) ? 1 : 0;
-        if (am !== bm) return am - bm;
-        return Math.max(...b[1].map(taskTime), 0) - Math.max(...a[1].map(taskTime), 0);
-      });
-
-      $('scrTasks').innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <h1 class="page-title">Tasks</h1>
-          <button id="btnHideMain" class="f-chip${st.hideMain ? ' active' : ''}" style="${st.hideMain ? 'background:#0D9488;border-color:#0D9488;' : ''}">${st.hideMain ? 'Đang ẩn main' : 'Ẩn đã lên main'}</button>
-        </div>
-        <input id="taskSearchInp" class="search-input" placeholder="Tìm TASK, feature, nhánh…" value="${esc(st.taskSearch)}" />
-        <div class="filter-strip">
-          ${chips.map(([k, lbl, col]) => `<button class="f-chip${st.taskFilter === k ? ' active' : ''}" data-tf="${k}"><span class="dot" style="background:${col};"></span>${lbl} <span class="tabnum">${cnt[k] || 0}</span></button>`).join('')}
-        </div>
-        <div style="margin-top:8px;">
-          ${groups.length ? groups.map(([fc, list]) => {
-            const mCnt = list.filter((x) => x.mergedToMain).length;
-            const pct = list.length ? Math.round((mCnt / list.length) * 100) : 0;
-            const col = st.collapsedFeats.has(fc);
-            return `<div class="feat-card">
-              <button class="feat-head" data-fc="${esc(fc)}">
-                <div style="flex:1;min-width:0;">
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    <span class="feat-name">${esc(fc)}</span>
-                    <span class="tabnum" style="font-size:12px;font-weight:700;color:var(--muted);">${mCnt}/${list.length} main</span>
-                  </div>
-                  <div class="feat-bar"><div style="width:${pct}%;background:${pct === 100 ? '#0D9488' : '#4F46E5'};"></div></div>
-                </div>
-                <span style="color:var(--muted);font-size:14px;">${col ? '▸' : '▾'}</span>
-              </button>
-              ${col ? '' : list.map((t) => {
-                const sg = stageOf(t);
-                const imgCnt = (t.screenshotUrls || []).length || (t.screenshotUrl ? 1 : 0);
-                return `<button class="task-row" data-tid="${esc(t.id)}">
-                  <span class="dot" style="width:9px;height:9px;background:${sg.dot};"></span>
-                  <div style="flex:1;min-width:0;">
-                    <div class="task-row-title">${esc(fmtTitle(t))}</div>
-                    <div class="task-row-meta">${esc(sg.lbl)} · ${taskShortDate(t)}${t.branchName ? ` · <span class="mono">${esc(t.branchName)}</span>` : ''}${imgCnt ? ` · ${imgCnt} ảnh` : ''}</div>
-                  </div>
-                  <span style="color:var(--hint);font-size:16px;">›</span>
-                </button>`;
-              }).join('')}
-            </div>`;
-          }).join('') : `<div class="empty"><div class="empty-t">Không có task phù hợp</div><button class="btn-soft" id="btnClrTaskFilter">Xóa bộ lọc</button></div>`}
-        </div>
-      `;
-
-      $('btnHideMain').onclick = () => {
-        st.hideMain = !st.hideMain;
-        localStorage.setItem('sm_hide_main', st.hideMain ? '1' : '0');
-        renderTasks();
-      };
-      $('taskSearchInp').oninput = (e) => { st.taskSearch = e.target.value; renderTasks(); };
-      $('scrTasks').querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => { st.taskFilter = b.dataset.tf; renderTasks(); }; });
-      $('scrTasks').querySelectorAll('[data-fc]').forEach((b) => {
-        b.onclick = () => {
-          const fc = b.dataset.fc;
-          if (st.collapsedFeats.has(fc)) st.collapsedFeats.delete(fc); else st.collapsedFeats.add(fc);
+      // Preserve search input focus if already mounted
+      const focused = document.activeElement?.id === 'taskSearchInp';
+      if (!$('taskSearchInp')) {
+        $('scrTasks').innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <h1 class="page-title">Tasks</h1>
+            <div style="display:flex;gap:6px;">
+              <button id="btnTaskSort" class="f-chip" style="height:32px;font-size:12px;">${st.taskSort === 'oldest' ? '↑ Cũ nhất' : '↓ Mới nhất'}</button>
+              <button id="btnHideMain" class="f-chip${st.hideMain ? ' active' : ''}" style="height:32px;font-size:12px;${st.hideMain ? 'background:#0D9488;border-color:#0D9488;' : ''}">${st.hideMain ? 'Đang ẩn main' : 'Ẩn main'}</button>
+            </div>
+          </div>
+          <div class="search-wrap">
+            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <input id="taskSearchInp" class="search-input" placeholder="Tìm TASK, feature, nhánh…" value="${esc(st.taskSearch)}" />
+            <button type="button" id="taskSearchClr" class="search-clr${st.taskSearch ? '' : ' hidden'}" aria-label="Xóa">×</button>
+          </div>
+          <div class="filter-strip" id="taskFilterStrip"></div>
+          <div id="taskListBody" style="margin-top:8px;"></div>
+        `;
+        $('taskSearchInp').oninput = (e) => { st.taskSearch = e.target.value; renderTasksListOnly(); };
+        $('taskSearchClr').onclick = () => { st.taskSearch = ''; $('taskSearchInp').value = ''; $('taskSearchInp').focus(); renderTasksListOnly(); };
+        $('btnHideMain').onclick = () => {
+          st.hideMain = !st.hideMain;
+          localStorage.setItem('sm_hide_main', st.hideMain ? '1' : '0');
           renderTasks();
         };
-      });
-      $('scrTasks').querySelectorAll('[data-tid]').forEach((b) => {
-        b.onclick = () => openTaskSheet(st.tasks.find((x) => x.id === b.dataset.tid));
-      });
-      if ($('btnClrTaskFilter')) $('btnClrTaskFilter').onclick = () => { st.taskFilter = 'all'; st.taskSearch = ''; st.hideMain = false; renderTasks(); };
+        $('btnTaskSort').onclick = () => {
+          st.taskSort = st.taskSort === 'oldest' ? 'newest' : 'oldest';
+          localStorage.setItem('sm_task_sort', st.taskSort);
+          renderTasks();
+        };
+      } else {
+        $('btnTaskSort').textContent = st.taskSort === 'oldest' ? '↑ Cũ nhất' : '↓ Mới nhất';
+        const hm = $('btnHideMain');
+        hm.classList.toggle('active', st.hideMain);
+        hm.style.background = st.hideMain ? '#0D9488' : '';
+        hm.style.borderColor = st.hideMain ? '#0D9488' : '';
+        hm.textContent = st.hideMain ? 'Đang ẩn main' : 'Ẩn main';
+        if (!focused && $('taskSearchInp').value !== st.taskSearch) $('taskSearchInp').value = st.taskSearch;
+      }
+      const strip = $('taskFilterStrip');
+      strip.innerHTML = chips.map(([k, lbl, col]) => `<button class="f-chip${st.taskFilter === k ? ' active' : ''}" data-tf="${k}"><span class="dot" style="background:${col};"></span>${lbl} <span class="tabnum">${cnt[k] || 0}</span></button>`).join('');
+      strip.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => { st.taskFilter = b.dataset.tf; renderTasks(); }; });
+      renderTasksListOnly();
     }
 
     function openTaskSheet(t) {
@@ -1316,13 +1536,19 @@
       `;
       openSheet(t.code || 'Task', body, foot);
       const car = $('shCarousel');
-      if (car && urls.length > 1) {
-        car.onscroll = () => {
-          const w = car.clientWidth || 1;
-          const idx = Math.max(0, Math.min(urls.length - 1, Math.round(car.scrollLeft / w)));
-          const cnt = $('shCarCnt'); if (cnt) cnt.textContent = `${idx + 1}/${urls.length}`;
-          $('shCarDots')?.querySelectorAll('[data-cd]').forEach((d, i) => { d.style.background = i === idx ? 'var(--primary)' : '#CBD5E1'; });
-        };
+      if (car) {
+        car.querySelectorAll('img').forEach((im, ii) => {
+          im.style.cursor = 'zoom-in';
+          im.onclick = () => openLightbox(urls, ii);
+        });
+        if (urls.length > 1) {
+          car.onscroll = () => {
+            const w = car.clientWidth || 1;
+            const idx = Math.max(0, Math.min(urls.length - 1, Math.round(car.scrollLeft / w)));
+            const cnt = $('shCarCnt'); if (cnt) cnt.textContent = `${idx + 1}/${urls.length}`;
+            $('shCarDots')?.querySelectorAll('[data-cd]').forEach((d, i) => { d.style.background = i === idx ? 'var(--primary)' : '#CBD5E1'; });
+          };
+        }
       }
       $('shStartDev').onclick = () => {
         closeSheet();
@@ -1347,9 +1573,11 @@
       const showEsc = st.inboxFilter === 'all' || st.inboxFilter === 'esc';
       const showPr = st.inboxFilter === 'all' || st.inboxFilter === 'pr';
 
+      const readyPrCnt = prs.filter((p) => p.ready).length;
+      const waitPrCnt = prs.length - readyPrCnt;
       $('scrInbox').innerHTML = `
         <h1 class="page-title">Chờ duyệt</h1>
-        <p class="page-sub">${escs.length} câu hỏi · ${prs.length} feature chờ PR</p>
+        <p class="page-sub">${escs.length} câu hỏi · ${readyPrCnt} sẵn sàng PR${waitPrCnt ? ` · ${waitPrCnt} chờ tick ✅` : ''}</p>
         <div class="filter-strip">
           <button class="f-chip${st.inboxFilter === 'all' ? ' active' : ''}" data-if="all">Tất cả (${escs.length + prs.length})</button>
           <button class="f-chip${st.inboxFilter === 'esc' ? ' active' : ''}" data-if="esc">Cần trả lời (${escs.length})</button>
@@ -1361,7 +1589,8 @@
               <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || e.source || 'AI')}</div>
               <div class="triage-title">${esc(e.title || 'Cần bạn chốt')}</div>
               <div class="triage-body">${esc(String(e.question || '').slice(0, 260))}</div>
-              <textarea class="triage-input" id="escInp-${esc(e.id)}" placeholder="Trả lời nhanh để AI làm tiếp…"></textarea>
+              ${Array.isArray(e.options) && e.options.length ? `<div class="opt-chips">${e.options.slice(0, 4).map((opt) => `<button type="button" class="opt-chip" data-esc-opt="${esc(e.id)}" data-opt-val="${esc(opt)}">${esc(opt)}</button>`).join('')}</div>` : ''}
+              <textarea class="triage-input" id="escInp-${esc(e.id)}" data-esc-ta="${esc(e.id)}" placeholder="Trả lời nhanh để AI làm tiếp…">${esc(st.escDrafts[e.id] || '')}</textarea>
               <div class="triage-actions">
                 <button class="btn-primary" style="height:44px;" data-esc-ok="${esc(e.id)}">Chốt & Gửi</button>
                 <button class="btn-ghost" data-esc-ai="${esc(e.id)}">AI tự check</button>
@@ -1372,6 +1601,7 @@
             <div class="triage-card is-indigo">
               <div class="triage-kicker">${esc(p.fc)} · <span class="mono">${esc(p.branch)}</span></div>
               <div class="triage-title">${p.ready ? `Sẵn sàng tạo PR lên main (${p.list.length}/${p.list.length})` : `Chờ duyệt ✅ (${p.checked}/${p.list.length})`}</div>
+              <div style="margin-bottom:8px;">${p.list.map((t) => `<span class="task-code-pill">${esc(t.code)}</span>`).join('')}</div>
               <div class="triage-actions" style="flex-wrap:wrap;">
                 ${p.ready
                   ? `<button class="btn-primary" style="height:44px;flex:1.4;" data-pr-ok="${esc(p.fc)}">Duyệt & Tạo PR</button>`
@@ -1385,6 +1615,17 @@
       `;
 
       $('scrInbox').querySelectorAll('[data-if]').forEach((b) => { b.onclick = () => { st.inboxFilter = b.dataset.if; renderInbox(); }; });
+      $('scrInbox').querySelectorAll('[data-esc-ta]').forEach((ta) => {
+        ta.oninput = () => { st.escDrafts[ta.dataset.escTa] = ta.value; };
+      });
+      $('scrInbox').querySelectorAll('[data-esc-opt]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.escOpt;
+          st.escDrafts[id] = b.dataset.optVal;
+          const ta = $('escInp-' + id);
+          if (ta) { ta.value = b.dataset.optVal; ta.focus(); }
+        };
+      });
       $('scrInbox').querySelectorAll('[data-esc-ok]').forEach((b) => {
         b.onclick = async () => {
           const id = b.dataset.escOk;
@@ -1392,6 +1633,7 @@
           if (!ans) return toast('Nhập câu trả lời trước nhé');
           try {
             await api(`/api/escalations/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status: 'resolved', answer: ans }) });
+            delete st.escDrafts[id];
             toast('Đã chốt trả lời');
             await refreshData();
           } catch (err) { toast(err.message); }
@@ -1408,6 +1650,7 @@
         b.onclick = async () => {
           const p = prs.find((x) => x.fc === b.dataset.prOk);
           if (!p) return;
+          if (!confirm(`Tạo PR lên main cho ${p.fc} (${p.list.length} task) từ nhánh ${p.branch}?`)) return;
           b.disabled = true; b.textContent = 'Đang tạo PR…';
           try {
             const res = await api('/api/git/ensure-pr', {
@@ -1437,30 +1680,33 @@
 
     /* ---- TAB 5: MORE ---- */
     function renderMore() {
-      const ra = st.config?.remoteAccess || {};
-      const tsUrls = Array.isArray(ra.tailscaleUrls) ? ra.tailscaleUrls.map((x) => typeof x === 'string' ? x : x.url).filter(Boolean) : [];
-      const lanUrls = Array.isArray(ra.lanUrls) ? ra.lanUrls.map((x) => typeof x === 'string' ? x : x.url).filter(Boolean) : [];
-      const urls = (Array.isArray(ra.urls) && ra.urls.length) ? ra.urls.map((x) => typeof x === 'string' ? x : x.url).filter(Boolean) : [...tsUrls, ...lanUrls];
+      const ra = st.pairing || st.config?.remoteAccess || {};
+      const entries = [
+        ...(Array.isArray(ra.tailscaleUrls) ? ra.tailscaleUrls.map((x) => ({ tag: 'Tailscale · 4G/5G', url: typeof x === 'string' ? x : x.url, col: '#1D4ED8' })) : []),
+        ...(Array.isArray(ra.lanUrls) ? ra.lanUrls.map((x) => ({ tag: 'Wi-Fi LAN', url: typeof x === 'string' ? x : x.url, col: '#0F766E' })) : [])
+      ].filter((e) => e.url);
+      const ico = (svg, bg = 'var(--line-soft)', fg = 'var(--ink-2)') => `<span class="group-ico" style="background:${bg};color:${fg};"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg></span>`;
       $('scrMore').innerHTML = `
         <h1 class="page-title">Thêm</h1>
         <p class="page-sub">Kết nối & thao tác nhanh</p>
         <div class="group-list" style="margin-top:14px;">
           <div class="group-row">
-            <span>Kết nối hiện tại</span>
-            <span class="mono" style="font-size:12.5px;color:var(--teal-tx);">${esc(location.host)}</span>
+            <div class="group-row-l">${ico('<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>', 'var(--teal-bg)', 'var(--teal-tx)')}<span>Kết nối hiện tại</span></div>
+            <span class="mono" style="font-size:12px;color:var(--teal-tx);">${esc(location.host)}</span>
           </div>
-          ${urls.map((u) => `<button class="group-row" data-copy="${esc(u)}"><span class="mono" style="font-size:12.5px;color:var(--ink-2);">${esc(u)}</span><span style="color:var(--primary);font-size:13px;">Copy</span></button>`).join('')}
+          ${entries.map((e) => `<button class="group-row" data-copy="${esc(e.url)}"><div style="min-width:0;flex:1;"><div style="font-size:11.5px;font-weight:700;color:${e.col};">${esc(e.tag)}</div><div class="mono" style="font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.url)}</div></div><span style="color:var(--primary);font-size:13px;font-weight:700;flex-shrink:0;">Copy</span></button>`).join('')}
         </div>
 
         <div class="group-list">
-          <button class="group-row" id="mActSync"><span>Quét icon Discord</span><span style="color:var(--hint);">›</span></button>
-          <button class="group-row" id="mActDev"><span>Giao Dev chạy task mở</span><span style="color:var(--hint);">›</span></button>
-          <button class="group-row" id="mActQa"><span>Giao QA kiểm tra task Testing</span><span style="color:var(--hint);">›</span></button>
-          <button class="group-row" id="mActStop" style="color:var(--rose-tx);"><span>Dừng tất cả AI</span><span>■</span></button>
+          <button class="group-row" id="mActSync"><div class="group-row-l">${ico('<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/>', 'var(--primary-soft)', 'var(--primary)')}<span>Quét icon Discord</span></div><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActDev"><div class="group-row-l">${ico('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>', 'var(--blue-bg)', 'var(--blue-tx)')}<span>Giao Dev chạy task mở</span></div><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActQa"><div class="group-row-l">${ico('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', 'var(--cyan-bg)', 'var(--cyan-tx)')}<span>Giao QA kiểm tra task Testing</span></div><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActStop" style="color:var(--rose-tx);"><div class="group-row-l">${ico('<rect x="6" y="6" width="12" height="12" rx="2"/>', 'var(--rose-bg)', 'var(--rose-tx)')}<span>Dừng tất cả AI</span></div><span style="font-size:12px;">■</span></button>
         </div>
 
         <div class="group-list">
-          <button class="group-row" id="mActLock"><span>Khóa màn hình (PIN)</span><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActPin"><div class="group-row-l">${ico('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', 'var(--amber-bg)', 'var(--amber-tx)')}<span>Đổi mã PIN</span></div><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActLock"><div class="group-row-l">${ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>')}<span>Khóa màn hình (PIN)</span></div><span style="color:var(--hint);">›</span></button>
         </div>
 
         <div class="card" style="padding:14px;font-size:13px;color:var(--muted);">
@@ -1469,10 +1715,13 @@
           • Android (Chrome): bấm <strong>⋮</strong> → <strong>Cài đặt ứng dụng</strong>
         </div>
       `;
+      if (!st.pairing) {
+        api('/api/mobile/pairing').then((p) => { st.pairing = p; if (st.tab === 'more') renderMore(); }).catch(() => {});
+      }
       $('scrMore').querySelectorAll('[data-copy]').forEach((b) => {
-        b.onclick = () => {
-          navigator.clipboard?.writeText(b.dataset.copy).catch(() => {});
-          toast('Đã copy ' + b.dataset.copy);
+        b.onclick = async () => {
+          const ok = await copyText(b.dataset.copy);
+          toast(ok ? 'Đã copy ' + b.dataset.copy : 'Không copy được — hãy giữ để sao chép');
         };
       });
       $('mActSync').onclick = () => syncIcons($('mActSync'));
@@ -1486,6 +1735,25 @@
           toast('Đã gửi lệnh dừng tất cả');
           renderCurrent();
         } catch (err) { toast(err.message); }
+      };
+      $('mActPin').onclick = () => {
+        openSheet(
+          'Đổi mã PIN',
+          `<div style="font-size:13.5px;color:var(--muted);margin-bottom:10px;">Nhập mã PIN mới (4–8 chữ số). Các phiên đăng nhập cũ sẽ cần nhập lại.</div>
+           <input id="newPinInp" type="password" inputmode="numeric" maxlength="8" class="search-input" placeholder="Nhập 4–8 chữ số mới" />`,
+          `<button class="btn-primary" id="btnSaveNewPin">Lưu mã PIN</button>`
+        );
+        $('btnSaveNewPin').onclick = async () => {
+          const np = ($('newPinInp')?.value || '').trim();
+          if (!/^\d{4,8}$/.test(np)) return toast('PIN phải gồm 4–8 chữ số');
+          try {
+            await api('/api/mobile/setup', { method: 'POST', body: JSON.stringify({ pin: np }) });
+            closeSheet();
+            toast('Đã đổi PIN thành công');
+            await api('/api/mobile/logout', { method: 'POST' }).catch(() => {});
+            showPinScreen();
+          } catch (err) { toast(err.message); }
+        };
       };
       $('mActLock').onclick = async () => {
         await api('/api/mobile/logout', { method: 'POST' }).catch(() => {});
@@ -1502,7 +1770,13 @@
       });
     }
 
-    $('btnRefreshTop').onclick = () => refreshData().then(() => toast('Đã cập nhật'));
+    $('btnRefreshTop').onclick = async () => {
+      const btn = $('btnRefreshTop');
+      btn.style.opacity = '0.6';
+      await refreshData();
+      btn.style.opacity = '';
+      toast('Đã cập nhật');
+    };
     $('btnRetryConn').onclick = refreshData;
 
     /* ---- Boot ---- */
