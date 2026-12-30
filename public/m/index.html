@@ -188,24 +188,95 @@
     .seg-btn { height: 34px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
     .seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
     .chat-subbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px 0; font-size: 11.5px; color: var(--muted); }
+    #scrChat { background: #FFFFFF; }
     .chat-thread {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px;
+      overscroll-behavior-y: contain; padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 18px;
+      position: relative;
     }
-    .msg-u { align-self: flex-end; max-width: 84%; background: var(--primary); color: #fff; padding: 10px 14px; border-radius: 18px 18px 6px 18px; font-size: 14.5px; line-height: 1.45; word-break: break-word; }
+    .msg-u { align-self: flex-end; max-width: 82%; background: var(--primary); color: #fff; padding: 10px 15px; border-radius: 20px 20px 5px 20px; font-size: 15px; line-height: 1.5; word-break: break-word; box-shadow: 0 1px 2px rgba(79,70,229,0.18); }
     .msg-u-imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
     .msg-u-imgs img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35); }
-    .msg-a { align-self: flex-start; max-width: 94%; width: fit-content; background: var(--card); border: 1px solid var(--line); padding: 12px 14px; border-radius: 18px 18px 18px 6px; font-size: 14.5px; line-height: 1.5; word-break: break-word; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
-    .msg-a-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
-    .msg-a table { border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
-    .msg-a th, .msg-a td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; }
-    .msg-a .tbl-wrap { overflow-x: auto; max-width: 100%; }
-    .msg-a code { background: var(--line-soft); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; font-family: ui-monospace, monospace; }
-    .link-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; text-decoration: none; margin: 2px 3px 2px 0; background: var(--teal-bg); color: var(--teal-tx); border: 1px solid var(--teal-bd); }
+    .msg-a {
+      width: 100%; max-width: 100%; background: transparent; border: 0; padding: 2px 0;
+      font-size: 15.5px; line-height: 1.65; color: var(--ink); word-break: break-word;
+    }
+    .msg-a + .msg-a { border-top: 1px solid var(--line-soft); padding-top: 14px; }
+    .msg-a-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .msg-a-who { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--ink); }
+    .msg-a-who img { width: 22px; height: 22px; border-radius: 999px; object-fit: cover; border: 1px solid var(--line); }
+    .msg-a-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--line-soft); color: var(--muted); }
+    .md-pro > *:first-child { margin-top: 0 !important; }
+    .md-pro > *:last-child { margin-bottom: 0 !important; }
+    .md-pro p { margin: 0 0 11px; }
+    .md-pro h1 { font-size: 18px; line-height: 1.35; font-weight: 800; margin: 16px 0 8px; letter-spacing: -0.015em; }
+    .md-pro h2 { font-size: 16.5px; line-height: 1.35; font-weight: 800; margin: 15px 0 7px; letter-spacing: -0.01em; }
+    .md-pro h3 { font-size: 15.5px; line-height: 1.4; font-weight: 700; margin: 12px 0 5px; }
+    .md-pro ul, .md-pro ol { margin: 0 0 12px; padding-left: 20px; }
+    .md-pro li { margin-bottom: 6px; padding-left: 2px; }
+    .md-pro li:last-child { margin-bottom: 0; }
+    .md-pro blockquote {
+      margin: 10px 0 12px; padding: 8px 12px; border-left: 3px solid var(--primary);
+      background: #F8FAFC; border-radius: 0 10px 10px 0; color: var(--ink-2); font-size: 14.5px;
+    }
+    .md-pro hr, .md-hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+    .md-pro code:not(.md-pre-code) {
+      background: #F1F5F9; border: 1px solid #E2E8F0; color: #334155;
+      padding: 1px 6px; border-radius: 6px; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .md-codewrap {
+      margin: 10px 0 12px; border-radius: 12px; overflow: hidden; background: #0F172A; color: #E2E8F0;
+      border: 1px solid #1E293B;
+    }
+    .md-codebar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 12px; background: #1E293B; color: #94A3B8; font-size: 11.5px; font-weight: 700;
+    }
+    .md-codecopy {
+      color: #E2E8F0; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 6px;
+      background: rgba(255,255,255,0.08); display: inline-flex; align-items: center; gap: 4px;
+    }
+    .md-codewrap pre {
+      margin: 0; padding: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5;
+    }
+    .tbl-wrap {
+      overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%;
+      margin: 10px 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+    }
+    .msg-a table { border-collapse: collapse; font-size: 13.5px; width: 100%; min-width: 280px; }
+    .msg-a th { background: #F8FAFC; font-weight: 700; color: var(--ink-2); }
+    .msg-a th, .msg-a td { border-bottom: 1px solid var(--line-soft); padding: 8px 11px; text-align: left; }
+    .msg-a tr:last-child td { border-bottom: 0; }
+    .md-details {
+      margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background: #F8FAFC; overflow: hidden;
+    }
+    .md-details summary {
+      padding: 9px 12px; font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; list-style: none;
+    }
+    .md-details-body { padding: 4px 12px 12px; font-size: 13.5px; color: var(--ink-2); border-top: 1px solid var(--line-soft); }
+    .link-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; text-decoration: none; margin: 2px 3px 2px 0; background: var(--teal-bg); color: var(--teal-tx); border: 1px solid var(--teal-bd); vertical-align: baseline; }
     .link-pill.is-local { background: var(--blue-bg); color: var(--blue-tx); border-color: var(--blue-bd); }
     .link-pill.is-ext { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
-    .think-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; margin-bottom: 8px; background: var(--line-soft); color: var(--muted); font-size: 12px; font-weight: 600; }
-    .think-body { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--muted); margin-bottom: 8px; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
+    .think-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; margin-bottom: 10px; background: #F1F5F9; color: var(--ink-2); font-size: 12px; font-weight: 600; border: 1px solid var(--line); }
+    .think-body { background: #F8FAFC; border-left: 2.5px solid #CBD5E1; border-radius: 0 10px 10px 0; padding: 8px 12px; font-size: 12.5px; color: var(--muted); margin-bottom: 10px; white-space: pre-wrap; max-height: 190px; overflow-y: auto; line-height: 1.5; }
+    .msg-actions { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .msg-act-btn {
+      display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; color: var(--muted); background: #F8FAFC; border: 1px solid var(--line-soft);
+    }
+    .chat-dots { display: inline-flex; align-items: center; gap: 5px; padding: 8px 2px; }
+    .chat-dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--hint); display: inline-block; animation: bDot 1.1s infinite ease-in-out; }
+    .chat-dots i:nth-child(2) { animation-delay: 0.16s; }
+    .chat-dots i:nth-child(3) { animation-delay: 0.32s; }
+    @keyframes bDot { 0%,80%,100% { transform: scale(0.7); opacity: 0.45; } 40% { transform: scale(1.1); opacity: 1; background: var(--primary); } }
+    .chat-jump-btm {
+      position: sticky; bottom: 8px; align-self: center; z-index: 15;
+      height: 32px; padding: 0 13px; border-radius: 999px;
+      background: rgba(255,255,255,0.96); border: 1px solid var(--line);
+      box-shadow: 0 4px 12px rgba(15,23,42,0.12); font-size: 12px; font-weight: 700; color: var(--ink-2);
+      display: inline-flex; align-items: center; gap: 5px;
+    }
     .starter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: center; }
     .starter-chip { padding: 8px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); }
     .composer-dock { flex-shrink: 0; background: var(--bg); padding: 8px 12px calc(var(--nav-h) + var(--sab) + 8px); border-top: 0.5px solid var(--line); }
@@ -424,6 +495,7 @@
       inbox: (s = 20) => svg('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>', s),
       settings: (s = 20) => svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', s),
       clip: (s = 20) => svg('<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>', s),
+      copy: (s = 14) => svg('<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', s),
       zap: (s = 18) => svg('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', s, 2.2),
       up: (s = 18) => svg('<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>', s, 2.4),
       stop: (s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
@@ -648,27 +720,162 @@
       return `${code}${fc ? ` (${fc})` : ''}: ${body || t.title}`;
     }
 
-    function fmtMd(raw) {
-      let s = esc(String(raw || '').split('---DETAILS---')[0].trim());
-      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
-      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, lbl, url) => {
-        const fixed = rewriteLocalUrl(url);
-        const cls = /staging|test-membership/i.test(lbl + url) ? 'link-pill' : (/localhost|:\d{4}/i.test(lbl + url) ? 'link-pill is-local' : 'link-pill is-ext');
-        return `<a class="${cls}" href="${fixed}" target="_blank" rel="noopener">${lbl} ↗</a>`;
-      });
-      const lines = s.split('\n'), out = [];
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
-          const split = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
-          const hdr = split(lines[i]).map((h) => `<th>${h}</th>`).join('');
-          const rows = [];
-          for (i += 2; i < lines.length && lines[i].includes('|'); i++) rows.push(`<tr>${split(lines[i]).map((c) => `<td>${c}</td>`).join('')}</tr>`);
-          i--;
-          out.push(`<div class="tbl-wrap"><table><thead><tr>${hdr}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
-        } else out.push(lines[i]);
+    function renderLinkPill(url, label = '') {
+      const fixed = rewriteLocalUrl(url);
+      let nice = label;
+      if (!nice) {
+        if (/test-membership|staging/i.test(fixed)) nice = 'Staging';
+        else if (/localhost|:\d{4}/i.test(fixed)) nice = 'Localhost';
+        else if (/discord\.com/i.test(fixed)) nice = 'Discord';
+        else if (/figma\.com/i.test(fixed)) nice = 'Figma';
+        else nice = fixed.replace(/^https?:\/\//i, '').slice(0, 32) + (fixed.length > 40 ? '…' : '');
       }
-      return out.join('<br/>');
+      const cls = /staging|test-membership/i.test(nice + fixed) ? 'link-pill' : (/localhost|:\d{4}/i.test(nice + fixed) ? 'link-pill is-local' : 'link-pill is-ext');
+      return `<a class="${cls}" href="${esc(fixed)}" target="_blank" rel="noopener">${esc(nice)} ↗</a>`;
+    }
+
+    function inlineMd(rawText) {
+      const codeSlots = [];
+      let s = String(rawText || '').replace(/`([^`]+)`/g, (_, code) => {
+        codeSlots.push(`<code>${esc(code)}</code>`);
+        return `@@CODE${codeSlots.length - 1}@@`;
+      });
+      const linkSlots = [];
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, lbl, url) => {
+        linkSlots.push(renderLinkPill(url, lbl));
+        return `@@LINK${linkSlots.length - 1}@@`;
+      });
+      s = s.replace(/(https?:\/\/[^\s<>()\[\]]+)/g, (url) => {
+        linkSlots.push(renderLinkPill(url, ''));
+        return `@@LINK${linkSlots.length - 1}@@`;
+      });
+      s = esc(s);
+      s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s).,!?:;]|$)/g, '$1<em>$2</em>');
+      s = s.replace(/@@LINK(\d+)@@/g, (_, idx) => linkSlots[Number(idx)] || '');
+      s = s.replace(/@@CODE(\d+)@@/g, (_, idx) => codeSlots[Number(idx)] || '');
+      return s;
+    }
+
+    function fmtMdBlock(raw) {
+      const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+      const out = [];
+      let i = 0;
+      const isTableSep = (l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(l);
+      const isListLine = (l) => /^\s*(?:[-*•]|\d+[.)])\s+/.test(l);
+
+      while (i < lines.length) {
+        const line = lines[i], trim = line.trim();
+        if (!trim) { i++; continue; }
+
+        const fence = trim.match(/^```([a-zA-Z0-9_+-]*)/);
+        if (fence) {
+          const lang = fence[1] || 'code';
+          const codeLines = [];
+          for (i++; i < lines.length && !lines[i].trim().startsWith('```'); i++) codeLines.push(lines[i]);
+          const codeTxt = codeLines.join('\n');
+          out.push(`<div class="md-codewrap"><div class="md-codebar"><span>${esc(lang)}</span><button type="button" class="md-codecopy" data-copy-code="${esc(codeTxt)}">Copy</button></div><pre><code class="md-pre-code">${esc(codeTxt)}</code></pre></div>`);
+          i++; continue;
+        }
+
+        if (/^(?:-{3,}|\*{3,})$/.test(trim)) { out.push('<hr class="md-hr" />'); i++; continue; }
+
+        const hm = trim.match(/^(#{1,3})\s+(.+)$/);
+        if (hm) { out.push(`<h${hm[1].length}>${inlineMd(hm[2])}</h${hm[1].length}>`); i++; continue; }
+
+        if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+          const splitRow = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => inlineMd(c.trim()));
+          const hdr = splitRow(line).map((c) => `<th>${c}</th>`).join('');
+          const rows = [];
+          for (i += 2; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) {
+            rows.push(`<tr>${splitRow(lines[i]).map((c) => `<td>${c}</td>`).join('')}</tr>`);
+          }
+          out.push(`<div class="tbl-wrap"><table><thead><tr>${hdr}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
+          continue;
+        }
+
+        if (/^>\s?/.test(trim)) {
+          const qLines = [];
+          while (i < lines.length && /^>\s?/.test(lines[i].trim())) { qLines.push(inlineMd(lines[i].trim().replace(/^>\s?/, ''))); i++; }
+          out.push(`<blockquote>${qLines.join('<br/>')}</blockquote>`);
+          continue;
+        }
+
+        if (isListLine(line)) {
+          const tag = /^\s*\d+[.)]\s+/.test(line) ? 'ol' : 'ul';
+          const items = [];
+          while (i < lines.length && isListLine(lines[i])) {
+            items.push(`<li>${inlineMd(lines[i].replace(/^\s*(?:[-*•]|\d+[.)])\s+/, ''))}</li>`);
+            i++;
+          }
+          out.push(`<${tag}>${items.join('')}</${tag}>`);
+          continue;
+        }
+
+        const pLines = [];
+        while (i < lines.length) {
+          const cur = lines[i], ctrim = cur.trim();
+          if (!ctrim || /^```/.test(ctrim) || /^(?:-{3,}|\*{3,})$/.test(ctrim) || /^#{1,3}\s+/.test(ctrim) || /^>\s?/.test(ctrim) || isListLine(cur) || (cur.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1]))) break;
+          pLines.push(inlineMd(ctrim));
+          i++;
+        }
+        out.push(`<p>${pLines.join('<br/>')}</p>`);
+      }
+      return out.join('');
+    }
+
+    function fmtMd(raw) {
+      const text = String(raw || '').trim();
+      const splitRe = /\r?\n[ \t]*---DETAILS---[ \t]*\r?\n/i;
+      if (!splitRe.test(text)) return `<div class="md-pro">${fmtMdBlock(text)}</div>`;
+      const idx = text.search(splitRe), m = text.match(splitRe);
+      const summaryPart = text.slice(0, idx).trim(), detailsPart = text.slice(idx + m[0].length).trim();
+      if (!detailsPart) return `<div class="md-pro">${fmtMdBlock(summaryPart)}</div>`;
+      const cnt = detailsPart.split(/\r?\n/).filter((l) => l.trim()).length;
+      return `<div class="md-pro">${fmtMdBlock(summaryPart)}<details class="md-details"><summary>Chi tiết kỹ thuật (${cnt} dòng)</summary><div class="md-details-body">${fmtMdBlock(detailsPart)}</div></details></div>`;
+    }
+
+    function sanitizeDesktopHtml(bodyEl) {
+      if (!bodyEl) return '';
+      const clone = bodyEl.cloneNode(true);
+      const ALLOWED = new Set(['P','BR','STRONG','B','EM','I','CODE','PRE','UL','OL','LI','H1','H2','H3','H4','BLOCKQUOTE','HR','TABLE','THEAD','TBODY','TR','TH','TD','A','DETAILS','SUMMARY','DIV','SPAN']);
+      const walk = (node) => {
+        for (const ch of [...node.childNodes]) {
+          if (ch.nodeType !== 1) continue;
+          if (!ALLOWED.has(ch.tagName)) {
+            if (ch.tagName === 'SCRIPT' || ch.tagName === 'STYLE' || ch.tagName === 'IFRAME') ch.remove();
+            else { walk(ch); while (ch.firstChild) node.insertBefore(ch.firstChild, ch); ch.remove(); }
+            continue;
+          }
+          for (const attr of [...ch.attributes]) {
+            if (ch.tagName === 'A' && attr.name === 'href') continue;
+            if ((ch.tagName === 'DETAILS' && (attr.name === 'open' || attr.name === 'class')) || (ch.tagName === 'DIV' && attr.name === 'class')) continue;
+            ch.removeAttribute(attr.name);
+          }
+          if (ch.tagName === 'A') {
+            const href = ch.getAttribute('href') || '';
+            if (!/^https?:\/\//i.test(href)) { ch.replaceWith(document.createTextNode(ch.textContent || '')); continue; }
+            const fixed = rewriteLocalUrl(href);
+            ch.setAttribute('href', fixed); ch.setAttribute('target', '_blank'); ch.setAttribute('rel', 'noopener');
+            ch.className = /staging|test-membership/i.test((ch.textContent || '') + fixed) ? 'link-pill' : (/localhost|:\d{4}/i.test((ch.textContent || '') + fixed) ? 'link-pill is-local' : 'link-pill is-ext');
+          }
+          walk(ch);
+        }
+      };
+      walk(clone);
+      clone.querySelectorAll('details').forEach((dt) => { dt.className = 'md-details'; });
+      clone.querySelectorAll('table').forEach((tbl) => {
+        if (tbl.parentElement?.classList?.contains('tbl-wrap')) return;
+        const w = document.createElement('div'); w.className = 'tbl-wrap'; tbl.parentNode.insertBefore(w, tbl); w.appendChild(tbl);
+      });
+      clone.querySelectorAll('pre').forEach((pre) => {
+        if (pre.closest('.md-codewrap')) return;
+        const codeTxt = pre.textContent || '';
+        const wrap = document.createElement('div'); wrap.className = 'md-codewrap';
+        wrap.innerHTML = `<div class="md-codebar"><span>code</span><button type="button" class="md-codecopy" data-copy-code="${esc(codeTxt)}">Copy</button></div>`;
+        pre.parentNode.insertBefore(wrap, pre); wrap.appendChild(pre);
+      });
+      return `<div class="md-pro">${clone.innerHTML}</div>`;
     }
 
     function prCards() {
@@ -708,6 +915,7 @@
       $('sheetScrim').classList.remove('open');
       $('sheet').classList.remove('open');
       $('sheet').setAttribute('aria-hidden', 'true');
+      setTimeout(() => { if (!$('sheet').classList.contains('open')) { $('sheetBody').innerHTML = ''; $('sheetFoot').innerHTML = ''; } }, 280);
     }
     $('sheetScrim').onclick = closeSheet;
     $('sheetClose').onclick = closeSheet;
@@ -960,8 +1168,9 @@
             const isUser = c.classList.contains('msg-user') || c.classList.contains('user');
             const body = c.querySelector('.msg-body');
             const text = (body?.innerText || body?.textContent || '').trim();
-            return { role: isUser ? 'user' : 'ai', text, think: '' };
-          }).filter((m) => m.text);
+            const safeHtml = !isUser && body ? sanitizeDesktopHtml(body) : '';
+            return { role: isUser ? 'user' : 'ai', text, safeHtml, think: '' };
+          }).filter((m) => m.text || m.safeHtml);
         }
       } catch { }
       if (st.tab === 'chat' && st.room === roomKey) renderChatThread();
@@ -1046,16 +1255,37 @@
           return `<div class="msg-u">${imgsHtml}${esc(m.text).replace(/\n/g, '<br/>')}</div>`;
         }
         const tkKey = `${st.room}:${idx}`, isOpen = st.openThinks.has(tkKey);
-        const body = m.text ? fmtMd(m.text) : (m.streaming ? '<span style="color:var(--muted);">Đang xử lý…</span>' : '');
-        const thinkHtml = m.think ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Chi tiết xử lý'} ${isOpen ? '▴' : '▾'}</button><div class="think-body${isOpen ? '' : ' hidden'}" id="tkb-${idx}">${esc(m.think)}</div>` : '';
-        return `<div class="msg-a"><div class="msg-a-head"><span>${esc(m.label || rObj?.full)}</span><span>${esc(m.badge || '')}</span></div>${thinkHtml}<div>${body}</div></div>`;
-      }).join('');
+        const body = m.safeHtml ? m.safeHtml : (m.text ? fmtMd(m.text) : (m.streaming ? '<div class="chat-dots"><i></i><i></i><i></i></div>' : ''));
+        const thinkHtml = m.think ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Quá trình xử lý'} ${isOpen ? '▴' : '▾'}</button><div class="think-body${isOpen ? '' : ' hidden'}" id="tkb-${idx}">${esc(m.think)}</div>` : '';
+        const actHtml = (!m.streaming && (m.text || m.safeHtml)) ? `<div class="msg-actions"><button type="button" class="msg-act-btn" data-copy-msg="${idx}">${I.copy(13)}<span>Sao chép</span></button></div>` : '';
+        return `<div class="msg-a"><div class="msg-a-head"><span class="msg-a-who"><img src="${rObj?.avatar}" alt="" /><span>${esc(m.label || rObj?.full)}</span></span>${m.badge ? `<span class="msg-a-badge">${esc(m.badge)}</span>` : ''}</div>${thinkHtml}<div>${body}</div>${actHtml}</div>`;
+      }).join('') + '<button type="button" id="chatJumpBtm" class="chat-jump-btm hidden">Xuống cuối ↓</button>';
       box.querySelectorAll('[data-tk]').forEach((b) => {
         b.onclick = () => { const tkKey = `${st.room}:${b.dataset.tk}`; if (st.openThinks.has(tkKey)) st.openThinks.delete(tkKey); else st.openThinks.add(tkKey); renderChatThread(); };
+      });
+      box.querySelectorAll('[data-copy-msg]').forEach((b) => {
+        b.onclick = async () => {
+          const msg = list[Number(b.dataset.copyMsg)];
+          const ok = await copyText(msg?.text || '');
+          toast(ok ? 'Đã sao chép nội dung' : 'Giữ văn bản để sao chép');
+          if (ok) { const sp = b.querySelector('span'); if (sp) { sp.textContent = 'Đã chép'; setTimeout(() => { sp.textContent = 'Sao chép'; }, 1400); } }
+        };
+      });
+      box.querySelectorAll('[data-copy-code]').forEach((b) => {
+        b.onclick = async () => {
+          const ok = await copyText(b.dataset.copyCode || '');
+          if (ok) { b.textContent = 'Đã chép'; setTimeout(() => { b.textContent = 'Copy'; }, 1400); }
+          else toast('Giữ mã để sao chép');
+        };
       });
       box.querySelectorAll('[data-chat-img]').forEach((el) => {
         el.onclick = () => { const [mi, ii] = el.dataset.chatImg.split(':').map(Number); openLightbox(list[mi]?.imgs || [], ii || 0); };
       });
+      const jBtn = $('chatJumpBtm');
+      if (jBtn) {
+        jBtn.onclick = () => { box.scrollTop = box.scrollHeight; jBtn.classList.add('hidden'); };
+        box.onscroll = () => { jBtn.classList.toggle('hidden', box.scrollHeight - box.scrollTop - box.clientHeight < 140); };
+      }
       if (nearBottom) box.scrollTop = box.scrollHeight;
     }
 
