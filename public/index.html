@@ -8775,6 +8775,31 @@
       cursor: pointer;
       outline: none;
     }
+    .btn-fast-send {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid #FCD34D;
+      background: #FFFBEB;
+      color: #B45309;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+    .btn-fast-send:hover {
+      background: #FEF3C7;
+      border-color: #F59E0B;
+    }
+    .btn-fast-send:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
     .task-list-row {
       display: grid;
       grid-template-columns: 112px minmax(0, 1fr) 150px 92px auto;
@@ -9911,6 +9936,7 @@
                 </svg>
               </span>
               <textarea id="promptInput" placeholder="Ask SCALVIS anything..."></textarea>
+              <button class="btn-fast-send" id="btnSendPromptFast" type="button" title="Gửi nhanh bằng model nhẹ (chỉ lượt này · Ctrl+Shift+Enter)"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
               <button class="btn-ai-send" id="btnSendPrompt" title="Gửi lệnh cho SCALVIS DEV (Enter)">Gửi Dev</button>
               <button class="btn-chat-stop" id="btnStopAgy" type="button" title="Dừng SCALVIS DEV"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
             </div>
@@ -10140,6 +10166,7 @@
               <div class="prompt-row">
                 <span class="prompt-ai-lead" style="color:#7C3AED;" aria-hidden="true"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18h20l-2-10-4.5 4L12 5l-3.5 7L4 8l-2 10z"/></svg></span>
                 <textarea id="pmPromptInput" placeholder="Ra lệnh cho SCALVIS PM (VD: quản lý team làm nốt các việc còn lại, báo cái nào đang bị block...)"></textarea>
+                <button class="btn-fast-send" id="btnPmSendFast" type="button" title="Gửi nhanh bằng model nhẹ (chỉ lượt này · Ctrl+Shift+Enter)"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
                 <button class="btn-ai-send btn-pm-send" id="btnPmSend" type="button">Giao PM</button>
                 <button class="btn-chat-stop" id="btnPmStop" type="button" title="Dừng SCALVIS PM"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
@@ -10192,6 +10219,7 @@
                   </svg>
                 </span>
                 <textarea id="baPromptInput" placeholder="Nhắn trực tiếp cho SCALVIS BA (VD: đọc tin mới của anh Tâm và phân task...)"></textarea>
+                <button class="btn-fast-send" id="btnBaSendFast" type="button" title="Gửi nhanh bằng model nhẹ (chỉ lượt này · Ctrl+Shift+Enter)"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
                 <button class="btn-ai-send btn-ba-send" id="btnBaSend" type="button">Triage</button>
                 <button class="btn-chat-stop" id="btnBaStop" type="button" title="Dừng SCALVIS BA"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
@@ -10268,6 +10296,7 @@
                   </svg>
                 </span>
                 <textarea id="qaPromptInput" placeholder="Hỏi hoặc yêu cầu QA Agent kiểm tra task Testing (tách riêng context với SCALVIS Dev)..."></textarea>
+                <button class="btn-fast-send" id="btnQaSendFast" type="button" title="Gửi nhanh bằng model nhẹ (chỉ lượt này · Ctrl+Shift+Enter)"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
                 <button class="btn-ai-send btn-qa-send" id="btnQaSend" type="button">Verify</button>
                 <button class="btn-chat-stop" id="btnQaStop" type="button" title="Dừng SCALVIS QA"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
@@ -10315,6 +10344,7 @@
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>
                 </span>
                 <textarea id="opsPromptInput" placeholder="Ra lệnh cho SCALVIS OPS (VD: check test-membership và kiểm tra thả icon Discord cho task này)..."></textarea>
+                <button class="btn-fast-send" id="btnOpsSendFast" type="button" title="Gửi nhanh bằng model nhẹ (chỉ lượt này · Ctrl+Shift+Enter)"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
                 <button class="btn-ai-send btn-ops-send" id="btnOpsSend" type="button">Chạy Ops</button>
                 <button class="btn-chat-stop" id="btnOpsStop" type="button" title="Dừng SCALVIS OPS"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
               </div>
@@ -15874,7 +15904,7 @@
           runId,
           label,
           prompt,
-          model: $('modelSelect')?.value || '',
+          model: opts.model || $('modelSelect')?.value || '',
           mode: 'auto',
           conversationId: state.baConversationId || ''
         }, {
@@ -16091,9 +16121,75 @@
       scrollChatToBottom(box)
       return { card, bodyEl, statusEl }
     }
+    function tryPmZeroTokenReply(rawPrompt) {
+      const text = String(rawPrompt || '').trim()
+      if (!text || text.length > 120) return ''
+      // Bail out on any action/dispatch verb so real work always goes to the model
+      if (/\b(sửa|fix|code|tạo|giao|điều phối|chạy|push|pr|merge|deploy|quét|xóa|cập nhật|update|báo|nhắn|test lại|re-?run|verify|review|kiểm tra lỗi|debug)\b/i.test(text)) return ''
+      const tasks = Array.isArray(state.tasksStore?.tasks) ? state.tasksStore.tasks : []
+      if (!tasks.length) return ''
+
+      // Fast-path A: Quick test links lookup (Staging / Localhost)
+      if (/(?:link\s*test|link\s*staging|xin\s*link|gửi\s*link|localhost.*staging|staging.*localhost)/i.test(text)) {
+        const mentionedCodes = [...new Set([...text.toUpperCase().matchAll(/TASK-\d+/g)].map((m) => m[0]))]
+        const withLinks = tasks.filter((t) => t.stagingTestUrl || t.localhostTestUrl)
+        let picked = mentionedCodes.length
+          ? withLinks.filter((t) => mentionedCodes.includes(String(t.code || '').toUpperCase()))
+          : withLinks
+              .filter((t) => !t.mergedToMain)
+              .sort((a, b) => getTaskSortTime(b) - getTaskSortTime(a))
+              .slice(0, 8)
+        if (!picked.length) picked = withLinks.slice(-6).reverse()
+        if (!picked.length) return ''
+        const rows = picked.map((t) => {
+          const ft = typeof formatTaskDisplayTitle === 'function' ? formatTaskDisplayTitle(t).body : String(t.title || '')
+          const links = [
+            t.stagingTestUrl ? `[Staging](${t.stagingTestUrl})` : '',
+            t.localhostTestUrl ? `[Localhost](${t.localhostTestUrl})` : ''
+          ].filter(Boolean).join(' · ')
+          return `| **${t.code}** | ${ft.replace(/\|/g, '/').slice(0, 58)} | ${links} |`
+        })
+        return [
+          'Link test nhanh (lấy trực tiếp từ bảng Tasks · **0 token**):',
+          '',
+          '| Task | Nội dung | Link test |',
+          '|---|---|---|',
+          ...rows
+        ].join('\n')
+      }
+
+      // Fast-path B: Progress / Open / Blocked summary
+      if (/(?:còn bao nhiêu|tiến độ|tình hình|đang block|blocked|task nào đang|bao nhiêu task|tổng quan)/i.test(text)) {
+        const open = tasks.filter((t) => t.status !== 'done' && t.status !== 'blocked')
+        const blocked = tasks.filter((t) => t.status === 'blocked')
+        const done = tasks.filter((t) => t.status === 'done')
+        const onMain = done.filter((t) => t.mergedToMain)
+        const waiting = done.filter((t) => !t.mergedToMain && !t.testerApproved && t.testerStatus !== 'rework')
+        const ready = done.filter((t) => !t.mergedToMain && t.testerApproved)
+        const fmtCodes = (arr) => arr.length ? arr.map((x) => `**${x.code}**`).join(', ') : 'Không có'
+        return [
+          `Tổng quan nhanh (**${tasks.length}** task · **0 token**):`,
+          `- **Đang mở (${open.length}):** ${fmtCodes(open)}`,
+          `- **Bị chặn (${blocked.length}):** ${fmtCodes(blocked)}`,
+          `- **Chờ duyệt ✅ (${waiting.length})** · **Sẵn sàng PR (${ready.length})** · **Đã lên main (${onMain.length})**`
+        ].join('\n')
+      }
+      return ''
+    }
+
     async function runPmPrompt(promptText, label = 'SCALVIS PM', opts = {}) {
       const prompt = String(promptText || '').trim()
       if (!prompt || state.pmRunningRunId) return false
+      if (!opts.skipFastPath) {
+        const instant = tryPmZeroTokenReply(prompt)
+        if (instant) {
+          appendPmMessage('user', 'YOU → PM', opts.displayPrompt || prompt, true)
+          const ai = appendPmMessage('ai', 'SCALVIS PM · 0 TOK', instant, true)
+          if (ai?.statusEl) ai.statusEl.textContent = 'FAST · 0 TOK'
+          savePmChatSoon()
+          return true
+        }
+      }
       const runId = `pm_${Date.now()}`
       state.pmRunningRunId = runId
       setPmRunningUi(true)
@@ -16109,7 +16205,7 @@
           runId,
           label,
           prompt,
-          model: $('modelSelect')?.value || '',
+          model: opts.model || $('modelSelect')?.value || '',
           mode: 'auto',
           conversationId: state.pmConversationId || ''
         }, {
@@ -16314,7 +16410,7 @@
       syncLiveAgentIndicators()
     }
 
-    async function runQaStreamEndpoint({ endpoint, prompt, displayPrompt = '', userTag, userRole = 'user', aiLabel, taskId = '', conversationId = '', onConversationId = null, mode = 'auto', precheck = true }) {
+    async function runQaStreamEndpoint({ endpoint, prompt, displayPrompt = '', userTag, userRole = 'user', aiLabel, taskId = '', conversationId = '', onConversationId = null, mode = 'auto', precheck = true, model = '' }) {
       const cleanPrompt = String(prompt || '').trim()
       if (!cleanPrompt || state.qaRunningRunId) return { ok: false, text: '' }
       const runId = `qa_${Date.now()}`
@@ -16334,7 +16430,7 @@
           prompt: cleanPrompt,
           ...(taskId ? { taskId } : {}),
           precheck,
-          model: $('modelSelect')?.value || '',
+          model: model || $('modelSelect')?.value || '',
           mode,
           conversationId: conversationId || ''
         }, {
@@ -16378,7 +16474,7 @@
       return { ok: okOut, text: fullText }
     }
 
-    async function runQaPrompt(promptText, label = 'SCALVIS QA', taskId = '', displayPrompt = '') {
+    async function runQaPrompt(promptText, label = 'SCALVIS QA', taskId = '', displayPrompt = '', opts = {}) {
       if (taskId && state.lastQaTaskId !== taskId) {
         state.lastQaTaskId = taskId
         state.qaConversationId = ''
@@ -16391,7 +16487,8 @@
         aiLabel: label,
         taskId,
         conversationId: state.qaConversationId || '',
-        onConversationId: (id) => { state.qaConversationId = id }
+        onConversationId: (id) => { state.qaConversationId = id },
+        model: opts?.model || ''
       })
     }
 
@@ -16641,7 +16738,7 @@
           label,
           prompt: cleanPrompt,
           ...(taskId ? { taskId } : {}),
-          model: $('modelSelect')?.value || '',
+          model: opts.model || $('modelSelect')?.value || '',
           mode: 'auto',
           conversationId: state.opsConversationId || ''
         }, {
@@ -17497,7 +17594,34 @@
       syncAgentSetupSummary()
       $('agentSetupPopover')?.classList.toggle('open')
     })
-    $('modelSelect')?.addEventListener('change', syncAgentSetupSummary)
+    $('modelSelect')?.addEventListener('change', () => { syncAgentSetupSummary(); syncFastSendTooltips() })
+    setTimeout(syncFastSendTooltips, 600)
+    ;[
+      ['dev', 'btnSendPromptFast', 'promptInput'],
+      ['pm', 'btnPmSendFast', 'pmPromptInput'],
+      ['ba', 'btnBaSendFast', 'baPromptInput'],
+      ['qa', 'btnQaSendFast', 'qaPromptInput'],
+      ['ops', 'btnOpsSendFast', 'opsPromptInput']
+    ].forEach(([room, btnId, inputId]) => {
+      const sendFast = async () => {
+        const inp = $(inputId)
+        if (!inp) return
+        const val = typeof composePromptWithImages === 'function' ? await composePromptWithImages(inputId, inp.value.trim()) : inp.value.trim()
+        if (!val) return
+        inp.value = ''
+        const light = resolveLightModelInfo()
+        submitOrQueueUserMessage(room, val, { fast: true, model: light.id })
+      }
+      const btn = $(btnId)
+      if (btn) btn.onclick = sendFast
+      $(inputId)?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && e.ctrlKey && e.shiftKey) {
+          e.preventDefault()
+          e.stopPropagation()
+          sendFast()
+        }
+      })
+    })
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#agentSetupWrap')) $('agentSetupPopover')?.classList.remove('open')
     })
@@ -17573,12 +17697,39 @@
     }
 
     /* ---- Universal User Message Queue for ALL 5 Agent Rooms (Dev, PM, BA, QA, Ops) ---- */
+    function resolveLightModelInfo() {
+      const sel = $('modelSelect')
+      const opts = sel ? [...sel.options].filter((o) => o.value) : []
+      if (!opts.length) return { id: '', label: 'Model nhẹ' }
+      const isOk = (id) => {
+        try { return !checkQuotaBeforeRun(id) } catch { return true }
+      }
+      const cur = sel?.value || ''
+      const pick = (fn) => opts.find((o) => fn(o) && isOk(o.value)) || opts.find(fn)
+      const found =
+        pick((o) => /flash[-_]?lite/i.test(o.value) || /flash[-_]?lite/i.test(o.textContent)) ||
+        pick((o) => /\bflash\b/i.test(o.value) && !/pro|high/i.test(o.value)) ||
+        pick((o) => /(-low|\blow\b|\bmini\b|\bhaiku\b|\blite\b)/i.test(o.value) || /\((low)\)/i.test(o.textContent)) ||
+        opts.find((o) => o.value === cur) ||
+        opts[0]
+      return { id: found?.value || '', label: String(found?.textContent || found?.value || 'Model nhẹ').trim() }
+    }
+
+    function syncFastSendTooltips() {
+      const light = resolveLightModelInfo()
+      const tip = `Gửi nhanh bằng model nhẹ (${light.label}) · chỉ lượt này · Ctrl+Shift+Enter`
+      for (const id of ['btnSendPromptFast', 'btnPmSendFast', 'btnBaSendFast', 'btnQaSendFast', 'btnOpsSendFast']) {
+        const b = $(id)
+        if (b) b.title = tip
+      }
+    }
+
     const USER_QUEUE_ROOM_META = {
-      dev: { inputId: 'promptInput', isBusy: () => Boolean(state.runningRunId), run: (t) => { recordUserHabit(t); return runAgyPrompt(t) } },
-      pm: { inputId: 'pmPromptInput', isBusy: () => Boolean(state.pmRunningRunId), run: (t) => runPmPrompt(t, 'SCALVIS PM') },
-      ba: { inputId: 'baPromptInput', isBusy: () => Boolean(state.baRunningRunId), run: (t) => runBaPrompt(t, 'SCALVIS BA') },
-      qa: { inputId: 'qaPromptInput', isBusy: () => Boolean(state.qaRunningRunId), run: (t) => runQaPrompt(t, 'SCALVIS QA') },
-      ops: { inputId: 'opsPromptInput', isBusy: () => Boolean(state.opsRunningRunId), run: (t) => runOpsPrompt(t, 'SCALVIS OPS') }
+      dev: { inputId: 'promptInput', isBusy: () => Boolean(state.runningRunId), run: (t, opts = {}) => { recordUserHabit(t); return runAgyPrompt(t, opts.fast ? 'SCALVIS DEV · Nhanh' : undefined, null, '', opts.model ? { model: opts.model } : {}) } },
+      pm: { inputId: 'pmPromptInput', isBusy: () => Boolean(state.pmRunningRunId), run: (t, opts = {}) => runPmPrompt(t, opts.fast ? 'SCALVIS PM · Nhanh' : 'SCALVIS PM', opts) },
+      ba: { inputId: 'baPromptInput', isBusy: () => Boolean(state.baRunningRunId), run: (t, opts = {}) => runBaPrompt(t, opts.fast ? 'SCALVIS BA · Nhanh' : 'SCALVIS BA', opts) },
+      qa: { inputId: 'qaPromptInput', isBusy: () => Boolean(state.qaRunningRunId), run: (t, opts = {}) => runQaPrompt(t, opts.fast ? 'SCALVIS QA · Nhanh' : 'SCALVIS QA', '', '', opts) },
+      ops: { inputId: 'opsPromptInput', isBusy: () => Boolean(state.opsRunningRunId), run: (t, opts = {}) => runOpsPrompt(t, opts.fast ? 'SCALVIS OPS · Nhanh' : 'SCALVIS OPS', '', opts) }
     }
     const userMessageQueues = { dev: [], pm: [], ba: [], qa: [], ops: [] }
 
@@ -17609,7 +17760,8 @@
       }
       const chips = q.map((item, idx) => {
         const preview = item.text.replace(/\s+/g, ' ').trim().slice(0, 42)
-        return `<span class="user-queue-chip" title="${escapeHtml(item.text)}"><span>${escapeHtml(preview)}${item.text.length > 42 ? '…' : ''}</span><button type="button" data-qdel="${idx}" title="Hủy tin chờ">×</button></span>`
+        const fastTag = item.opts?.fast ? '⚡ ' : ''
+        return `<span class="user-queue-chip" title="${escapeHtml(item.text)}"><span>${fastTag}${escapeHtml(preview)}${item.text.length > 42 ? '…' : ''}</span><button type="button" data-qdel="${idx}" title="Hủy tin chờ">×</button></span>`
       }).join('')
       bar.innerHTML = `<span class="user-queue-label">${ICONS.clock} ${tr(`Chờ gửi (${q.length}):`, `Queued (${q.length}):`)}</span>${chips}`
       bar.querySelectorAll('[data-qdel]').forEach((btn) => {
@@ -17623,17 +17775,17 @@
       })
     }
 
-    function submitOrQueueUserMessage(room, rawText) {
+    function submitOrQueueUserMessage(room, rawText, opts = {}) {
       const meta = USER_QUEUE_ROOM_META[room]
       const text = String(rawText || '').trim()
       if (!meta || !text) return false
       if (!meta.isBusy()) {
-        meta.run(text)
+        meta.run(text, opts)
         return true
       }
       const q = userMessageQueues[room]
       if (q.length >= 20) q.shift()
-      q.push({ id: `uq_${Date.now()}_${q.length}`, text })
+      q.push({ id: `uq_${Date.now()}_${q.length}`, text, opts })
       renderUserMessageQueue(room)
       return true
     }
@@ -17646,7 +17798,7 @@
         if (meta.isBusy() || !q.length) return
         const next = q.shift()
         renderUserMessageQueue(room)
-        if (next?.text) meta.run(next.text)
+        if (next?.text) meta.run(next.text, next.opts || {})
       }, 80)
     }
 
