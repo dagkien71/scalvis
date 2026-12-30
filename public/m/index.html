@@ -696,11 +696,13 @@
       if (footHtml) { foot.innerHTML = footHtml; foot.classList.remove('hidden'); }
       else { foot.innerHTML = ''; foot.classList.add('hidden'); }
       $('sheetScrim').classList.add('open');
+      $('sheet').setAttribute('aria-hidden', 'false');
       $('sheet').classList.add('open');
     }
     function closeSheet() {
       $('sheetScrim').classList.remove('open');
       $('sheet').classList.remove('open');
+      $('sheet').setAttribute('aria-hidden', 'true');
     }
     $('sheetScrim').onclick = closeSheet;
     $('sheetClose').onclick = closeSheet;
@@ -715,7 +717,8 @@
       const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
       kp.innerHTML = keys.map((k) => {
         if (!k) return `<button type="button" class="key-btn ghost" disabled></button>`;
-        return `<button type="button" class="key-btn" data-k="${k}">${k}</button>`;
+        const lbl = k === '⌫' ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>' : k;
+        return `<button type="button" class="key-btn" data-k="${k}"${k === '⌫' ? ' aria-label="Xóa"' : ''}>${lbl}</button>`;
       }).join('');
       kp.querySelectorAll('[data-k]').forEach((b) => {
         b.onclick = async () => {
@@ -756,6 +759,8 @@
       }
     }
     function showPinScreen() {
+      clearInterval(window._smPoll);
+      window._smPoll = null;
       $('app').classList.add('hidden');
       $('pinScreen').classList.remove('hidden');
       renderPinKeypad();
@@ -1299,7 +1304,7 @@
           <span class="stage-badge" style="background:${sg.bg};color:${sg.tx};border-color:${sg.bd};"><span class="dot" style="background:${sg.dot};"></span>${sg.lbl}</span>
           ${t.branchName ? `<span class="mono" style="font-size:12px;color:var(--muted);">${esc(t.branchName)}</span>` : ''}
         </div>
-        ${urls.length ? `<div class="carousel">${urls.map((u) => `<img src="${esc(u)}" alt="" />`).join('')}</div>` : ''}
+        ${urls.length ? `<div class="carousel" id="shCarousel">${urls.map((u) => `<img src="${esc(u)}" alt="" />`).join('')}</div>${urls.length > 1 ? `<div id="shCarDots" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:-6px 0 12px;font-size:11.5px;font-weight:700;color:var(--muted);">${urls.map((_, i) => `<span class="dot" data-cd="${i}" style="width:6px;height:6px;background:${i === 0 ? 'var(--primary)' : '#CBD5E1'};"></span>`).join('')}<span id="shCarCnt" style="margin-left:4px;">1/${urls.length}</span></div>` : ''}` : ''}
         <div style="font-size:15px;font-weight:700;margin-bottom:8px;">${esc(fmtTitle(t))}</div>
         ${links ? `<div style="margin-bottom:12px;">${links}</div>` : ''}
         ${t.description ? `<div style="font-size:13.5px;color:var(--ink-2);white-space:pre-wrap;margin-bottom:14px;">${esc(t.description)}</div>` : ''}
@@ -1310,6 +1315,15 @@
         ${!t.mergedToMain && t.status === 'done' ? `<button class="btn-ghost" id="shMarkMain" style="flex:1;">Đã lên main</button>` : ''}
       `;
       openSheet(t.code || 'Task', body, foot);
+      const car = $('shCarousel');
+      if (car && urls.length > 1) {
+        car.onscroll = () => {
+          const w = car.clientWidth || 1;
+          const idx = Math.max(0, Math.min(urls.length - 1, Math.round(car.scrollLeft / w)));
+          const cnt = $('shCarCnt'); if (cnt) cnt.textContent = `${idx + 1}/${urls.length}`;
+          $('shCarDots')?.querySelectorAll('[data-cd]').forEach((d, i) => { d.style.background = i === idx ? 'var(--primary)' : '#CBD5E1'; });
+        };
+      }
       $('shStartDev').onclick = () => {
         closeSheet();
         st.room = t.status === 'testing' ? 'qa' : 'dev';
