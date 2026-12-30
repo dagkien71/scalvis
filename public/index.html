@@ -8624,14 +8624,144 @@
     .task-react-chip.is-btn { cursor: pointer; }
     .task-react-chip.is-btn:hover { background: #FEF3C7; border-color: #F59E0B; }
 
-    /* Linear List View */
+    /* Linear List View + Feature Accordion (Mẫu #8) */
     .tasks-list-view {
       display: flex;
       flex-direction: column;
+      gap: 10px;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      overflow: visible;
+    }
+    .feat-group-card {
       background: #FFFFFF;
       border: 1px solid #E2E8F0;
       border-radius: 12px;
       overflow: hidden;
+    }
+    .feat-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: #F8FAFC;
+      border-bottom: 1px solid #E2E8F0;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.14s ease;
+    }
+    .feat-group-head:hover {
+      background: #F1F5F9;
+    }
+    .feat-group-card.is-collapsed .feat-group-head {
+      border-bottom-color: transparent;
+    }
+    .feat-group-card.is-collapsed .feat-group-body {
+      display: none;
+    }
+    .feat-group-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .feat-group-chev {
+      transition: transform 0.16s ease;
+      color: #64748B;
+      flex-shrink: 0;
+    }
+    .feat-group-card:not(.is-collapsed) .feat-group-chev {
+      transform: rotate(90deg);
+    }
+    .feat-group-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0F172A;
+    }
+    .feat-group-branch {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #64748B;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .feat-group-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .feat-group-track {
+      width: 84px;
+      height: 6px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      overflow: hidden;
+    }
+    .feat-group-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .feat-group-stat {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #64748B;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 650;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      cursor: pointer;
+      line-height: 1.45;
+      transition: filter 0.14s ease;
+    }
+    .stage-pill:hover {
+      filter: brightness(0.96);
+    }
+    .stage-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .task-meta-quiet {
+      font-size: 11.5px;
+      color: #64748B;
+      font-weight: 500;
+    }
+    .hide-main-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #CBD5E1;
+      background: #FFFFFF;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .hide-main-toggle input {
+      accent-color: #4F46E5;
+      margin: 0;
+      cursor: pointer;
     }
     .task-list-row {
       display: grid;
@@ -9861,6 +9991,10 @@
               <button class="filter-pill" data-tcfilter="Bug Logic">Logic</button>
               <button class="filter-pill" data-tcfilter="Bug API">API</button>
             </div>
+            <label class="hide-main-toggle" title="Ẩn các task đã được merge lên nhánh main">
+              <input type="checkbox" id="chkHideMergedMain" />
+              <span>Ẩn đã lên main</span>
+            </label>
           </div>
 
           <div class="tasks-runbar" id="tasksRunBar">
@@ -13855,6 +13989,20 @@
       setTimeout(() => zone.focus(), 40)
     }
 
+    function getTaskLifecycleStage(t) {
+      if (t.status === 'blocked') return { key: 'blocked', label: tr('Bị chặn', 'Blocked'), dot: '#E11D48', bg: 'rgba(225,29,72,0.11)', fg: '#BE123C' }
+      if (t.testerStatus === 'rework') return { key: 'rework', label: tr('Làm lại', 'Rework'), dot: '#E11D48', bg: 'rgba(225,29,72,0.11)', fg: '#BE123C' }
+      if (t.status === 'in_progress') return { key: 'active', label: tr('Đang làm', 'Active'), dot: '#2563EB', bg: 'rgba(37,99,235,0.10)', fg: '#1D4ED8' }
+      if (t.status === 'todo') return { key: 'todo', label: 'Todo', dot: '#64748B', bg: 'rgba(100,116,139,0.10)', fg: '#475569' }
+      if (t.status === 'testing' || t.status === 'staging_verified') {
+        if (t.qaVerdict === 'fail') return { key: 'qa_fail', label: 'QA FAIL', dot: '#E11D48', bg: 'rgba(225,29,72,0.11)', fg: '#BE123C' }
+        return { key: 'qa', label: t.status === 'staging_verified' ? 'Staging OK' : 'Testing', dot: '#0891B2', bg: 'rgba(8,145,178,0.11)', fg: '#0E7490' }
+      }
+      if (t.mergedToMain) return { key: 'main', label: tr('Đã lên main', 'On main'), dot: '#0D9488', bg: 'rgba(13,148,136,0.11)', fg: '#0F766E' }
+      if (t.testerApproved) return { key: 'approved', label: tr('Sẵn sàng PR', 'PR Ready'), dot: '#4F46E5', bg: 'rgba(79,70,229,0.12)', fg: '#4338CA' }
+      return { key: 'waiting', label: tr('Chờ duyệt', 'Waiting'), dot: '#D97706', bg: 'rgba(217,119,6,0.14)', fg: '#B45309' }
+    }
+
     function formatTaskDisplayTitle(t) {
       if (!t) return ''
       const code = String(t.code || '').trim().toUpperCase()
@@ -14088,8 +14236,22 @@
         return fc === state.taskFeatureFilter
       }
 
+      if (state.hideMergedMain === undefined) {
+        try { state.hideMergedMain = localStorage.getItem('scalvis_hide_merged_main') === '1' } catch { state.hideMergedMain = false }
+      }
+      const hideChk = $('chkHideMergedMain')
+      if (hideChk) {
+        hideChk.checked = Boolean(state.hideMergedMain)
+        hideChk.onchange = () => {
+          state.hideMergedMain = Boolean(hideChk.checked)
+          try { localStorage.setItem('scalvis_hide_merged_main', state.hideMergedMain ? '1' : '0') } catch {}
+          renderTasksBoard()
+        }
+      }
+
       const filtered = tasks
         .filter((t) =>
+          (!state.hideMergedMain || !t.mergedToMain) &&
           (state.taskFilter === 'all' || t.status === state.taskFilter) &&
           catMatch(t, state.taskCategoryFilter) &&
           featureMatch(t) &&
@@ -14167,6 +14329,8 @@
               : (t.discordReacted
                 ? `<button type="button" class="task-tester-chip is-waiting" data-act="sync-tester-check" title="${tr('Đã thả 😇, đang chờ chị Vân thả ✅ · bấm để quét icon Discord', 'Dev reacted 😇, waiting for tester ✅ · click to sync Discord')}">${ICONS.clock} ${tr('Chờ duyệt', 'Waiting')}</button>`
                 : '')
+        const stage = getTaskLifecycleStage(t)
+        const stagePillHtml = `<button type="button" class="stage-pill" data-act="cycle-status" title="Bấm để đổi trạng thái" style="background:${stage.bg};color:${stage.fg};border-color:${stage.dot}29;"><span class="stage-dot" style="background:${stage.dot};"></span>${escapeHtml(stage.label)}</button>`
         const primaryBtnHtml = t.status === 'testing'
           ? `<button type="button" class="btn-ai-send btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="qa-verify">${ICONS.check} QA Verify</button>`
           : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="pick">${ICONS.play} ${t.status === 'in_progress' ? tr('Tiếp tục', 'Continue') : t.status === 'done' ? tr('Chạy lại', 'Re-run') : tr('Bắt đầu', 'Start')}</button>`
@@ -14174,28 +14338,28 @@
         if (viewMode === 'list') {
           const criteriaHtml = (t.acceptanceCriteria || []).map((c) => `<li>${escapeHtml(c)}</li>`).join('')
           const filesHtml = (t.targetFiles || []).map((f) => `<span class="task-file-chip">${escapeHtml(f)}</span>`).join('')
+          const listNoteHtml = t.mergedToMain
+            ? (t.mergedNote ? `<span class="task-meta-quiet">· ${escapeHtml(t.mergedNote.replace(/^Migration:\s*/i, ''))}</span>` : '')
+            : (t.qaVerdict === 'fail' ? `<span class="task-meta-quiet" style="color:#BE123C;font-weight:700;">· QA FAIL</span>` : '')
           card.innerHTML = `
-            <div class="task-list-row ${t.status === 'in_progress' ? 'is-active' : ''} ${t.status === 'done' ? 'is-done' : ''}" data-act="toggle-expand">
+            <div class="task-list-row ${t.status === 'in_progress' ? 'is-active' : ''} ${t.mergedToMain ? 'is-done' : ''}" data-act="toggle-expand">
               <div style="display:flex;align-items:center;gap:6px;">
                 <span class="task-list-chevron" aria-hidden="true">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </span>
-                <button type="button" class="task-status-btn ${t.status}" data-act="cycle-status" title="Bấm để đổi trạng thái">${statusLabel[t.status] || 'Todo'}</button>
+                ${stagePillHtml}
               </div>
               <div class="task-list-main">
-                <div class="task-list-title" title="${escapeHtml(formatTaskDisplayTitle(t).full)}">${(() => { const ft = formatTaskDisplayTitle(t); return ft.prefix ? `<span style="color:#1E293B;font-weight:800;">${escapeHtml(ft.prefix)}</span> ${escapeHtml(ft.body)}` : escapeHtml(ft.body) })()}</div>
+                <div class="task-list-title" style="${t.mergedToMain ? 'color:#475569;' : ''}" title="${escapeHtml(formatTaskDisplayTitle(t).full)}">${(() => { const ft = formatTaskDisplayTitle(t); return ft.prefix ? `<span style="color:${t.mergedToMain ? '#64748B' : '#1E293B'};font-weight:800;">${escapeHtml(ft.prefix)}</span> ${escapeHtml(ft.body)}` : escapeHtml(ft.body) })()}</div>
                 <div class="task-list-meta">
-                  ${t.code ? `<span class="task-code">${escapeHtml(t.code)}</span>` : ''}
-                  ${t.featureCode ? `<button type="button" class="task-feature-badge" data-act="edit-feature" style="padding:1px 6px;">${escapeHtml(t.featureCode)}</button>` : ''}
-                  <span class="pill task-cat-pill ${catCls}" style="font-size:11px !important;padding:1px 7px;">${escapeHtml(t.category || 'New Design')}</span>
-                  ${qaVerdictHtml}
-                  ${reactHtml}
-                  ${testerChipHtml}
+                  <span class="task-meta-quiet">${escapeHtml(t.category || 'New Design')}</span>
+                  ${listNoteHtml}
+                  ${!t.mergedToMain && reactHtml ? reactHtml : ''}
                 </div>
               </div>
               <div class="task-list-branch" title="${escapeHtml(t.branchName || '')}">${t.branchName ? `${branchSvg} ${escapeHtml(t.branchName)}` : '—'}</div>
               <div class="task-list-prog task-progress-row" style="margin:0;">
-                <div class="task-progress-track"><div class="task-progress-fill ${t.status === 'done' ? 'is-done' : t.status === 'testing' ? 'is-testing' : ''}" style="width:${pct}%"></div></div>
+                <div class="task-progress-track"><div class="task-progress-fill" style="width:${pct}%;background:${stage.dot};"></div></div>
                 <span class="task-progress-pct">${pct}%</span>
               </div>
               <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
@@ -14230,8 +14394,8 @@
           card.innerHTML = `
             <div class="task-card-head">
               <div class="task-badges">
-                <button type="button" class="task-status-btn ${t.status}" data-act="cycle-status" title="Bấm để đổi trạng thái">${statusLabel[t.status] || 'Todo'}</button>
-                <span class="pill task-cat-pill ${catCls}">${escapeHtml(t.category || 'New Design')}</span>
+                ${stagePillHtml}
+                <span class="task-meta-quiet" style="margin-left:2px;">${escapeHtml(t.category || 'New Design')}</span>
               </div>
               <div class="task-card-actions-hover">
                 <button type="button" class="icon-btn" data-act="open-discord" style="${t.discordUrl ? '' : 'opacity:0.35;'}" title="${t.discordUrl ? 'Mở tin nhắn Discord' : 'Gắn link Discord'}">${ICONS.discordLg}</button>
@@ -14362,7 +14526,71 @@
           }
         })
 
-        grid.appendChild(card)
+        if (viewMode === 'list') {
+          const fcKey = String(t.featureCode || '').trim().toUpperCase() || 'KHÁC'
+          if (!state._featGroupBuckets) state._featGroupBuckets = new Map()
+          if (!state._featGroupBuckets.has(fcKey)) state._featGroupBuckets.set(fcKey, { fc: fcKey, branch: t.branchName || '', cards: [], tasks: [] })
+          const b = state._featGroupBuckets.get(fcKey)
+          if (!b.branch && t.branchName) b.branch = t.branchName
+          b.cards.push(card)
+          b.tasks.push(t)
+        } else {
+          grid.appendChild(card)
+        }
+      }
+
+      if (viewMode === 'list' && state._featGroupBuckets) {
+        if (!state.collapsedFeatureGroups) state.collapsedFeatureGroups = new Map()
+        const groups = [...state._featGroupBuckets.values()].sort((a, b) => {
+          const aMain = a.tasks.every((x) => x.mergedToMain) ? 1 : 0
+          const bMain = b.tasks.every((x) => x.mergedToMain) ? 1 : 0
+          if (aMain !== bMain) return aMain - bMain
+          const aBlk = a.tasks.some((x) => x.status === 'blocked' || x.testerStatus === 'rework') ? 0 : 1
+          const bBlk = b.tasks.some((x) => x.status === 'blocked' || x.testerStatus === 'rework') ? 0 : 1
+          if (aBlk !== bBlk) return aBlk - bBlk
+          return a.fc.localeCompare(b.fc)
+        })
+        for (const g of groups) {
+          const total = g.tasks.length
+          const mainCount = g.tasks.filter((x) => x.mergedToMain).length
+          const blkCount = g.tasks.filter((x) => x.status === 'blocked' || x.testerStatus === 'rework').length
+          const waitCount = g.tasks.filter((x) => x.status === 'done' && !x.mergedToMain && !x.testerApproved && x.testerStatus !== 'rework').length
+          const readyCount = g.tasks.filter((x) => x.status === 'done' && !x.mergedToMain && x.testerApproved).length
+          const pct = total ? Math.round((mainCount / total) * 100) : 0
+          const allMain = total > 0 && mainCount === total
+          const defaultCol = allMain && !searchQ && state.taskFeatureFilter === 'all' && state.taskFilter === 'all'
+          const isCollapsed = state.collapsedFeatureGroups.has(g.fc) ? state.collapsedFeatureGroups.get(g.fc) : defaultCol
+
+          const grp = document.createElement('div')
+          grp.className = `feat-group-card${isCollapsed ? ' is-collapsed' : ''}`
+          grp.innerHTML = `
+            <div class="feat-group-head">
+              <div class="feat-group-left">
+                <svg class="feat-group-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <span class="feat-group-title">${escapeHtml(g.fc)}</span>
+                ${g.branch ? `<span class="feat-group-branch">${escapeHtml(g.branch)}</span>` : ''}
+                ${blkCount ? `<span class="stage-pill" style="background:rgba(225,29,72,0.11);color:#BE123C;border-color:rgba(225,29,72,0.2);cursor:default;"><span class="stage-dot" style="background:#E11D48;"></span>${blkCount} bị chặn</span>` : ''}
+                ${waitCount ? `<span class="stage-pill" style="background:rgba(217,119,6,0.14);color:#B45309;border-color:rgba(217,119,6,0.22);cursor:default;"><span class="stage-dot" style="background:#D97706;"></span>${waitCount} chờ duyệt</span>` : ''}
+                ${readyCount ? `<span class="stage-pill" style="background:rgba(79,70,229,0.12);color:#4338CA;border-color:rgba(79,70,229,0.22);cursor:default;"><span class="stage-dot" style="background:#4F46E5;"></span>${readyCount} sẵn sàng PR</span>` : ''}
+              </div>
+              <div class="feat-group-right">
+                <div class="feat-group-track"><div class="feat-group-fill" style="width:${pct}%;background:${pct === 100 ? '#0D9488' : '#4F46E5'};"></div></div>
+                <span class="feat-group-stat">${mainCount}/${total} main</span>
+              </div>
+            </div>
+            <div class="feat-group-body"></div>
+          `
+          const headEl = grp.querySelector('.feat-group-head')
+          if (headEl) headEl.onclick = () => {
+            const nextCol = !grp.classList.contains('is-collapsed')
+            grp.classList.toggle('is-collapsed', nextCol)
+            state.collapsedFeatureGroups.set(g.fc, nextCol)
+          }
+          const bodyEl = grp.querySelector('.feat-group-body')
+          for (const c of g.cards) bodyEl.appendChild(c)
+          grid.appendChild(grp)
+        }
+        state._featGroupBuckets = null
       }
 
       container.innerHTML = ''
