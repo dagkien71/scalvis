@@ -421,3 +421,46 @@ test('syncDiscordWatchers strips pinned old messageId so watchers stay at the li
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
+
+test('POST /api/tasks and PATCH /api/tasks/:id preserve multiple images (screenshotUrls + extraScreenshotFiles)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-multi-img-'))
+  const userDataDir = path.join(root, 'userdata')
+  const mediaDir = path.join(userDataDir, 'discord-media')
+  fs.mkdirSync(mediaDir, { recursive: true })
+  const img1 = path.join(mediaDir, 'a1111111111111111111111111111111.png')
+  const img2 = path.join(mediaDir, 'b2222222222222222222222222222222.png')
+  const img3 = path.join(mediaDir, 'c3333333333333333333333333333333.png')
+  fs.writeFileSync(img1, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]))
+  fs.writeFileSync(img2, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 2]))
+  fs.writeFileSync(img3, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 3]))
+  const started = await startServer({ port: 0, userDataDir })
+  try {
+    const page = await (await fetch(`${started.url}/`)).text()
+    const token = page.match(/name="scalvis-token" content="([^"]+)"/)?.[1]
+    const req = async (m, p, body) => {
+      const r = await fetch(`${started.url}${p}`, {
+        method: m,
+        headers: { 'X-Scalvis-Token': token, 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      })
+      return { status: r.status, json: await r.json() }
+    }
+    const created = await req('POST', '/api/tasks', {
+      title: 'Task with 2 images',
+      images: [{ path: img1 }, { path: img2 }]
+    })
+    assert.equal(created.status, 200)
+    assert.equal(created.json.task.screenshotUrls.length, 2)
+    assert.equal(created.json.task.extraScreenshotFiles.length, 1)
+
+    const patched = await req('PATCH', `/api/tasks/${created.json.task.id}`, {
+      appendImages: [{ path: img3 }]
+    })
+    assert.equal(patched.status, 200)
+    assert.equal(patched.json.task.screenshotUrls.length, 3)
+    assert.equal(patched.json.task.extraScreenshotFiles.length, 2)
+  } finally {
+    started.server?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

@@ -532,6 +532,17 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     }
   }
   const mainShot = shotMeta(task?.screenshotFile)
+  const extraRaw = Array.isArray(task?.extraScreenshotFiles) ? task.extraScreenshotFiles : []
+  const seenShotFiles = new Set(mainShot.file ? [mainShot.file] : [])
+  const extraShots = []
+  for (const ef of extraRaw) {
+    const meta = shotMeta(ef)
+    if (meta.file && !seenShotFiles.has(meta.file)) {
+      seenShotFiles.add(meta.file)
+      extraShots.push(meta)
+    }
+  }
+  const allShots = [mainShot, ...extraShots].filter((s) => s.url)
   const beforeShot = shotMeta(task?.beforeScreenshotFile)
   const afterShot = shotMeta(task?.afterScreenshotFile)
   const rawPath = String(task?.testPath || '').trim()
@@ -570,6 +581,9 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     screenshotFile: mainShot.file,
     screenshotUrl: mainShot.url,
     screenshotAbsolutePath: mainShot.abs,
+    extraScreenshotFiles: extraShots.map((s) => s.file),
+    screenshotUrls: allShots.map((s) => s.url),
+    screenshotAbsolutePaths: allShots.map((s) => s.abs),
     testPath,
     localhostTestUrl,
     stagingTestUrl,
@@ -599,6 +613,53 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     stackReason: String(task?.stackReason || ''),
     createdAt: task?.createdAt || new Date().toISOString(),
     updatedAt: task?.updatedAt || new Date().toISOString()
+  }
+}
+
+async function resolveAllTaskScreenshotFiles(body, code, shotsDir) {
+  const candidates = []
+  const pushImg = (item) => {
+    if (!item) return
+    if (typeof item === 'string') {
+      const s = item.trim()
+      if (!s) return
+      if (/^https?:\/\//i.test(s) || s.startsWith(DISCORD_MEDIA_ROUTE)) candidates.push({ imageUrl: s })
+      else candidates.push({ screenshotPath: s })
+      return
+    }
+    if (typeof item === 'object') {
+      const c = {}
+      if (item.path) c.screenshotPath = String(item.path).trim()
+      if (item.previewUrl || item.url) c.imageUrl = String(item.previewUrl || item.url).trim()
+      if (item.screenshotFile) c.screenshotFile = String(item.screenshotFile).trim()
+      if (c.screenshotPath || c.imageUrl || c.screenshotFile) candidates.push(c)
+    }
+  }
+  if (Array.isArray(body?.images)) {
+    for (const img of body.images.slice(0, 6)) pushImg(img)
+  }
+  if (Array.isArray(body?.appendImages)) {
+    for (const img of body.appendImages.slice(0, 6)) pushImg(img)
+  }
+  if (body?.screenshotPath || body?.imagePath || body?.imageUrl || body?.screenshotUrl || body?.screenshotFile) {
+    candidates.unshift({
+      screenshotPath: body?.screenshotPath || body?.imagePath,
+      imageUrl: body?.imageUrl || body?.screenshotUrl,
+      screenshotFile: body?.screenshotFile
+    })
+  }
+  const files = []
+  const seen = new Set()
+  for (let i = 0; i < candidates.length && files.length < 6; i++) {
+    const f = await resolveTaskScreenshotFile(candidates[i], i === 0 ? code : `${code}-${i + 1}`, shotsDir)
+    if (f && !seen.has(f)) {
+      seen.add(f)
+      files.push(f)
+    }
+  }
+  return {
+    mainShot: files[0] || '',
+    extraShots: files.slice(1)
   }
 }
 
@@ -2752,7 +2813,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
   const tasksStore = readTasksStore()
   const tasksSummary = tasksStore.tasks?.length
     ? tasksStore.tasks
-      .map((t) => `- ${t.code} [${t.status}] ${t.title}${t.screenshotAbsolutePath ? ` (Figma PNG: ${t.screenshotAbsolutePath})` : ''}`)
+      .map((t) => `- ${t.code} [${t.status}] ${t.title}${(t.screenshotAbsolutePaths || []).length ? ` (Images: ${t.screenshotAbsolutePaths.join(', ')})` : ''}`)
       .join('\n')
     : ''
 
@@ -3426,7 +3487,9 @@ function buildQaPrompt(config, rawPrompt, qaConversationId, targetTaskId = '', p
     t.localhostTestUrl ? `  Localhost URL: ${t.localhostTestUrl}` : '',
     t.discordUrl ? `  Discord URL: ${t.discordUrl}` : '',
     t.figmaUrl ? `  Figma URL: ${t.figmaUrl}` : '',
-    t.screenshotAbsolutePath ? `  Reference/Figma PNG (open with read_file): ${t.screenshotAbsolutePath}` : '',
+    (t.screenshotAbsolutePaths || []).length
+      ? `  Reference/Figma PNG (${t.screenshotAbsolutePaths.length}, open ALL with read_file): ${t.screenshotAbsolutePaths.join(' | ')}`
+      : (t.screenshotAbsolutePath ? `  Reference/Figma PNG (open with read_file): ${t.screenshotAbsolutePath}` : ''),
     t.beforeScreenshotAbsolutePath ? `  Before PNG: ${t.beforeScreenshotAbsolutePath}` : '',
     t.afterScreenshotAbsolutePath ? `  After PNG: ${t.afterScreenshotAbsolutePath}` : ''
   ].filter(Boolean).join('\n')
@@ -6458,7 +6521,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, saved)
       }
       const nextCode = String(body.code || `TASK-${String(store.tasks.length + 1).padStart(2, '0')}`)
-      const resolvedShot = await resolveTaskScreenshotFile(body, nextCode, getTaskShotsDir())
+      const { mainShot: resolvedShot, extraShots: resolvedExtraShots } = await resolveAllTaskScreenshotFiles(body, nextCode, getTaskShotsDir())
       let resolvedDiscordUrl = String(body.discordUrl || '').trim()
       if (!resolvedDiscordUrl) {
         const descAndTitle = `${body.title || ''} ${body.description || ''}`
@@ -6507,7 +6570,8 @@ const server = http.createServer(async (req, res) => {
         ...(body.localhostTestUrl !== undefined ? { localhostTestUrl: String(body.localhostTestUrl || '').trim() } : {}),
         ...(body.stagingTestUrl !== undefined ? { stagingTestUrl: String(body.stagingTestUrl || '').trim() } : {}),
         ...(body.qaVerdict !== undefined ? { qaVerdict: String(body.qaVerdict || '').trim() } : {}),
-        screenshotFile: resolvedShot
+        screenshotFile: resolvedShot,
+        extraScreenshotFiles: resolvedExtraShots
       }
       const saved = writeTasksStore({ ...store, tasks: [...store.tasks, nextTask] })
       return sendJson(res, 200, { ok: true, task: saved.tasks[saved.tasks.length - 1], store: saved })
@@ -6732,8 +6796,29 @@ const server = http.createServer(async (req, res) => {
           screenshotFile: patch.afterScreenshotFile
         }, `${current.code}-after`, shotsDir)
         : undefined
-      const mainShot = (patch.imageUrl || patch.screenshotUrl || patch.screenshotPath || patch.screenshotFile || (Array.isArray(patch.images) && patch.images.length))
-        ? await resolveTaskScreenshotFile(patch, current.code, shotsDir)
+      const hasIncomingImgs = Boolean(
+        patch.imageUrl || patch.screenshotUrl || patch.screenshotPath || patch.screenshotFile ||
+        (Array.isArray(patch.images) && patch.images.length) ||
+        (Array.isArray(patch.appendImages) && patch.appendImages.length)
+      )
+      const resolvedMulti = hasIncomingImgs
+        ? await resolveAllTaskScreenshotFiles(patch, current.code, shotsDir)
+        : null
+      const mainShot = resolvedMulti
+        ? (Array.isArray(patch.appendImages) && patch.appendImages.length && current.screenshotFile
+            ? current.screenshotFile
+            : (resolvedMulti.mainShot || undefined))
+        : undefined
+      const extraShotsPatch = resolvedMulti
+        ? (() => {
+            const incomingAll = [resolvedMulti.mainShot, ...resolvedMulti.extraShots].filter(Boolean)
+            if (Array.isArray(patch.appendImages) && patch.appendImages.length) {
+              const baseMain = current.screenshotFile || incomingAll[0] || ''
+              const merged = [...new Set([...(current.extraScreenshotFiles || []), ...incomingAll])].filter((f) => f && f !== baseMain)
+              return merged.slice(0, 5)
+            }
+            return resolvedMulti.extraShots.slice(0, 5)
+          })()
         : undefined
       const appendedDesc = patch.appendDescription
         ? [current.description || '', String(patch.appendDescription).trim()].filter(Boolean).join('\n\n')
@@ -6837,6 +6922,7 @@ const server = http.createServer(async (req, res) => {
         ...(patch.startDate !== undefined ? { startDate: String(patch.startDate) } : {}),
         ...(!circuitTripped && patch.status && patch.status !== 'blocked' && patch.blockedReason === undefined ? { blockedReason: '' } : {}),
         ...(mainShot ? { screenshotFile: mainShot } : {}),
+        ...(extraShotsPatch !== undefined ? { extraScreenshotFiles: extraShotsPatch } : {}),
         ...(beforeShot ? { beforeScreenshotFile: beforeShot } : {}),
         ...(afterShot ? { afterScreenshotFile: afterShot } : {}),
         ...(Array.isArray(patch.acceptanceCriteria) ? { acceptanceCriteria: patch.acceptanceCriteria } : (mergedCriteria ? { acceptanceCriteria: mergedCriteria } : {})),

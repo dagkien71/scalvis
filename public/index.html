@@ -13593,7 +13593,12 @@
       }
     }
 
-    function openScreenshotLightbox(task, initialMode = 'main') {
+    function getTaskAllShotUrls(task) {
+      if (Array.isArray(task?.screenshotUrls) && task.screenshotUrls.length) return task.screenshotUrls.filter(Boolean)
+      return task?.screenshotUrl ? [task.screenshotUrl] : []
+    }
+
+    function openScreenshotLightbox(task, initialMode = 'main', startIdx = 0) {
       const beforeUrl = task.beforeScreenshotUrl || task.screenshotUrl || ''
       const afterUrl = task.afterScreenshotUrl || ''
       if (initialMode === 'compare' && (beforeUrl || afterUrl)) {
@@ -13615,12 +13620,19 @@
         if (modalEl) modalEl.style.maxWidth = '920px'
         return
       }
-      if (!task.screenshotUrl) return
+      const urls = getTaskAllShotUrls(task)
+      if (!urls.length) return
+      let curIdx = Math.max(0, Math.min(urls.length - 1, Number(startIdx) || 0))
+      const thumbsHtml = urls.length > 1
+        ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">${urls.map((u, i) => `<img data-lb-thumb="${i}" src="${escapeHtml(u)}" style="width:72px;height:52px;object-fit:cover;border-radius:7px;cursor:pointer;border:2px solid ${i === curIdx ? '#4F46E5' : '#E2E8F0'};" alt="Img ${i + 1}" />`).join('')}</div>`
+        : ''
       openModal(
-        task.figmaUrl ? `${task.code} · Figma Screen` : `${task.code} · Reference Image`,
+        `${task.code} · ${task.figmaUrl ? 'Figma Screen' : 'Reference Image'}${urls.length > 1 ? ` (${curIdx + 1}/${urls.length})` : ''}`,
         `
           <div style="display:flex;flex-direction:column;gap:10px;">
-            <img class="lightbox-img" src="${escapeHtml(task.screenshotUrl)}" alt="${escapeHtml(task.title)}" />
+            <img id="lbMainImg" class="lightbox-img" src="${escapeHtml(urls[curIdx])}" alt="${escapeHtml(task.title)}" />
+            ${urls.length > 1 ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><button type="button" class="btn-xs" id="btnLbPrev">← Ảnh trước</button><span id="lbCounter" style="font-size:12px;font-weight:600;color:#475569;">${curIdx + 1} / ${urls.length}</span><button type="button" class="btn-xs" id="btnLbNext">Ảnh sau →</button></div>` : ''}
+            ${thumbsHtml}
             <div style="font-size:12px;font-weight:600;color:var(--text);">${escapeHtml(task.title)}</div>
             ${task.figmaUrl ? `<button type="button" class="btn-xs btn-soft-brand" id="btnLightboxOpenFigma">Open Figma Screen</button>` : ''}
           </div>
@@ -13635,6 +13647,19 @@
       setTimeout(() => {
         const figBtn = $('btnLightboxOpenFigma')
         if (figBtn) figBtn.onclick = () => openExternalUrl(task.figmaUrl)
+        const setIdx = (i) => {
+          curIdx = (i + urls.length) % urls.length
+          const im = $('lbMainImg'); if (im) im.src = urls[curIdx]
+          const cnt = $('lbCounter'); if (cnt) cnt.textContent = `${curIdx + 1} / ${urls.length}`
+          document.querySelectorAll('[data-lb-thumb]').forEach((el) => {
+            el.style.borderColor = Number(el.dataset.lbThumb) === curIdx ? '#4F46E5' : '#E2E8F0'
+          })
+        }
+        if ($('btnLbPrev')) $('btnLbPrev').onclick = () => setIdx(curIdx - 1)
+        if ($('btnLbNext')) $('btnLbNext').onclick = () => setIdx(curIdx + 1)
+        document.querySelectorAll('[data-lb-thumb]').forEach((el) => {
+          el.onclick = () => setIdx(Number(el.dataset.lbThumb || 0))
+        })
       }, 20)
     }
 
@@ -13891,44 +13916,6 @@
             method: 'POST',
             body: JSON.stringify({ dataUrl })
           })
-          if (res?.store) {
-            state.tasksStore = res.store
-          } else {
-            task.screenshotUrl = dataUrl
-          }
-        } catch {
-          task.screenshotUrl = dataUrl
-        }
-        closeModal()
-        renderTasksBoard()
-      }
-
-      const handleImageFile = (file) => {
-        if (!file) return
-        const reader = new FileReader()
-        reader.onload = () => saveDataUrl(String(reader.result || ''))
-        reader.readAsDataURL(file)
-      }
-
-      openModal(
-        `Dán ảnh cho ${escapeHtml(task.code || task.title)}`,
-        `
-          <div id="taskPasteZone" tabindex="0" style="border:2px dashed #94A3B8;border-radius:14px;background:#F8FAFC;padding:34px 20px;text-align:center;cursor:pointer;outline:none;transition:all 0.15s ease;">
-            <div style="width:44px;height:44px;margin:0 auto 10px;border-radius:12px;background:#EEF2FF;color:#36499B;display:grid;place-items:center;">${ICONS.image}</div>
-            <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:4px;">Bấm <kbd style="padding:2px 7px;border-radius:6px;background:#FFFFFF;border:1px solid #CBD5E1;font-family:monospace;font-size:13px;">⌘V</kbd> để dán ảnh ngay</div>
-            <div style="font-size:13px;color:#64748B;">Hoặc kéo thả ảnh vào vùng này · Hỗ trợ ảnh chụp màn hình &amp; Figma Copy PNG</div>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9;">
-            <button type="button" class="btn-xs" id="btnPasteZonePickFile">${ICONS.image} Chọn file từ máy</button>
-            <button type="button" class="btn-xs" id="btnPasteZoneCaptureFigma">${ICONS.camera} Capture Figma</button>
-          </div>
-        `,
-        null
-      )
-
-      const zone = $('taskPasteZone')
-      if (!zone) return
-      const onPaste = (e) => {
         const dt = e.clipboardData
         if (!dt) return
         let imgFile = null
@@ -14377,7 +14364,11 @@
                   ${filesHtml ? `<div class="task-files">${filesHtml}</div>` : ''}
                   ${t.qaNotes ? `<div style="border-left:3px solid #CBD5E1;padding-left:10px;color:#475569;"><strong style="color:#0F172A;">${tr('Ghi chú QA:', 'QA Notes:')}</strong> ${escapeHtml(t.qaNotes)}</div>` : ''}
                 </div>
-                ${t.screenshotUrl ? `<img class="task-list-detail-thumb" data-act="zoom" src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" title="${tr('Bấm để phóng to', 'Click to zoom')}" />` : ''}
+                ${(() => {
+                  const urls = getTaskAllShotUrls(t)
+                  if (!urls.length) return ''
+                  return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;">${urls.map((u, i) => `<img class="task-list-detail-thumb" data-act="zoom" data-shot-idx="${i}" src="${escapeHtml(u)}" alt="${escapeHtml(t.title)} (${i + 1})" title="${tr(`Ảnh ${i + 1}/${urls.length} · bấm để phóng to`, `Image ${i + 1}/${urls.length} · click to zoom`)}" />`).join('')}</div>`
+                })()}
               </div>
               <div class="task-list-detail-actions">
                 <button type="button" class="btn-xs" data-act="paste-img">${ICONS.image} ${tr('Dán / Đính ảnh (⌘V)', 'Paste / Attach Image (⌘V)')}</button>
@@ -14415,12 +14406,17 @@
 
             ${(qaVerdictHtml || reactHtml || testerChipHtml) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}${testerChipHtml}</div>` : ''}
 
-            ${t.screenshotUrl ? `
-            <div class="task-shot-box">
-              <div class="task-shot-preview" data-act="zoom" title="Bấm để phóng to ảnh">
-                <img src="${escapeHtml(t.screenshotUrl)}" alt="${escapeHtml(t.title)}" />
-              </div>
-            </div>` : ''}
+            ${(() => {
+              const urls = getTaskAllShotUrls(t)
+              if (!urls.length) return ''
+              return `<div class="task-shot-box">
+                <div class="task-shot-preview" data-act="zoom" data-shot-idx="0" title="Bấm để phóng to ảnh" style="position:relative;">
+                  <img src="${escapeHtml(urls[0])}" alt="${escapeHtml(t.title)}" />
+                  ${urls.length > 1 ? `<span style="position:absolute;right:6px;bottom:6px;background:rgba(15,23,42,0.72);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;">${urls.length} ảnh</span>` : ''}
+                </div>
+                ${urls.length > 1 ? `<div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">${urls.slice(1).map((u, i) => `<img data-act="zoom" data-shot-idx="${i + 1}" src="${escapeHtml(u)}" style="width:46px;height:34px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid #CBD5E1;" alt="Img ${i + 2}" />`).join('')}</div>` : ''}
+              </div>`
+            })()}
 
             ${hasQaExtra ? `
             <div class="task-qa-box" style="margin:0;">
@@ -14485,8 +14481,8 @@
           } else if (act === 'delete') {
             const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'DELETE' })
             if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
-          } else if (act === 'zoom' && t.screenshotUrl) {
-            openScreenshotLightbox(t)
+          } else if (act === 'zoom' && getTaskAllShotUrls(t).length) {
+            openScreenshotLightbox(t, 'main', Number(actEl?.dataset?.shotIdx || 0))
           } else if (act === 'capture') {
             captureTaskFigma(t)
           } else if (act === 'paste-img') {
