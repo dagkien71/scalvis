@@ -187,7 +187,17 @@
     .seg-control { display: grid; grid-template-columns: repeat(6, 1fr); background: #E2E8F0; padding: 3px; border-radius: 12px; gap: 2px; }
     .seg-btn { height: 34px; border-radius: 9px; font-size: 11.5px; font-weight: 700; padding: 0 2px; white-space: nowrap; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
     .seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
-    .chat-subbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px 0; font-size: 11.5px; color: var(--muted); }
+    .chat-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 2px 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+    .chat-subbar > button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .lab-tools-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 7px 0 2px; }
+    .lab-tool-btn {
+      min-width: 0; height: 30px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: #fff; color: var(--ink-2);
+      border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15,23,42,0.04); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .lab-tool-btn.is-hot { background: #EEF2FF; color: #4338CA; border-color: #C7D2FE; }
+    .lab-tool-btn.is-warn { background: var(--amber-bg); color: var(--amber-tx); border-color: var(--amber-bd); }
+    .lab-tool-btn.is-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     #scrChat { background: #FFFFFF; }
     .chat-thread {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -585,6 +595,7 @@
       <div class="chat-room-wrap">
         <div class="seg-control" id="roomSeg"></div>
         <div class="chat-subbar" id="chatSubBar"></div>
+        <div class="lab-tools-bar hidden" id="labToolsBar"></div>
       </div>
       <div class="chat-thread" id="chatThread"></div>
       <div class="composer-dock" id="composerDock">
@@ -1349,17 +1360,18 @@
       const rObj = ROOMS.find((x) => x.key === st.room);
       const mdl = activeModelId() || 'Mặc định';
       if (st.room === 'lab' && !st.labInfo) {
-        api('/api/lab/info').then((d) => { st.labInfo = d; if (st.room === 'lab') renderChat(); }).catch(() => {});
+        refreshLabInfo();
       }
       const labTag = st.room === 'lab'
-        ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#4338CA;background:#EEF2FF;border:1px solid #C7D2FE;padding:2px 8px;border-radius:99px;">Tách biệt membership-web</span>'
+        ? '<span style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#4338CA;background:#EEF2FF;border:1px solid #C7D2FE;padding:2px 8px;border-radius:99px;">Riêng App</span>'
         : '';
       $('chatSubBar').innerHTML = `
-        <button type="button" id="btnChatModelJump" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--ink-2);">${I.cpu(13)}<span>${esc((st.config?.agentEngine || 'agy').toUpperCase())} · ${esc(mdl.split('/').pop())}</span></button>
+        <button type="button" id="btnChatModelJump" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--ink-2);flex:1;"><span style="flex-shrink:0;display:grid;">${I.cpu(13)}</span><span style="overflow:hidden;text-overflow:ellipsis;">${esc((st.config?.agentEngine || 'agy').toUpperCase())} · ${esc(mdl.split('/').pop())}</span></button>
         ${labTag}
-        <button type="button" id="btnChatResetRoom" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--primary);">${I.refresh(13)}<span>Phiên mới</span></button>
+        <button type="button" id="btnChatResetRoom" style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--primary);">${I.refresh(13)}<span>Phiên mới</span></button>
       `;
       $('btnChatModelJump').onclick = () => { st.settingsSub = 'ai'; switchTab('settings'); };
+      renderLabToolsBar();
       $('btnChatResetRoom').onclick = async () => {
         if (isRoomBusy(st.room)) return toast('Phòng đang chạy — hãy dừng trước khi reset');
         if (!confirm(`Làm mới lịch sử & phiên hội thoại của ${rObj?.full}?`)) return;
@@ -1386,6 +1398,147 @@
       renderAttachPrev();
       renderChatThread();
       loadRoomHistory(st.room);
+    }
+
+    async function refreshLabInfo() {
+      try {
+        const d = await api('/api/lab/info');
+        st.labInfo = d;
+        if (st.tab === 'chat' && st.room === 'lab') renderLabToolsBar();
+        return d;
+      } catch { return null; }
+    }
+
+    async function hotReloadMobileUi() {
+      const info = await refreshLabInfo();
+      if (info && info.liveUiValid === false) {
+        toast('Code public/m/index.html đang có lỗi cú pháp JS — yêu cầu AI sửa trước khi tải lại!');
+        return;
+      }
+      try { sessionStorage.setItem('sm_restore_nav', JSON.stringify({ tab: st.tab, room: st.room, settingsSub: st.settingsSub, ts: Date.now() })); } catch { }
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+      } catch { }
+      const url = new URL(location.href);
+      url.searchParams.set('hot', String(Date.now()));
+      location.replace(url.toString());
+    }
+
+    function openMobileTargetPickerSheet() {
+      const targets = [
+        ['Màn hình Hôm nay', 'Sửa giao diện tab Hôm nay trên Mobile /m (public/m/index.html): '],
+        ['Màn hình Chat AI', 'Sửa giao diện hoặc tính năng tab Chat AI trên Mobile /m (public/m/index.html): '],
+        ['Danh sách Tasks', 'Sửa màn hình Tasks trên Mobile /m (public/m/index.html): '],
+        ['Màn hình Chờ duyệt', 'Sửa màn hình Chờ duyệt / PR trên Mobile /m (public/m/index.html): '],
+        ['Cài đặt Mobile', 'Sửa màn hình Cài đặt trên Mobile /m (public/m/index.html): '],
+        ['Apple Glass / CSS', 'Chỉnh lại CSS / hiệu ứng Apple Glass hoặc khoảng cách trên Mobile /m (public/m/index.html): '],
+        ['Tính năng mới Mobile', 'Thêm tính năng mới cho app Mobile /m (public/m/index.html & server.mjs nếu cần): ']
+      ];
+      openSheet(
+        'Chọn phần App Mobile cần sửa',
+        `<div class="f-label" style="margin-bottom:8px;">Chọn nhanh khu vực bạn đang muốn sửa trên điện thoại:</div>
+         <div class="opt-chips" id="labTargetChips">${targets.map(([lbl, p], idx) => `<button type="button" class="opt-chip" data-lt="${idx}">${esc(lbl)}</button>`).join('')}</div>
+         <div class="f-group" style="margin-top:8px;margin-bottom:0;">
+           <label class="f-label">Mô tả điều bạn muốn sửa (tùy chọn)</label>
+           <textarea id="labQuickEditTxt" class="search-input" style="min-height:86px;resize:vertical;" placeholder="VD: đổi màu nút gửi, làm chữ to hơn, thêm nút..."></textarea>
+         </div>`,
+        `<button type="button" class="btn-ghost" id="labFillInpBtn" style="flex:1;">Đưa vào ô chat</button>
+         <button type="button" class="btn-primary" id="labSendQuickBtn" style="flex:1.2;">Gửi AI sửa ngay</button>`
+      );
+      let selIdx = 0;
+      const syncSel = () => {
+        $('labTargetChips')?.querySelectorAll('[data-lt]').forEach((b) => {
+          const active = Number(b.dataset.lt) === selIdx;
+          b.style.background = active ? 'var(--primary)' : 'var(--primary-soft)';
+          b.style.color = active ? '#fff' : 'var(--primary)';
+        });
+      };
+      syncSel();
+      $('labTargetChips')?.querySelectorAll('[data-lt]').forEach((b) => { b.onclick = () => { selIdx = Number(b.dataset.lt); syncSel(); }; });
+      const buildText = () => {
+        const prefix = targets[selIdx]?.[1] || '';
+        const note = ($('labQuickEditTxt')?.value || '').trim();
+        return note ? `${prefix}${note}` : prefix;
+      };
+      $('labFillInpBtn').onclick = () => {
+        const txt = buildText();
+        closeSheet();
+        $('chatInput').value = txt;
+        st.drafts[st.room] = txt;
+        $('chatInput').focus();
+      };
+      $('labSendQuickBtn').onclick = () => {
+        const note = ($('labQuickEditTxt')?.value || '').trim();
+        if (!note) return toast('Nhập mô tả ngắn chỗ muốn sửa hoặc bấm "Đưa vào ô chat"');
+        const txt = buildText();
+        closeSheet();
+        sendChatMessage(txt, st.fastMode);
+      };
+    }
+
+    function openMobileSelfBuildSheet() {
+      const info = st.labInfo || {};
+      const chg = info.changedFiles || [];
+      openSheet(
+        'Build & Cài lại SCALVIS',
+        `<div style="font-size:13.5px;color:var(--ink-2);margin-bottom:10px;">
+           ${chg.length
+             ? `Phát hiện <strong>${chg.length} file</strong> vừa sửa: <div class="mono" style="font-size:11.5px;margin-top:6px;background:var(--line-soft);padding:8px 10px;border-radius:10px;">${chg.map((x) => esc(x)).join('<br/>')}</div>`
+             : 'Build lại bản cài đặt mới nhất từ source <code>scalably-dev-hub</code> và tự khởi động lại app trên PC.'}
+         </div>
+         ${info.uiHasUpdate && !info.backendHasUpdate ? '<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#EEF2FF;border-color:#C7D2FE;font-size:12.5px;color:#4338CA;">Mẹo: Lần này chỉ sửa giao diện (<code>public/m/*</code>), bạn có thể bấm <strong>Tải lại UI</strong> ngay (&lt; 1s) mà không cần đợi Build App (~3 phút).</div>' : ''}
+         <pre id="labBuildLogBox" class="hidden" style="margin:0;padding:10px;border-radius:10px;background:#0F172A;color:#E2E8F0;font-size:11.5px;max-height:200px;overflow:auto;white-space:pre-wrap;"></pre>`,
+        `<button type="button" class="btn-primary" id="btnDoLabBuild">Bắt đầu Build & Cài lại</button>`
+      );
+      $('btnDoLabBuild').onclick = async () => {
+        const btn = $('btnDoLabBuild'), logEl = $('labBuildLogBox');
+        btn.disabled = true; btn.textContent = 'Đang build trên PC…';
+        logEl.classList.remove('hidden'); logEl.textContent = 'Đang chạy npm run dist:win...\n';
+        try {
+          const done = await streamSseCall('/api/app/self-build', { installAndRestart: true }, (line) => {
+            logEl.textContent += line + '\n';
+            if (logEl.textContent.length > 8000) logEl.textContent = logEl.textContent.slice(-6000);
+            logEl.scrollTop = logEl.scrollHeight;
+          });
+          if (done?.ok) {
+            btn.textContent = 'Đang cài đặt & chờ app mở lại…';
+            toast('Build xong! Đang tự động cài lại và mở lại SCALVIS…');
+            setTimeout(() => hotReloadMobileUi(), 18000);
+          } else {
+            btn.disabled = false; btn.textContent = 'Thử build lại';
+            toast('Lỗi build: ' + (done?.error || 'Thất bại'));
+          }
+        } catch (err) {
+          btn.disabled = false; btn.textContent = 'Thử build lại';
+          toast(err.message);
+        }
+      };
+    }
+
+    function renderLabToolsBar() {
+      const bar = $('labToolsBar');
+      if (!bar) return;
+      if (st.tab !== 'chat' || st.room !== 'lab') {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+      bar.classList.remove('hidden');
+      const info = st.labInfo || {};
+      const uiHot = Boolean(info.uiHasUpdate);
+      const beHot = Boolean(info.backendHasUpdate);
+      const liveBad = info.liveUiValid === false;
+      bar.innerHTML = `
+        <button type="button" class="lab-tool-btn ${liveBad ? 'is-warn' : (uiHot ? 'is-primary' : 'is-hot')}" id="btnLabHotReload">${I.refresh(12)}<span>${liveBad ? 'Lỗi JS!' : (uiHot ? 'UI mới (0s)' : 'Tải lại UI')}</span></button>
+        <button type="button" class="lab-tool-btn" id="btnLabPickTarget">${I.sparkles(12)}<span>Chọn màn</span></button>
+        <button type="button" class="lab-tool-btn ${beHot ? 'is-warn' : ''}" id="btnLabBuildApp">${I.cpu(12)}<span>${beHot ? 'Build (Mới)' : 'Build App'}</span></button>
+      `;
+      $('btnLabHotReload').onclick = hotReloadMobileUi;
+      $('btnLabPickTarget').onclick = openMobileTargetPickerSheet;
+      $('btnLabBuildApp').onclick = openMobileSelfBuildSheet;
     }
 
     function renderChatThread() {
@@ -1594,6 +1747,7 @@
         aiMsg.badge = 'ERR'; aiMsg.text = aiMsg.text || `Lỗi: ${err.message}`;
       } finally {
         aiMsg.streaming = false; st.running[room] = ''; renderChat(); refreshData();
+        if (room === 'lab') refreshLabInfo();
         const next = st.queues[room].shift();
         if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || []);
       }
@@ -2008,12 +2162,16 @@
           </div>
         ` : ''}
 
-        <div class="section-kicker">Giao diện Mobile</div>
+        <div class="section-kicker">Giao diện Mobile & Xây App</div>
         <div class="group-list">
           <div class="group-row">
             <div class="group-row-l">${icoBox(I.sparkles(17), st.uiTheme === 'glass' ? 'var(--primary-soft)' : 'var(--line-soft)', st.uiTheme === 'glass' ? 'var(--primary)' : 'var(--ink-2)')}<div><div>Hiệu ứng Apple Glass</div><div class="group-row-sub">${st.uiTheme === 'glass' ? 'Kính mờ Liquid Glass (đang bật)' : 'Giao diện gốc sắc nét'}</div></div></div>
             <label class="ios-sw"><input type="checkbox" id="sGlassToggle" ${st.uiTheme === 'glass' ? 'checked' : ''} /><span></span></label>
           </div>
+          <button class="group-row" id="sOpenAppStudio">
+            <div class="group-row-l">${icoBox(I.cpu(17), '#EEF2FF', '#4338CA')}<div><div>Sửa App Mobile ngay trên ĐT</div><div class="group-row-sub">Phòng Xây App riêng · tải UI nóng &amp; build từ điện thoại</div></div></div>
+            <span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
+          </button>
         </div>
 
         <div class="section-kicker">Cấu hình hệ thống</div>
@@ -2054,6 +2212,9 @@
           toast(st.uiTheme === 'glass' ? 'Đã bật hiệu ứng Apple Glass' : 'Đã chuyển về UI gốc');
           renderSettings();
         };
+      }
+      if ($('sOpenAppStudio')) {
+        $('sOpenAppStudio').onclick = () => { st.room = 'lab'; switchTab('chat'); };
       }
       $('scrSettings').querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => { st.settingsSub = b.dataset.sub; renderSettings(); }; });
       $('scrSettings').querySelectorAll('[data-stop-role]').forEach((b) => { b.onclick = () => stopSingleRole(b.dataset.stopRole); });
@@ -2462,8 +2623,9 @@
 
         <div class="section-kicker">Bộ nhớ AI & Cập nhật SCALVIS PC</div>
         <div class="group-list">
+          ${swRow('sysLiveUi', cfg.liveUiFromSource !== false, 'Tải UI Mobile nóng từ source (0s)', 'Sửa public/m/* xong bấm Tải lại UI xem ngay không cần build')}
+          <div class="group-row"><div style="min-width:0;flex:1;"><div>Phiên bản SCALVIS</div><div class="group-row-sub" id="sysUpdTxt">Đang kiểm tra…</div></div><div style="display:flex;gap:6px;"><button type="button" class="btn-soft" id="btnSysHotReload" style="height:34px;padding:0 10px;font-size:12px;">Tải lại UI</button><button type="button" class="btn-soft" id="btnSysUpdate" style="height:34px;padding:0 12px;font-size:12px;">Build App</button></div></div>
           <button class="group-row" id="sysClrKnow"><div class="group-row-l">${icoBox(I.trash(16))}<span>Xóa cache Bộ nhớ MD/Figma (<span id="sysKnowCnt">…</span>)</span></div></button>
-          <div class="group-row"><div style="min-width:0;flex:1;"><div>Phiên bản SCALVIS Desktop</div><div class="group-row-sub" id="sysUpdTxt">Đang kiểm tra…</div></div><button type="button" class="btn-soft" id="btnSysUpdate" style="height:34px;padding:0 12px;font-size:12px;">Cập nhật</button></div>
         </div>
 
         <div class="card" style="padding:14px;font-size:13px;color:var(--muted);">
@@ -2515,6 +2677,15 @@
           } catch (err) { toast(err.message); }
         };
       };
+      if ($('sysLiveUi')) {
+        $('sysLiveUi').onchange = async () => {
+          try {
+            st.config = await api('/api/config', { method: 'POST', body: JSON.stringify({ liveUiFromSource: $('sysLiveUi').checked }) });
+            toast($('sysLiveUi').checked ? 'Đã bật tải UI nóng từ source' : 'Đã chuyển dùng UI đóng gói');
+          } catch (err) { toast(err.message); $('sysLiveUi').checked = !$('sysLiveUi').checked; }
+        };
+      }
+      if ($('btnSysHotReload')) $('btnSysHotReload').onclick = hotReloadMobileUi;
       $('sysClrKnow').onclick = async () => {
         if (!confirm('Xóa toàn bộ cache kiến thức MD/Figma đã lưu?')) return;
         await api('/api/knowledge/clear', { method: 'POST', body: '{}' });
@@ -2542,7 +2713,20 @@
 
     async function bootstrapApp() {
       hydrateStaticIcons();
+      try {
+        const navRaw = sessionStorage.getItem('sm_restore_nav');
+        if (navRaw) {
+          sessionStorage.removeItem('sm_restore_nav');
+          const nav = JSON.parse(navRaw);
+          if (nav && (Date.now() - Number(nav.ts || 0)) < 30000) {
+            if (nav.room && ROOMS.some((r) => r.key === nav.room)) st.room = nav.room;
+            if (nav.settingsSub) st.settingsSub = nav.settingsSub;
+            if (nav.tab) st.tab = nav.tab;
+          }
+        }
+      } catch { }
       await refreshData();
+      if (st.tab && st.tab !== 'home') switchTab(st.tab);
       api('/api/agents/live').then((d) => { if (d?.roles) { st.liveRoles = d.roles; renderCurrent(); } }).catch(() => {});
       api('/api/mobile/pairing').then((p) => { st.pairing = p; }).catch(() => {});
       api('/api/discord/watch').then((w) => { st.watchStatus = w; }).catch(() => {});

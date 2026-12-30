@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import vm from 'node:vm'
 import { spawn, execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mjs'
@@ -93,6 +94,117 @@ function sameResolvedPath(a, b) {
   const pa = path.resolve(String(a))
   const pb = path.resolve(String(b))
   return process.platform === 'win32' ? pa.toLowerCase() === pb.toLowerCase() : pa === pb
+}
+
+const liveHtmlSyntaxCache = new Map()
+
+function validateHtmlScriptSyntax(filePath) {
+  try {
+    const st = fs.statSync(filePath)
+    const cached = liveHtmlSyntaxCache.get(filePath)
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.result
+    const html = fs.readFileSync(filePath, 'utf8')
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+    for (let i = 0; i < scripts.length; i++) {
+      const code = scripts[i][1] || ''
+      if (!code.trim()) continue
+      new vm.Script(code, { filename: filePath + '#script-' + i })
+    }
+    const result = { ok: true, error: '' }
+    liveHtmlSyntaxCache.set(filePath, { mtimeMs: st.mtimeMs, size: st.size, result })
+    return result
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Syntax error' }
+  }
+}
+
+function resolveLiveUiAsset(cfg, safeRel, { safeFallback = false } = {}) {
+  if (safeFallback || cfg?.liveUiFromSource === false) return null
+  if (!safeRel || !String(safeRel).startsWith('m/')) return null
+  const sourceDir = resolveSelfSourceDir(cfg)
+  if (!sourceDir) return null
+  const livePublicDir = path.resolve(sourceDir, 'public')
+  const livePath = path.resolve(livePublicDir, safeRel)
+  if (!livePath.startsWith(livePublicDir + path.sep) || !fs.existsSync(livePath) || !fs.statSync(livePath).isFile()) {
+    return null
+  }
+  if (safeRel === 'm/index.html') {
+    const check = validateHtmlScriptSyntax(livePath)
+    if (!check.ok) return { path: livePath, valid: false, error: check.error }
+  }
+  return { path: livePath, valid: true, error: '' }
+}
+
+function inspectSelfSourceStatus(cfg = readConfig()) {
+  const sourceDir = resolveSelfSourceDir(cfg)
+  const liveUiEnabled = cfg?.liveUiFromSource !== false && Boolean(sourceDir)
+  if (!sourceDir) {
+    return {
+      ok: true,
+      ready: false,
+      sourceDir: '',
+      isolatedFrom: String(cfg?.workspacePath || ''),
+      hasUpdate: false,
+      uiHasUpdate: false,
+      backendHasUpdate: false,
+      changedFiles: [],
+      uiChangedFiles: [],
+      backendChangedFiles: [],
+      liveUiEnabled: false,
+      liveUiValid: true,
+      liveUiError: ''
+    }
+  }
+  const watchFiles = [
+    'server.mjs',
+    'electron-headless.cjs',
+    'electron-main.cjs',
+    path.join('public', 'index.html'),
+    path.join('public', 'm', 'index.html'),
+    path.join('public', 'm', 'sw.js'),
+    path.join('public', 'm', 'manifest.json')
+  ]
+  let latestSourceMs = 0
+  const changedFiles = []
+  let appVersion = '1.0.2'
+  try { appVersion = JSON.parse(fs.readFileSync(path.join(sourceDir, 'package.json'), 'utf8')).version || appVersion } catch { }
+  const setupArtifact = process.platform === 'darwin'
+    ? path.join(sourceDir, 'dist', 'SCALVIS-' + appVersion + '-' + process.arch + '.dmg')
+    : path.join(sourceDir, 'dist', 'SCALVIS-Setup-' + appVersion + '.exe')
+  const buildMs = fs.existsSync(setupArtifact) ? fs.statSync(setupArtifact).mtimeMs : 0
+  const installedBin = process.platform === 'darwin'
+    ? '/Applications/SCALVIS.app'
+    : path.join(process.env.LOCALAPPDATA || '', 'Programs', 'SCALVIS', 'SCALVIS.exe')
+  const installedMs = fs.existsSync(installedBin) ? fs.statSync(installedBin).mtimeMs : buildMs
+  const refMs = Math.max(buildMs, installedMs)
+  for (const rel of watchFiles) {
+    const fp = path.join(sourceDir, rel)
+    if (!fs.existsSync(fp)) continue
+    const mt = fs.statSync(fp).mtimeMs
+    if (mt > latestSourceMs) latestSourceMs = mt
+    if (refMs > 0 && mt > refMs + 3000) changedFiles.push(rel.replace(/\\/g, '/'))
+  }
+  const uiChangedFiles = changedFiles.filter((f) => f.startsWith('public/'))
+  const backendChangedFiles = changedFiles.filter((f) => !f.startsWith('public/'))
+  const mobileSrc = path.join(sourceDir, 'public', 'm', 'index.html')
+  const mobileCheck = fs.existsSync(mobileSrc) ? validateHtmlScriptSyntax(mobileSrc) : { ok: true, error: '' }
+  return {
+    ok: true,
+    ready: true,
+    sourceDir,
+    isolatedFrom: String(cfg?.workspacePath || ''),
+    hasUpdate: refMs > 0 ? latestSourceMs > refMs + 3000 : false,
+    uiHasUpdate: uiChangedFiles.length > 0,
+    backendHasUpdate: backendChangedFiles.length > 0,
+    latestSourceAt: latestSourceMs ? new Date(latestSourceMs).toISOString() : '',
+    latestBuildAt: refMs ? new Date(refMs).toISOString() : '',
+    changedFiles,
+    uiChangedFiles,
+    backendChangedFiles,
+    liveUiEnabled,
+    liveUiValid: mobileCheck.ok,
+    liveUiError: mobileCheck.error || ''
+  }
 }
 
 function resolveSelfSourceDir(cfg = readConfig()) {
@@ -4203,21 +4315,27 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
   ].join('\n\n')
 }
 
-function buildLabPrompt(cfg, rawPrompt, conversationId = '', selfSourceDir = '') {
+function buildLabPrompt(cfg, rawPrompt, conversationId = '', selfSourceDir = '', opts = {}) {
   const prodPath = String(cfg?.workspacePath || '').trim() || '(unrelated product repo)'
+  const isMob = Boolean(opts?.isMobileOrigin)
   const lines = [
     '[SCALVIS APP STUDIO · PHÒNG XÂY APP ĐỘC LẬP]',
     conversationId
       ? 'Continuing SCALVIS App Studio conversation.'
       : 'You are working directly with the owner inside SCALVIS App Studio to build, improve, and maintain SCALVIS itself.',
     'Target repository (ONLY allowed repo): ' + selfSourceDir,
+    ...(isMob ? [
+      'Origin: Owner is messaging DIRECTLY from the Mobile App (/m) on their phone to modify the mobile app or SCALVIS.',
+      'Mobile UI file: ' + path.join(selfSourceDir, 'public', 'm', 'index.html') + ' (Service Worker: ' + path.join(selfSourceDir, 'public', 'm', 'sw.js') + ', Backend: ' + path.join(selfSourceDir, 'server.mjs') + ').',
+      'Live UI Hot-Reload: Any valid edit to public/m/index.html takes effect IMMEDIATELY on the phone via "Tải lại UI" without rebuilding .exe; changes to server.mjs still need a rebuild ("Build App").'
+    ] : []),
     '',
     'HARD ISOLATION RULES (MANDATORY):',
     '1. Edit/inspect ONLY inside ' + selfSourceDir + '. NEVER read, modify, switch branches, or commit inside ' + prodPath + ' (scalably-membership-web).',
     '2. NEVER touch live user data files (tasks.json, config.json, escalations.json, knowledge.json). For tests, ALWAYS use temporary isolated userDataDir.',
-    '3. Keep edits minimal and clean, preserve unrelated code/comments, and run npm test in ' + selfSourceDir + ' to verify after code changes.',
+    '3. Keep edits minimal and clean, preserve unrelated code/comments, validate inline <script> syntax in public/m/index.html & public/index.html with vm.Script, and run npm test in ' + selfSourceDir + ' after code changes.',
     '4. Do NOT run installer builds or kill the running SCALVIS app unless the user explicitly asks you to build/relaunch.',
-    '5. Reply concisely in Vietnamese with exact file paths, test results, and clickable Markdown links.'
+    '5. Reply concisely in Vietnamese: clearly mention whether they can tap "Tải lại UI" right away (if public/m/* changed) or "Build App" (if server.mjs changed).'
   ]
   return [
     UNTRUSTED_RULE,
@@ -4348,8 +4466,9 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
     return
   }
 
+  const isMobileReq = String(body.source || '').toLowerCase() === 'mobile'
   const buildPromptFor = (cfg, convId) => role === 'lab'
-    ? buildLabPrompt(cfg, prompt, convId, labSourceDir)
+    ? buildLabPrompt(cfg, prompt, convId, labSourceDir, { isMobileOrigin: isMobileReq })
     : role === 'qa'
       ? buildQaPrompt(cfg, prompt, convId, targetTaskId, qaPrecheckText)
       : role === 'ops'
@@ -5599,40 +5718,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/api/app/source-update-status') {
-      const cfg = readConfig()
-      const sourceDir = resolveSelfSourceDir(cfg)
-      if (!sourceDir) {
-        return sendJson(res, 200, { ok: true, hasUpdate: false, sourceDir: '' })
-      }
-      const watchFiles = ['server.mjs', 'electron-headless.cjs', 'electron-main.cjs', path.join('public', 'index.html')]
-      let latestSourceMs = 0
-      const changedFiles = []
-      let appVersion = '1.0.2'
-      try { appVersion = JSON.parse(fs.readFileSync(path.join(sourceDir, 'package.json'), 'utf8')).version || appVersion } catch { }
-      const setupArtifact = process.platform === 'darwin'
-        ? path.join(sourceDir, 'dist', `SCALVIS-${appVersion}-${process.arch}.dmg`)
-        : path.join(sourceDir, 'dist', `SCALVIS-Setup-${appVersion}.exe`)
-      const buildMs = fs.existsSync(setupArtifact) ? fs.statSync(setupArtifact).mtimeMs : 0
-      const installedBin = process.platform === 'darwin'
-        ? '/Applications/SCALVIS.app'
-        : path.join(process.env.LOCALAPPDATA || '', 'Programs', 'SCALVIS', 'SCALVIS.exe')
-      const installedMs = fs.existsSync(installedBin) ? fs.statSync(installedBin).mtimeMs : buildMs
-      const refMs = Math.max(buildMs, installedMs)
-      for (const rel of watchFiles) {
-        const fp = path.join(sourceDir, rel)
-        if (!fs.existsSync(fp)) continue
-        const mt = fs.statSync(fp).mtimeMs
-        if (mt > latestSourceMs) latestSourceMs = mt
-        if (refMs > 0 && mt > refMs + 3000) changedFiles.push(rel.replace(/\\/g, '/'))
-      }
-      return sendJson(res, 200, {
-        ok: true,
-        sourceDir,
-        hasUpdate: refMs > 0 ? latestSourceMs > refMs + 3000 : false,
-        latestSourceAt: latestSourceMs ? new Date(latestSourceMs).toISOString() : '',
-        latestBuildAt: refMs ? new Date(refMs).toISOString() : '',
-        changedFiles
-      })
+      return sendJson(res, 200, inspectSelfSourceStatus(readConfig()))
     }
 
     if (req.method === 'POST' && pathname === '/api/app/self-build') {
@@ -5684,7 +5770,7 @@ const server = http.createServer(async (req, res) => {
           send('done', { ok: true, installing: true, setupExe })
           res.end()
           const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'SCALVIS', 'SCALVIS.exe')
-          const psScript = `Start-Sleep -Seconds 2; Stop-Process -Name SCALVIS -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; Start-Process -FilePath '${setupExe.replace(/'/g, "''")}' -ArgumentList '/S' -Wait; Start-Process explorer.exe '${installedExe.replace(/'/g, "''")}'`
+          const psScript = `Start-Sleep -Seconds 2; Stop-Process -Name SCALVIS -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; Start-Process -FilePath '${setupExe.replace(/'/g, "''")}' -ArgumentList '/S' -Wait; try { Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '"${installedExe.replace(/'/g, "''")}"' } | Out-Null } catch { Start-Process -FilePath '${installedExe.replace(/'/g, "''")}' }`
           const helper = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
             detached: true,
             stdio: 'ignore',
@@ -6007,6 +6093,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.updateDistDir !== undefined) body.updateDistDir = String(body.updateDistDir || '').trim()
       if (body.uiLang !== undefined) body.uiLang = body.uiLang === 'en' ? 'en' : 'vi'
+      if (body.liveUiFromSource !== undefined) body.liveUiFromSource = Boolean(body.liveUiFromSource)
       if (body.autoToggles && typeof body.autoToggles === 'object' && !Array.isArray(body.autoToggles)) {
         const prevAt = (readConfig().autoToggles && typeof readConfig().autoToggles === 'object') ? readConfig().autoToggles : {}
         const nextAt = { ...prevAt }
@@ -7703,13 +7790,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/api/lab/info') {
-      const cfg = readConfig()
-      const sourceDir = resolveSelfSourceDir(cfg)
+      const status = inspectSelfSourceStatus(readConfig())
       return sendJson(res, 200, {
-        ok: true,
-        ready: Boolean(sourceDir),
-        sourceDir,
-        isolatedFrom: String(cfg?.workspacePath || ''),
+        ...status,
         historyFile: 'lab-chat-history.json'
       })
     }
@@ -7836,8 +7919,13 @@ const server = http.createServer(async (req, res) => {
       : (pathname === '/m' || pathname === '/m/')
         ? 'm/index.html'
         : decodeURIComponent(pathname).replace(/^\/+/, '')
-    const fullPath = path.resolve(PUBLIC_DIR, safeRel)
-    if (!fullPath.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+    const cfgStatic = readConfig()
+    const liveAsset = resolveLiveUiAsset(cfgStatic, safeRel, { safeFallback: reqUrl.searchParams.get('safe') === '1' })
+    const bundledPath = path.resolve(PUBLIC_DIR, safeRel)
+    const bundledOk = bundledPath.startsWith(PUBLIC_DIR + path.sep) && fs.existsSync(bundledPath) && fs.statSync(bundledPath).isFile()
+    const useLive = Boolean(liveAsset && liveAsset.valid)
+    const fullPath = useLive ? liveAsset.path : bundledPath
+    if ((!useLive && !bundledOk) || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
       return sendJson(res, 404, { error: 'Not found' })
     }
     if (safeRel === 'index.html' && !isLocalHostReq) {
@@ -7871,7 +7959,12 @@ const server = http.createServer(async (req, res) => {
       '.ico': 'image/x-icon'
     }
     const mime = mimeMap[ext] || 'application/octet-stream'
-    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'no-store' })
+    res.writeHead(200, {
+      'Content-Type': mime,
+      'Cache-Control': 'no-store',
+      ...(useLive ? { 'X-Scalvis-Live-Source': '1' } : {}),
+      ...(liveAsset && !liveAsset.valid ? { 'X-Scalvis-Live-Error': 'syntax-fallback' } : {})
+    })
     fs.createReadStream(fullPath).pipe(res)
   } catch (err) {
     sendJson(res, 500, { error: err?.message || 'Internal server error' })

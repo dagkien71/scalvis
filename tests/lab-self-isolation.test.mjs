@@ -108,3 +108,53 @@ test('App Studio (lab) isolates history, resolves selfSourceDir != workspacePath
   assert.equal(infoBlocked.status, 200)
   assert.notEqual(path.resolve(infoBlocked.json.sourceDir || ''), path.resolve(fakeSelf))
 })
+
+test('App Studio live mobile UI hot-reload serves valid selfSourceDir /m and safely falls back on syntax error or ?safe=1', async () => {
+  const { port, token, prodDir } = await bootTempServer()
+  const auth = { Host: `localhost:${port}`, 'X-Scalvis-Token': token }
+
+  const fakeSelf = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-hotmob-'))
+  active[active.length - 1].dirs.push(fakeSelf)
+  fs.writeFileSync(path.join(fakeSelf, 'package.json'), JSON.stringify({ name: 'scalvis', version: '1.0.2' }))
+  fs.writeFileSync(path.join(fakeSelf, 'server.mjs'), '// mock')
+  fs.mkdirSync(path.join(fakeSelf, 'public', 'm'), { recursive: true })
+  const liveMarker = '<!-- HOT_RELOAD_MOBILE_OK -->'
+  fs.writeFileSync(
+    path.join(fakeSelf, 'public', 'm', 'index.html'),
+    `<!doctype html><html><body>${liveMarker}<script>const ok = 1 + 1;</script></body></html>`,
+    'utf8'
+  )
+
+  await reqHttp({
+    port, path: '/api/config', method: 'POST', headers: auth,
+    body: { workspacePath: prodDir, selfSourceDir: fakeSelf, liveUiFromSource: true }
+  })
+
+  // Valid live source -> served directly with X-Scalvis-Live-Source: 1
+  const mobHot = await reqHttp({ port, path: '/m', headers: { Host: `localhost:${port}` } })
+  assert.equal(mobHot.status, 200)
+  assert.equal(mobHot.headers['x-scalvis-live-source'], '1')
+  assert.ok(mobHot.text.includes(liveMarker))
+
+  // Safe escape hatch (?safe=1) bypasses live source and returns bundled UI
+  const mobSafe = await reqHttp({ port, path: '/m?safe=1', headers: { Host: `localhost:${port}` } })
+  assert.equal(mobSafe.status, 200)
+  assert.equal(mobSafe.headers['x-scalvis-live-source'], undefined)
+  assert.equal(mobSafe.text.includes(liveMarker), false)
+
+  // Broken JS syntax in selfSourceDir/public/m/index.html -> safely falls back + reports liveUiValid=false
+  fs.writeFileSync(
+    path.join(fakeSelf, 'public', 'm', 'index.html'),
+    `<!doctype html><html><body>BROKEN<script>function broken( {</script></body></html>`,
+    'utf8'
+  )
+  const infoBroken = await reqHttp({ port, path: '/api/lab/info', headers: auth })
+  assert.equal(infoBroken.status, 200)
+  assert.equal(infoBroken.json.liveUiValid, false)
+  assert.ok(infoBroken.json.liveUiError)
+
+  const mobFallback = await reqHttp({ port, path: '/m', headers: { Host: `localhost:${port}` } })
+  assert.equal(mobFallback.status, 200)
+  assert.equal(mobFallback.headers['x-scalvis-live-error'], 'syntax-fallback')
+  assert.equal(mobFallback.text.includes('BROKEN'), false)
+})
