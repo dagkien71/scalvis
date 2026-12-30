@@ -118,15 +118,162 @@ function tokenMatches(provided) {
   return a.length === b.length && crypto.timingSafeEqual(a, b)
 }
 
+const MOBILE_COOKIE_NAME = 'scalvis_mobile_sid'
+const MOBILE_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
+const mobileLoginAttempts = new Map()
+
+function isLocalIpOrHost(raw) {
+  const s = String(raw || '').toLowerCase().trim()
+  if (!s) return false
+  const host = s.replace(/^https?:\/\//, '').split('/')[0].split(':')[0]
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1'
+}
+
+function isPrivateOrTailscaleHost(rawHostWithPort) {
+  const raw = String(rawHostWithPort || '').toLowerCase().trim()
+  const host = raw.split(':')[0]
+  if (host === 'localhost' || host === '127.0.0.1') return true
+  if (/\.ts\.net$/.test(host)) return true
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!m) return false
+  const [a, b] = [Number(m[1]), Number(m[2])]
+  if (a === 10) return true
+  if (a === 172 && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  if (a === 100 && b >= 64 && b <= 127) return true
+  return false
+}
+
+function isRemoteAccessEnabled() {
+  try { return Boolean(readConfig()?.remoteAccess?.enabled) } catch { return false }
+}
+
+function listRemoteAccessUrls(port = activePort) {
+  const lanUrls = []
+  const tailscaleUrls = []
+  try {
+    const nets = os.networkInterfaces()
+    for (const [iface, addrs] of Object.entries(nets)) {
+      if (/loopback|vethernet|virtualbox|vmware|docker/i.test(iface)) continue
+      for (const a of addrs || []) {
+        if (a.family !== 'IPv4' || a.internal) continue
+        const ip = String(a.address || '')
+        const m = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+        if (!m) continue
+        const [x, y] = [Number(m[1]), Number(m[2])]
+        const url = `http://${ip}:${port}/m`
+        if (x === 100 && y >= 64 && y <= 127) tailscaleUrls.push({ iface, ip, url })
+        else if (x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168)) lanUrls.push({ iface, ip, url })
+      }
+    }
+  } catch { }
+  return { lanUrls, tailscaleUrls, urls: [...tailscaleUrls.map((x) => x.url), ...lanUrls.map((x) => x.url)] }
+}
+
+function ensureRemoteAccessSecrets(cfg) {
+  const cur = cfg?.remoteAccess || {}
+  if (cur.sessionSecret && cur.pinSalt) return cfg
+  const nextRa = {
+    enabled: Boolean(cur.enabled),
+    bindHost: String(cur.bindHost || '0.0.0.0'),
+    pinSalt: cur.pinSalt || crypto.randomBytes(16).toString('hex'),
+    pinHash: cur.pinHash || '',
+    sessionSecret: cur.sessionSecret || crypto.randomBytes(32).toString('hex')
+  }
+  const updated = { ...cfg, remoteAccess: nextRa }
+  writeConfig(updated)
+  return updated
+}
+
+function hashMobilePin(pin, salt) {
+  return crypto.scryptSync(String(pin || ''), String(salt || ''), 32).toString('hex')
+}
+
+function verifyMobilePin(pin, cfg) {
+  const ra = cfg?.remoteAccess || {}
+  if (!ra.pinHash || !ra.pinSalt) return false
+  const candidate = Buffer.from(hashMobilePin(pin, ra.pinSalt), 'hex')
+  const expected = Buffer.from(String(ra.pinHash), 'hex')
+  return candidate.length === expected.length && crypto.timingSafeEqual(candidate, expected)
+}
+
+function signMobileSession(secret) {
+  const exp = Date.now() + MOBILE_SESSION_TTL_MS
+  const nonce = crypto.randomBytes(12).toString('hex')
+  const payload = `${exp}.${nonce}`
+  const sig = crypto.createHmac('sha256', String(secret)).update(payload).digest('hex')
+  return `${payload}.${sig}`
+}
+
+function verifyMobileSessionToken(token, cfg) {
+  const secret = String(cfg?.remoteAccess?.sessionSecret || '')
+  if (!secret || !token) return false
+  const parts = String(token).split('.')
+  if (parts.length !== 3) return false
+  const [expStr, nonce, sigHex] = parts
+  const exp = Number(expStr)
+  if (!Number.isFinite(exp) || exp < Date.now()) return false
+  const payload = `${expStr}.${nonce}`
+  const expectedHex = crypto.createHmac('sha256', secret).update(payload).digest('hex')
+  try {
+    const a = Buffer.from(sigHex, 'hex')
+    const b = Buffer.from(expectedHex, 'hex')
+    return a.length === b.length && crypto.timingSafeEqual(a, b)
+  } catch { return false }
+}
+
+function parseCookies(header) {
+  const out = {}
+  for (const part of String(header || '').split(';')) {
+    const idx = part.indexOf('=')
+    if (idx < 0) continue
+    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim())
+  }
+  return out
+}
+
+function isMobileSessionAuthorized(req) {
+  const cookies = parseCookies(req?.headers?.cookie)
+  const tok = cookies[MOBILE_COOKIE_NAME]
+  if (!tok) return false
+  return verifyMobileSessionToken(tok, readConfig())
+}
+
+function publicRemoteAccess(cfg) {
+  const ra = cfg?.remoteAccess || {}
+  const net = listRemoteAccessUrls(activePort)
+  return {
+    enabled: Boolean(ra.enabled),
+    hasPin: Boolean(ra.pinHash),
+    bindHost: String(ra.bindHost || '0.0.0.0'),
+    port: activePort,
+    ...net
+  }
+}
+
 function isAllowedHost(hostHeader) {
   const h = String(hostHeader || '').toLowerCase()
-  return h === `127.0.0.1:${activePort}` || h === `localhost:${activePort}`
+  if (h === `127.0.0.1:${activePort}` || h === `localhost:${activePort}`) return true
+  if (isRemoteAccessEnabled()) {
+    const portSuffix = `:${activePort}`
+    if (h.endsWith(portSuffix) && isPrivateOrTailscaleHost(h)) return true
+  }
+  return false
 }
 
 function isAllowedOrigin(origin) {
   if (!origin) return true
   const o = String(origin).toLowerCase()
-  return o === `http://127.0.0.1:${activePort}` || o === `http://localhost:${activePort}`
+  if (o === `http://127.0.0.1:${activePort}` || o === `http://localhost:${activePort}`) return true
+  if (isRemoteAccessEnabled()) {
+    try {
+      const u = new URL(o)
+      if ((u.protocol === 'http:' || u.protocol === 'https:') && String(u.port || '') === String(activePort) && isPrivateOrTailscaleHost(u.hostname)) {
+        return true
+      }
+    } catch { return false }
+  }
+  return false
 }
 
 function previewMembershipEnv() {
@@ -2113,7 +2260,7 @@ function maskToken(token) {
 // Never expose the bot token to the renderer.
 function publicConfig(config) {
   const bot = getDiscordBotConfig(config)
-  return { ...config, discordBot: { enabled: bot.enabled, hasToken: Boolean(bot.token), tokenHint: maskToken(bot.token) } }
+  return { ...config, discordBot: { enabled: bot.enabled, hasToken: Boolean(bot.token), tokenHint: maskToken(bot.token) }, remoteAccess: publicRemoteAccess(config) }
 }
 
 function discordContactChannels(config) {
@@ -5214,11 +5361,92 @@ const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host}`)
     const pathname = reqUrl.pathname
 
+    const isLocalHostReq = isLocalIpOrHost(req.headers.host)
     if (pathname.startsWith('/api/')) {
+      const isMobilePublic =
+        (req.method === 'GET' && pathname === '/api/mobile/status') ||
+        (req.method === 'POST' && (pathname === '/api/mobile/login' || pathname === '/api/mobile/logout'))
       const isPublicImage = req.method === 'GET' && (pathname.startsWith('/api/tasks/shots/') || pathname.startsWith('/api/chat-images/') || pathname.startsWith(DISCORD_MEDIA_ROUTE))
-      if (!isPublicImage && !tokenMatches(req.headers[TOKEN_HEADER])) {
+      const authedByToken = tokenMatches(req.headers[TOKEN_HEADER])
+      const authedByMobileCookie = isMobileSessionAuthorized(req)
+      if (!isMobilePublic && !isPublicImage && !authedByToken && !authedByMobileCookie) {
         return sendJson(res, 401, { error: 'Missing or invalid SCALVIS token — reload the app window.' })
       }
+      if (!isLocalHostReq && isPublicImage && !authedByToken && !authedByMobileCookie && readConfig()?.remoteAccess?.pinHash) {
+        return sendJson(res, 401, { error: 'PIN sign-in required' })
+      }
+    }
+
+    if (req.method === 'GET' && pathname === '/api/mobile/status') {
+      const cfg = readConfig()
+      const ra = cfg?.remoteAccess || {}
+      const authed = isLocalHostReq || isMobileSessionAuthorized(req) || tokenMatches(req.headers[TOKEN_HEADER])
+      return sendJson(res, 200, {
+        ok: true,
+        local: isLocalHostReq,
+        enabled: Boolean(ra.enabled),
+        hasPin: Boolean(ra.pinHash),
+        authenticated: authed,
+        needsPin: !isLocalHostReq && Boolean(ra.pinHash) && !isMobileSessionAuthorized(req),
+        ...listRemoteAccessUrls(activePort)
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/mobile/login') {
+      const ip = String(req.socket?.remoteAddress || 'unknown')
+      const now = Date.now()
+      const rec = mobileLoginAttempts.get(ip) || { count: 0, resetAt: now + 60_000 }
+      if (now > rec.resetAt) { rec.count = 0; rec.resetAt = now + 60_000 }
+      if (rec.count >= 5) {
+        return sendJson(res, 429, { ok: false, error: 'Thử sai quá 5 lần. Chờ 1 phút rồi thử lại.' })
+      }
+      const body = await readBody(req)
+      const pin = String(body.pin || '').trim()
+      const cfg = ensureRemoteAccessSecrets(readConfig())
+      if (!cfg.remoteAccess?.pinHash) {
+        return sendJson(res, 400, { ok: false, error: 'Chưa thiết lập mã PIN trên máy tính SCALVIS.' })
+      }
+      if (!verifyMobilePin(pin, cfg)) {
+        rec.count++
+        mobileLoginAttempts.set(ip, rec)
+        return sendJson(res, 401, { ok: false, error: `Mã PIN không đúng (còn ${Math.max(0, 5 - rec.count)} lần thử).` })
+      }
+      mobileLoginAttempts.delete(ip)
+      const sid = signMobileSession(cfg.remoteAccess.sessionSecret)
+      res.setHeader('Set-Cookie', `${MOBILE_COOKIE_NAME}=${encodeURIComponent(sid)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.floor(MOBILE_SESSION_TTL_MS / 1000)}`)
+      return sendJson(res, 200, { ok: true, authenticated: true })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/mobile/logout') {
+      res.setHeader('Set-Cookie', `${MOBILE_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`)
+      return sendJson(res, 200, { ok: true })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/mobile/pairing') {
+      return sendJson(res, 200, { ok: true, ...publicRemoteAccess(readConfig()) })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/mobile/setup') {
+      const body = await readBody(req)
+      let cfg = ensureRemoteAccessSecrets(readConfig())
+      const nextRa = { ...cfg.remoteAccess }
+      if (body.enabled !== undefined) nextRa.enabled = Boolean(body.enabled)
+      if (body.pin !== undefined && String(body.pin).trim() !== '') {
+        const rawPin = String(body.pin).trim()
+        if (!/^\d{4,8}$/.test(rawPin)) {
+          return sendJson(res, 400, { ok: false, error: 'Mã PIN phải gồm 4–8 chữ số.' })
+        }
+        nextRa.pinSalt = crypto.randomBytes(16).toString('hex')
+        nextRa.pinHash = hashMobilePin(rawPin, nextRa.pinSalt)
+        nextRa.sessionSecret = crypto.randomBytes(32).toString('hex')
+      }
+      if (body.bindHost) nextRa.bindHost = String(body.bindHost).trim()
+      cfg = writeConfig({ ...cfg, remoteAccess: nextRa })
+      return sendJson(res, 200, {
+        ok: true,
+        restartRecommended: body.enabled !== undefined,
+        ...publicRemoteAccess(cfg)
+      })
     }
 
     if (req.method === 'GET' && pathname === '/api/config') {
@@ -5641,7 +5869,7 @@ const server = http.createServer(async (req, res) => {
       if (body.updateDistDir !== undefined) body.updateDistDir = String(body.updateDistDir || '').trim()
       const current = readConfig()
       // The renderer only ever sees a masked discordBot object; the token is managed via /api/discord/bot.
-      const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot, discordWatch: current.discordWatch })
+      const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot, discordWatch: current.discordWatch, remoteAccess: current.remoteAccess })
       syncDiscordWatchers(merged)
       return sendJson(res, 200, publicConfig(merged))
     }
@@ -7394,12 +7622,21 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       return sendJson(res, 404, { error: 'Not found' })
     }
-    const safeRel = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).replace(/^\/+/, '')
+    const safeRel = pathname === '/'
+      ? 'index.html'
+      : (pathname === '/m' || pathname === '/m/')
+        ? 'm/index.html'
+        : decodeURIComponent(pathname).replace(/^\/+/, '')
     const fullPath = path.resolve(PUBLIC_DIR, safeRel)
     if (!fullPath.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
       return sendJson(res, 404, { error: 'Not found' })
     }
-    if (path.basename(fullPath) === 'index.html') {
+    if (safeRel === 'index.html' && !isLocalHostReq) {
+      res.writeHead(302, { Location: '/m' })
+      res.end()
+      return
+    }
+    if (safeRel === 'index.html') {
       const html = fs.readFileSync(fullPath, 'utf8').replace('__SCALVIS_TOKEN__', API_TOKEN)
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
@@ -7416,8 +7653,12 @@ const server = http.createServer(async (req, res) => {
       '.js': 'application/javascript; charset=utf-8',
       '.css': 'text/css; charset=utf-8',
       '.json': 'application/json; charset=utf-8',
+      '.webmanifest': 'application/manifest+json; charset=utf-8',
       '.svg': 'image/svg+xml',
       '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
       '.ico': 'image/x-icon'
     }
     const mime = mimeMap[ext] || 'application/octet-stream'
@@ -7465,7 +7706,7 @@ function startRealtimeDiscord(isEphemeralTest = false) {
 export function startServer(options = {}) {
   const {
     port = DEFAULT_PORT,
-    host = HOST,
+    host = '',
     userDataDir = '',
     openExternal = null,
     pickFolder = null,
@@ -7486,12 +7727,13 @@ export function startServer(options = {}) {
   updateAppHook = updateApp
   prProviderHook = prProvider
   ensureUserConfig()
+  const resolvedHost = host || (readConfig()?.remoteAccess?.enabled ? String(readConfig()?.remoteAccess?.bindHost || '0.0.0.0') : HOST)
 
   return new Promise((resolve, reject) => {
     const onError = (err) => {
       if (err?.code === 'EADDRINUSE' && port !== 0) {
         server.removeListener('error', onError)
-        server.listen(0, host, () => {
+        server.listen(0, resolvedHost, () => {
           const addr = server.address()
           const url = `http://${PUBLIC_HOST}:${addr.port}`
           actualBaseUrl = url
@@ -7509,7 +7751,7 @@ export function startServer(options = {}) {
     }
 
     server.once('error', onError)
-    server.listen(port, host, () => {
+    server.listen(port, resolvedHost, () => {
       server.removeListener('error', onError)
       const addr = server.address()
       const actualPort = typeof addr === 'object' && addr ? addr.port : port

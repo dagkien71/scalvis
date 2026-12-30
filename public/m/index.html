@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SCALVIS" />
+  <meta name="theme-color" content="#F8FAFC" />
+  <link rel="manifest" href="/m/manifest.json" />
+  <link rel="apple-touch-icon" sizes="256x256" href="/icons/icon-256.png" />
+  <link rel="icon" type="image/png" href="/icons/icon-128.png" />
+  <title>SCALVIS Mobile</title>
+  <style>
+    :root {
+      --primary: #4F46E5;
+      --primary-press: #4338CA;
+      --primary-soft: #EEF2FF;
+      --primary-border: #C7D2FE;
+      --bg: #F8FAFC;
+      --card: #FFFFFF;
+      --ink: #0F172A;
+      --ink-2: #334155;
+      --muted: #64748B;
+      --hint: #94A3B8;
+      --line: #E2E8F0;
+      --line-soft: #F1F5F9;
+      --rose: #E11D48; --rose-bg: #FFF1F2; --rose-bd: #FECDD3; --rose-tx: #BE123C;
+      --blue: #2563EB; --blue-bg: #EFF6FF; --blue-bd: #BFDBFE; --blue-tx: #1D4ED8;
+      --cyan: #0891B2; --cyan-bg: #ECFEFF; --cyan-bd: #A5F3FC; --cyan-tx: #0E7490;
+      --amber: #D97706; --amber-bg: #FFFBEB; --amber-bd: #FDE68A; --amber-tx: #B45309;
+      --teal: #0D9488; --teal-bg: #F0FDFA; --teal-bd: #99F6E4; --teal-tx: #0F766E;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --nav-h: 64px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", system-ui, sans-serif;
+      font-size: 15px; line-height: 1.45;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .tabnum { font-variant-numeric: tabular-nums; }
+    button { font-family: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+    button:active { transform: scale(0.97); opacity: 0.92; }
+    input, textarea { font-family: inherit; font-size: 16px; color: var(--ink); }
+    .hidden { display: none !important; }
+
+    /* App Shell */
+    #app {
+      display: flex; flex-direction: column;
+      height: 100vh; height: 100dvh;
+      overflow: hidden; position: relative;
+    }
+    .top-bar {
+      flex-shrink: 0;
+      min-height: calc(52px + var(--sat));
+      padding: var(--sat) 16px 0;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-bottom: 0.5px solid var(--line);
+      z-index: 20;
+    }
+    .top-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; letter-spacing: 0.04em; }
+    .top-brand img { width: 26px; height: 26px; border-radius: 7px; }
+    .conn-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--line);
+      font-size: 12px; font-weight: 600; color: var(--ink-2);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+    .offline-banner {
+      background: var(--rose-bg); color: var(--rose-tx);
+      border-bottom: 1px solid var(--rose-bd);
+      padding: 8px 16px; font-size: 12.5px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    /* Screens */
+    .screen {
+      flex: 1 1 auto; min-height: 0;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding: 16px 16px calc(var(--nav-h) + var(--sab) + 24px);
+    }
+    .screen.is-chat {
+      display: flex; flex-direction: column;
+      padding: 0; overflow: hidden;
+    }
+    .page-title { font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+    .page-sub { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 10px; }
+    .section-title { font-size: 14px; font-weight: 700; color: var(--ink-2); letter-spacing: -0.01em; }
+    .section-link { font-size: 13px; font-weight: 600; color: var(--primary); padding: 4px 0; }
+
+    /* Cards & Surfaces */
+    .card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .btn-primary {
+      height: 48px; width: 100%; border-radius: 12px;
+      background: var(--primary); color: #fff;
+      font-size: 15px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:disabled { opacity: 0.55; }
+    .btn-soft {
+      height: 44px; padding: 0 14px; border-radius: 12px;
+      background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border);
+      font-size: 13.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-ghost {
+      height: 44px; padding: 0 14px; border-radius: 12px;
+      background: var(--card); color: var(--ink-2); border: 1px solid var(--line);
+      font-size: 13.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-danger {
+      height: 48px; width: 100%; border-radius: 12px;
+      background: var(--rose-bg); color: var(--rose-tx); border: 1px solid var(--rose-bd);
+      font-size: 15px; font-weight: 700;
+    }
+
+    /* Home: Agent Strip & 2x2 KPI Grid */
+    .agent-strip {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+      margin-top: 14px;
+    }
+    .agent-chip {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      padding: 8px 4px; border-radius: 14px;
+      background: var(--card); border: 1px solid var(--line);
+    }
+    .agent-ava-wrap { position: relative; width: 38px; height: 38px; }
+    .agent-ava { width: 38px; height: 38px; border-radius: 999px; object-fit: cover; display: block; border: 1px solid var(--line); }
+    .agent-dot {
+      position: absolute; right: -1px; bottom: -1px;
+      width: 11px; height: 11px; border-radius: 999px;
+      border: 2px solid #fff; background: #10B981;
+    }
+    .agent-dot.is-busy { background: var(--blue); animation: pulseDot 1.3s ease-in-out infinite; }
+    @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: 0.7; } }
+    .agent-lbl { font-size: 11px; font-weight: 700; color: var(--ink-2); }
+
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 14px; text-align: left; min-height: 84px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .kpi-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    .kpi-val { font-size: 28px; line-height: 32px; font-weight: 800; letter-spacing: -0.025em; margin-top: 4px; }
+
+    /* Urgent / Escalation / PR Cards */
+    .triage-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 14px; margin-bottom: 10px;
+      border-left: 3.5px solid var(--amber);
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .triage-card.is-rose { border-left-color: var(--rose); }
+    .triage-card.is-indigo { border-left-color: var(--primary); }
+    .triage-kicker { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .triage-title { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0 0 6px; line-height: 1.35; }
+    .triage-body { font-size: 13.5px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.45; }
+    .triage-input {
+      width: 100%; min-height: 68px; border-radius: 12px;
+      border: 1px solid var(--line); background: var(--bg);
+      padding: 10px 12px; resize: none; outline: none; margin-bottom: 10px;
+    }
+    .triage-input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px var(--primary-soft); }
+    .triage-actions { display: flex; gap: 8px; }
+    .triage-actions > * { flex: 1; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      height: calc(var(--nav-h) + var(--sab));
+      padding: 6px 8px var(--sab);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-top: 0.5px solid var(--line);
+      z-index: 40;
+      transition: transform 0.2s ease;
+    }
+    .bottom-nav.kb-hidden { transform: translateY(110%); }
+    .nav-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      color: var(--muted); font-size: 11px; font-weight: 600; position: relative;
+    }
+    .nav-ico-wrap {
+      width: 52px; height: 30px; border-radius: 999px;
+      display: grid; place-items: center; position: relative;
+      transition: background 0.16s ease;
+    }
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn.active .nav-ico-wrap { background: var(--primary-soft); }
+    .nav-badge {
+      position: absolute; top: 1px; right: 4px;
+      min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+      background: var(--rose); color: #fff; font-size: 10px; font-weight: 800;
+      display: grid; place-items: center; border: 1.5px solid #fff;
+    }
+
+    /* Tab 2: Chat */
+    .chat-room-wrap { padding: 10px 14px 8px; background: var(--bg); border-bottom: 0.5px solid var(--line); flex-shrink: 0; }
+    .seg-control {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: #E2E8F0; padding: 3px; border-radius: 12px; gap: 2px;
+    }
+    .seg-btn {
+      height: 34px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--ink-2);
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
+    .chat-thread {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .msg-u {
+      align-self: flex-end; max-width: 84%;
+      background: var(--primary); color: #fff;
+      padding: 10px 14px; border-radius: 18px 18px 6px 18px;
+      font-size: 14.5px; line-height: 1.45; word-break: break-word;
+    }
+    .msg-a {
+      align-self: flex-start; max-width: 94%; width: fit-content;
+      background: var(--card); border: 1px solid var(--line);
+      padding: 12px 14px; border-radius: 18px 18px 18px 6px;
+      font-size: 14.5px; line-height: 1.5; word-break: break-word;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .msg-a-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+    .msg-a table { border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
+    .msg-a th, .msg-a td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; }
+    .msg-a .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+    .msg-a code { background: var(--line-soft); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; font-family: ui-monospace, monospace; }
+    .link-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+      text-decoration: none; margin: 2px 3px 2px 0;
+      background: var(--teal-bg); color: var(--teal-tx); border: 1px solid var(--teal-bd);
+    }
+    .link-pill.is-local { background: var(--blue-bg); color: var(--blue-tx); border-color: var(--blue-bd); }
+    .link-pill.is-ext { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+    .think-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; margin-bottom: 8px;
+      background: var(--line-soft); color: var(--muted); font-size: 12px; font-weight: 600;
+    }
+    .think-body {
+      background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 10px; font-size: 12px; color: var(--muted); margin-bottom: 8px;
+      white-space: pre-wrap; max-height: 180px; overflow-y: auto;
+    }
+    .starter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: center; }
+    .starter-chip {
+      padding: 8px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+      font-size: 13px; font-weight: 600; color: var(--ink-2);
+    }
+    .composer-dock {
+      flex-shrink: 0; background: var(--bg);
+      padding: 8px 12px calc(var(--nav-h) + var(--sab) + 8px);
+      border-top: 0.5px solid var(--line);
+    }
+    .composer-dock.kb-open { padding-bottom: calc(8px + var(--sab)); }
+    .queue-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 12px; margin-bottom: 6px; border-radius: 12px;
+      background: var(--amber-bg); border: 1px solid var(--amber-bd);
+      color: var(--amber-tx); font-size: 12.5px; font-weight: 600;
+    }
+    .composer-box {
+      display: flex; align-items: flex-end; gap: 6px;
+      background: #fff; border: 1px solid #CBD5E1; border-radius: 24px;
+      padding: 5px 6px 5px 6px;
+    }
+    .composer-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+    .composer-box textarea {
+      flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+      resize: none; min-height: 36px; max-height: 112px; padding: 7px 4px; line-height: 1.4;
+    }
+    .c-btn {
+      width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0;
+      display: grid; place-items: center;
+    }
+    .c-btn.attach { color: var(--muted); }
+    .c-btn.zap { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-bd); }
+    .c-btn.zap.on { background: var(--amber); color: #fff; border-color: var(--amber); }
+    .c-btn.send { background: var(--primary); color: #fff; }
+    .c-btn.stop { background: var(--rose); color: #fff; }
+    .attach-prev { display: flex; gap: 8px; padding: 4px 6px 8px; overflow-x: auto; }
+    .attach-item { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); flex-shrink: 0; }
+    .attach-item img { width: 100%; height: 100%; object-fit: cover; }
+    .attach-x { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 99px; background: rgba(15,23,42,0.75); color: #fff; font-size: 11px; display: grid; place-items: center; }
+
+    /* Tab 3: Tasks */
+    .filter-strip {
+      display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; padding: 10px 0 6px;
+    }
+    .filter-strip::-webkit-scrollbar { display: none; }
+    .f-chip {
+      flex-shrink: 0; height: 34px; padding: 0 12px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--line);
+      font-size: 13px; font-weight: 600; color: var(--ink-2);
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .f-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .f-chip.active .dot { background: #fff !important; }
+    .feat-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      overflow: hidden; margin-bottom: 12px;
+    }
+    .feat-head {
+      padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; text-align: left; background: #F8FAFC;
+    }
+    .feat-name { font-size: 15px; font-weight: 800; color: var(--ink); }
+    .feat-bar { height: 4px; border-radius: 99px; background: #E2E8F0; overflow: hidden; margin-top: 6px; }
+    .feat-bar > div { height: 100%; border-radius: 99px; }
+    .task-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 14px; width: 100%; text-align: left;
+      border-top: 1px solid var(--line-soft);
+    }
+    .task-row-title { font-size: 14.5px; font-weight: 600; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .task-row-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .stage-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .search-input {
+      width: 100%; height: 40px; border-radius: 12px;
+      border: 1px solid var(--line); background: var(--card);
+      padding: 0 12px; outline: none; margin-top: 10px;
+    }
+    .search-input:focus { border-color: var(--primary); }
+
+    /* Bottom Sheet */
+    .scrim {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.42);
+      z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+    }
+    .scrim.open { opacity: 1; pointer-events: auto; }
+    .sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+      max-height: 92dvh; display: flex; flex-direction: column;
+      background: #fff; border-radius: 24px 24px 0 0;
+      box-shadow: 0 -8px 32px rgba(15,23,42,0.16);
+      transform: translateY(105%); transition: transform 0.28s cubic-bezier(0.32,0.72,0,1);
+    }
+    .sheet.open { transform: translateY(0); }
+    .sheet-grab { width: 38px; height: 5px; border-radius: 99px; background: #CBD5E1; margin: 10px auto 6px; flex-shrink: 0; }
+    .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 12px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0; }
+    .sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 18px; }
+    .sheet-foot {
+      padding: 10px 16px calc(12px + var(--sab));
+      border-top: 1px solid var(--line-soft); display: flex; gap: 8px; flex-shrink: 0;
+      background: #fff;
+    }
+    .carousel {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px;
+      border-radius: 14px; margin-bottom: 14px; scrollbar-width: none;
+    }
+    .carousel::-webkit-scrollbar { display: none; }
+    .carousel img {
+      scroll-snap-align: center; flex: 0 0 100%; height: 220px;
+      object-fit: contain; background: var(--line-soft); border-radius: 14px; border: 1px solid var(--line);
+    }
+
+    /* Grouped List (More Tab) */
+    .group-list { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
+    .group-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 16px; min-height: 52px; width: 100%; text-align: left;
+      border-top: 1px solid var(--line-soft); font-size: 15px; font-weight: 600;
+    }
+    .group-row:first-child { border-top: 0; }
+
+    /* PIN Lock Screen */
+    #pinScreen {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at 50% 0%, rgba(79,70,229,0.08), transparent 55%), var(--bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: calc(24px + var(--sat)) 24px calc(24px + var(--sab));
+    }
+    .pin-dots { display: flex; gap: 16px; margin: 24px 0 12px; }
+    .pin-dot { width: 14px; height: 14px; border-radius: 999px; background: #CBD5E1; transition: transform 0.12s, background 0.12s; }
+    .pin-dot.filled { background: var(--primary); transform: scale(1.22); }
+    .pin-dot.err { background: var(--rose); }
+    .pin-dots.shake { animation: shake 0.36s ease; }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-10px); } 40%,80% { transform: translateX(10px); } }
+    .pin-err { min-height: 20px; font-size: 13px; font-weight: 600; color: var(--rose-tx); margin-bottom: 18px; text-align: center; }
+    .keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 16px 24px; }
+    .key-btn {
+      width: 72px; height: 72px; border-radius: 999px;
+      background: #fff; border: 1px solid var(--line);
+      font-size: 28px; font-weight: 500; color: var(--ink);
+      display: grid; place-items: center;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .key-btn:active { background: var(--primary-soft); border-color: var(--primary-border); transform: scale(0.92); }
+    .key-btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
+
+    /* Toast */
+    #toast {
+      position: fixed; left: 16px; right: 16px;
+      bottom: calc(var(--nav-h) + var(--sab) + 14px);
+      background: #0F172A; color: #fff;
+      padding: 11px 16px; border-radius: 14px;
+      font-size: 13.5px; font-weight: 600; text-align: center;
+      z-index: 90; opacity: 0; pointer-events: none; transform: translateY(10px);
+      transition: all 0.2s ease; box-shadow: 0 8px 24px rgba(15,23,42,0.22);
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 36px 18px; color: var(--muted); }
+    .empty-t { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+    .empty-s { font-size: 13.5px; margin-bottom: 14px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- PIN Lock Screen -->
+  <div id="pinScreen" class="hidden">
+    <img src="/icons/icon-128.png" width="52" height="52" style="border-radius:14px;margin-bottom:12px;" alt="SCALVIS" />
+    <div style="font-size:20px;font-weight:800;letter-spacing:-0.01em;">Nhập mã PIN</div>
+    <div style="font-size:13px;color:var(--muted);margin-top:4px;">Mở khóa điều khiển SCALVIS</div>
+    <div class="pin-dots" id="pinDots"></div>
+    <div class="pin-err" id="pinErr"></div>
+    <div class="keypad" id="pinKeypad"></div>
+  </div>
+
+  <!-- Main Mobile App -->
+  <div id="app" class="hidden">
+    <header class="top-bar">
+      <div class="top-brand">
+        <img src="/icons/icon-128.png" alt="SCALVIS" />
+        <span>SCALVIS</span>
+      </div>
+      <button class="conn-pill" id="btnRefreshTop" title="Làm mới">
+        <span class="dot" id="connDot" style="background:#0D9488;"></span>
+        <span id="connLabel">Online</span>
+      </button>
+    </header>
+    <div id="offlineBanner" class="offline-banner hidden">
+      <span>Mất kết nối tới máy tính SCALVIS</span>
+      <button id="btnRetryConn" style="color:var(--rose-tx);font-weight:800;">Thử lại</button>
+    </div>
+
+    <!-- Tab 1: Home -->
+    <main id="scrHome" class="screen"></main>
+    <!-- Tab 2: Chat -->
+    <main id="scrChat" class="screen is-chat hidden">
+      <div class="chat-room-wrap">
+        <div class="seg-control" id="roomSeg"></div>
+      </div>
+      <div class="chat-thread" id="chatThread"></div>
+      <div class="composer-dock" id="composerDock">
+        <div id="chatQueueStrip" class="queue-strip hidden"></div>
+        <div id="chatAttachPrev" class="attach-prev hidden"></div>
+        <div class="composer-box">
+          <input type="file" id="chatFileInput" accept="image/*" multiple class="hidden" />
+          <button type="button" class="c-btn attach" id="btnAttach" aria-label="Đính kèm ảnh">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <textarea id="chatInput" rows="1" placeholder="Nhắn cho PM…"></textarea>
+          <button type="button" class="c-btn zap" id="btnZap" aria-label="Gửi bằng model nhẹ">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </button>
+          <button type="button" class="c-btn send" id="btnSend" aria-label="Gửi">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+          </button>
+        </div>
+      </div>
+    </main>
+    <!-- Tab 3: Tasks -->
+    <main id="scrTasks" class="screen hidden"></main>
+    <!-- Tab 4: Inbox (Chờ) -->
+    <main id="scrInbox" class="screen hidden"></main>
+    <!-- Tab 5: More (Thêm) -->
+    <main id="scrMore" class="screen hidden"></main>
+
+    <!-- Fixed 5-Tab Bottom Navigation -->
+    <nav class="bottom-nav" id="bottomNav">
+      <button class="nav-btn active" data-tab="home">
+        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+        <span>Hôm nay</span>
+      </button>
+      <button class="nav-btn" data-tab="chat">
+        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <span>Chat</span>
+      </button>
+      <button class="nav-btn" data-tab="tasks">
+        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10l2.5 2.5L16 7"/></svg></span>
+        <span>Tasks</span>
+      </button>
+      <button class="nav-btn" data-tab="inbox">
+        <span class="nav-ico-wrap">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          <span class="nav-badge hidden" id="inboxBadge">0</span>
+        </span>
+        <span>Chờ</span>
+      </button>
+      <button class="nav-btn" data-tab="more">
+        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></span>
+        <span>Thêm</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bottom Sheet -->
+  <div class="scrim" id="sheetScrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <div id="sheetTitle" style="font-size:17px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+      <button id="sheetClose" style="width:36px;height:36px;border-radius:99px;background:var(--line-soft);font-size:18px;font-weight:600;color:var(--ink-2);">×</button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+    <div class="sheet-foot hidden" id="sheetFoot"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const ROOMS = [
+      { key: 'pm', label: 'PM', full: 'SCALVIS PM', api: '/api/pm/run', hist: '/api/pm/history', avatar: '/avatars/scalvis-pm.jpg' },
+      { key: 'ba', label: 'BA', full: 'SCALVIS BA', api: '/api/ba/run', hist: '/api/ba/history', avatar: '/avatars/scalvis-ba.jpg' },
+      { key: 'dev', label: 'Dev', full: 'SCALVIS DEV', api: '/api/agy/run', hist: '/api/chat/history', avatar: '/avatars/scalvis-dev.jpg' },
+      { key: 'qa', label: 'QA', full: 'SCALVIS QA', api: '/api/qa/run', hist: '/api/qa/history', avatar: '/avatars/scalvis-qa.jpg' },
+      { key: 'ops', label: 'Ops', full: 'SCALVIS OPS', api: '/api/ops/run', hist: '/api/ops/history', avatar: '/avatars/scalvis-ops.svg' }
+    ];
+
+    const st = {
+      tab: 'home',
+      room: 'pm',
+      tasks: [],
+      escalations: [],
+      config: {},
+      remote: {},
+      taskFilter: 'all',
+      hideMain: localStorage.getItem('sm_hide_main') === '1',
+      taskSearch: '',
+      inboxFilter: 'all',
+      collapsedFeats: new Set(),
+      fastMode: false,
+      running: {},       // room -> runId
+      queues: { pm: [], ba: [], dev: [], qa: [], ops: [] },
+      messages: { pm: [], ba: [], dev: [], qa: [], ops: [] },
+      convIds: { pm: '', ba: '', dev: '', qa: '', ops: '' },
+      attached: [],      // [{ url, filePath }]
+      pinInput: '',
+      pinLen: 6,
+      online: true
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    function toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function rewriteLocalUrl(u) {
+      const s = String(u || '');
+      if (!s) return '';
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(s) && !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
+        return s.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${location.hostname}`);
+      }
+      return s;
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      const res = await fetch(path, { credentials: 'same-origin', ...opts, headers });
+      if (res.status === 401 && !path.includes('/api/mobile/')) {
+        showPinScreen();
+        throw new Error('Cần nhập lại mã PIN');
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function stageOf(t) {
+      if (t.status === 'blocked') return { k: 'blocked', lbl: 'Bị chặn', dot: '#E11D48', bg: '#FFF1F2', bd: '#FECDD3', tx: '#BE123C' };
+      if (t.testerStatus === 'rework') return { k: 'blocked', lbl: 'Làm lại', dot: '#E11D48', bg: '#FFF1F2', bd: '#FECDD3', tx: '#BE123C' };
+      if (t.status === 'in_progress') return { k: 'active', lbl: 'Đang làm', dot: '#2563EB', bg: '#EFF6FF', bd: '#BFDBFE', tx: '#1D4ED8' };
+      if (t.status === 'todo') return { k: 'active', lbl: 'Todo', dot: '#64748B', bg: '#F1F5F9', bd: '#CBD5E1', tx: '#475569' };
+      if (t.status === 'testing' || t.status === 'staging_verified') return { k: 'testing', lbl: t.status === 'staging_verified' ? 'Staging OK' : 'Testing', dot: '#0891B2', bg: '#ECFEFF', bd: '#A5F3FC', tx: '#0E7490' };
+      if (t.mergedToMain) return { k: 'main', lbl: 'Đã lên main', dot: '#0D9488', bg: '#F0FDFA', bd: '#99F6E4', tx: '#0F766E' };
+      if (t.testerApproved) return { k: 'approved', lbl: 'Sẵn sàng PR', dot: '#4F46E5', bg: '#EEF2FF', bd: '#C7D2FE', tx: '#4338CA' };
+      return { k: 'waiting', lbl: 'Chờ duyệt', dot: '#D97706', bg: '#FFFBEB', bd: '#FDE68A', tx: '#B45309' };
+    }
+
+    function taskTime(t) {
+      const ms = Date.parse(t?.assignedAt || t?.createdAt || t?.updatedAt || '');
+      return Number.isFinite(ms) ? ms : 0;
+    }
+
+    function taskShortDate(t) {
+      const ms = taskTime(t);
+      if (!ms) return '';
+      const d = new Date(ms);
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function fmtTitle(t) {
+      const code = String(t.code || '').toUpperCase();
+      const fc = String(t.featureCode || '').toUpperCase();
+      let body = String(t.title || '').replace(/^(\[[^\]]+\]\s*)+/, '').trim();
+      if (fc) body = body.replace(new RegExp(`^${fc}\\s*[:\\-–—]\\s*`, 'i'), '').trim();
+      return `${code}${fc ? ` (${fc})` : ''}: ${body || t.title}`;
+    }
+
+    function fmtMd(raw) {
+      let s = esc(String(raw || '').split('---DETAILS---')[0].trim());
+      s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, lbl, url) => {
+        const fixed = rewriteLocalUrl(url);
+        const cls = /staging|test-membership/i.test(lbl + url) ? 'link-pill' : (/localhost|:\d{4}/i.test(lbl + url) ? 'link-pill is-local' : 'link-pill is-ext');
+        return `<a class="${cls}" href="${fixed}" target="_blank" rel="noopener">${lbl} ↗</a>`;
+      });
+      // Simple markdown tables
+      const lines = s.split('\n');
+      const out = [];
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
+          const split = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+          const hdr = split(lines[i]).map((h) => `<th>${h}</th>`).join('');
+          const rows = [];
+          for (i += 2; i < lines.length && lines[i].includes('|'); i++) {
+            rows.push(`<tr>${split(lines[i]).map((c) => `<td>${c}</td>`).join('')}</tr>`);
+          }
+          i--;
+          out.push(`<div class="tbl-wrap"><table><thead><tr>${hdr}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
+        } else {
+          out.push(lines[i]);
+        }
+      }
+      return out.join('<br/>');
+    }
+
+    function prCards() {
+      const byFc = new Map();
+      for (const t of st.tasks) {
+        const fc = String(t.featureCode || '').trim().toUpperCase();
+        if (!fc || t.mergedToMain) continue;
+        if (!byFc.has(fc)) byFc.set(fc, []);
+        byFc.get(fc).push(t);
+      }
+      const existing = st.config?.featurePrs || {};
+      const out = [];
+      for (const [fc, list] of byFc.entries()) {
+        if (existing[fc]?.url) continue;
+        if (list.some((t) => t.testerStatus === 'rework')) continue;
+        if (!list.every((t) => t.status === 'done' || (t.status === 'staging_verified' && t.qaVerdict === 'pass'))) continue;
+        const br = st.config?.featureBranches?.[fc] || list.find((t) => t.branchName)?.branchName || '';
+        if (!br || /^(main|master|develop)$/i.test(br)) continue;
+        const checked = list.filter((t) => t.testerApproved).length;
+        out.push({ fc, branch: br, list, checked, ready: checked === list.length });
+      }
+      return out.sort((a, b) => Number(b.ready) - Number(a.ready));
+    }
+
+    /* ---- Bottom Sheet ---- */
+    function openSheet(title, bodyHtml, footHtml = '') {
+      $('sheetTitle').textContent = title;
+      $('sheetBody').innerHTML = bodyHtml;
+      const foot = $('sheetFoot');
+      if (footHtml) { foot.innerHTML = footHtml; foot.classList.remove('hidden'); }
+      else { foot.innerHTML = ''; foot.classList.add('hidden'); }
+      $('sheetScrim').classList.add('open');
+      $('sheet').classList.add('open');
+    }
+    function closeSheet() {
+      $('sheetScrim').classList.remove('open');
+      $('sheet').classList.remove('open');
+    }
+    $('sheetScrim').onclick = closeSheet;
+    $('sheetClose').onclick = closeSheet;
+
+    /* ---- PIN Lock Screen ---- */
+    function renderPinKeypad() {
+      const dots = $('pinDots');
+      dots.innerHTML = Array.from({ length: st.pinLen }, (_, i) => `<span class="pin-dot${i < st.pinInput.length ? ' filled' : ''}"></span>`).join('');
+      const kp = $('pinKeypad');
+      if (kp.dataset.ready) return;
+      kp.dataset.ready = '1';
+      const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+      kp.innerHTML = keys.map((k) => {
+        if (!k) return `<button type="button" class="key-btn ghost" disabled></button>`;
+        return `<button type="button" class="key-btn" data-k="${k}">${k}</button>`;
+      }).join('');
+      kp.querySelectorAll('[data-k]').forEach((b) => {
+        b.onclick = async () => {
+          navigator.vibrate?.(10);
+          $('pinErr').textContent = '';
+          const k = b.dataset.k;
+          if (k === '⌫') { st.pinInput = st.pinInput.slice(0, -1); renderPinDots(); return; }
+          if (st.pinInput.length >= st.pinLen) return;
+          st.pinInput += k;
+          renderPinDots();
+          if (st.pinInput.length === st.pinLen) await submitPin();
+        };
+      });
+    }
+    function renderPinDots(err = false) {
+      $('pinDots').querySelectorAll('.pin-dot').forEach((d, i) => {
+        d.classList.toggle('filled', !err && i < st.pinInput.length);
+        d.classList.toggle('err', err);
+      });
+    }
+    async function submitPin() {
+      try {
+        await api('/api/mobile/login', { method: 'POST', body: JSON.stringify({ pin: st.pinInput }) });
+        st.pinInput = '';
+        $('pinScreen').classList.add('hidden');
+        $('app').classList.remove('hidden');
+        await bootstrapApp();
+      } catch (err) {
+        navigator.vibrate?.([30, 40, 30]);
+        renderPinDots(true);
+        $('pinDots').classList.add('shake');
+        $('pinErr').textContent = err.message;
+        setTimeout(() => {
+          $('pinDots').classList.remove('shake');
+          st.pinInput = '';
+          renderPinDots(false);
+        }, 480);
+      }
+    }
+    function showPinScreen() {
+      $('app').classList.add('hidden');
+      $('pinScreen').classList.remove('hidden');
+      renderPinKeypad();
+    }
+
+    /* ---- Tab Switching ---- */
+    function switchTab(tab) {
+      st.tab = tab;
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      ['home', 'chat', 'tasks', 'inbox', 'more'].forEach((t) => {
+        $('scr' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+      });
+      renderCurrent();
+    }
+    document.querySelectorAll('.nav-btn').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
+
+    /* ---- Data Loading ---- */
+    async function refreshData() {
+      try {
+        const [tRes, eRes, cRes] = await Promise.all([
+          api('/api/tasks'),
+          api('/api/escalations'),
+          api('/api/config')
+        ]);
+        st.tasks = Array.isArray(tRes?.tasks) ? tRes.tasks : [];
+        st.escalations = Array.isArray(eRes?.items) ? eRes.items : [];
+        st.config = cRes || {};
+        st.online = true;
+        $('offlineBanner').classList.add('hidden');
+        const isTs = /^100\./.test(location.hostname) || /\.ts\.net$/.test(location.hostname);
+        $('connDot').style.background = isTs ? '#2563EB' : '#0D9488';
+        $('connLabel').textContent = isTs ? 'Tailscale' : (location.hostname === 'localhost' ? 'Local' : 'LAN');
+        updateBadges();
+        renderCurrent();
+      } catch (err) {
+        st.online = false;
+        $('connDot').style.background = '#E11D48';
+        $('connLabel').textContent = 'Offline';
+        $('offlineBanner').classList.remove('hidden');
+      }
+    }
+
+    function updateBadges() {
+      const pendEsc = st.escalations.filter((e) => e.status === 'pending').length;
+      const prs = prCards().filter((p) => p.ready).length;
+      const total = pendEsc + prs;
+      const b = $('inboxBadge');
+      b.textContent = total > 99 ? '99+' : String(total);
+      b.classList.toggle('hidden', total === 0);
+    }
+
+    function renderCurrent() {
+      if (st.tab === 'home') renderHome();
+      else if (st.tab === 'chat') renderChat();
+      else if (st.tab === 'tasks') renderTasks();
+      else if (st.tab === 'inbox') renderInbox();
+      else if (st.tab === 'more') renderMore();
+    }
+
+    /* ---- TAB 1: HOME ---- */
+    function renderHome() {
+      const blocked = st.tasks.filter((t) => t.status === 'blocked' || t.testerStatus === 'rework').length;
+      const waiting = st.tasks.filter((t) => t.status === 'done' && !t.mergedToMain && !t.testerApproved && t.testerStatus !== 'rework').length;
+      const active = st.tasks.filter((t) => t.status === 'in_progress' || t.status === 'todo').length;
+      const prReady = prCards().filter((p) => p.ready).length;
+      const urgents = st.escalations.filter((e) => e.status === 'pending').slice(0, 3);
+      const hr = new Date().getHours();
+      const greet = hr < 12 ? 'Chào buổi sáng, Kiên' : hr < 18 ? 'Chào buổi chiều, Kiên' : 'Chào buổi tối, Kiên';
+
+      $('scrHome').innerHTML = `
+        <h1 class="page-title">${greet}</h1>
+        <p class="page-sub">${st.tasks.length} task · ${st.tasks.filter((t) => t.mergedToMain).length} đã lên main</p>
+
+        <div class="agent-strip">
+          ${ROOMS.map((r) => `
+            <button class="agent-chip" data-jump-room="${r.key}">
+              <span class="agent-ava-wrap">
+                <img class="agent-ava" src="${r.avatar}" alt="${r.label}" />
+                <span class="agent-dot${st.running[r.key] ? ' is-busy' : ''}"></span>
+              </span>
+              <span class="agent-lbl">${r.label}</span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="kpi-grid">
+          <button class="kpi-card" data-kpi="blocked">
+            <div class="kpi-top"><span>Bị chặn</span><span class="dot" style="background:#E11D48;"></span></div>
+            <div class="kpi-val tabnum" style="color:#BE123C;">${blocked}</div>
+          </button>
+          <button class="kpi-card" data-kpi="waiting">
+            <div class="kpi-top"><span>Chờ duyệt</span><span class="dot" style="background:#D97706;"></span></div>
+            <div class="kpi-val tabnum" style="color:#B45309;">${waiting}</div>
+          </button>
+          <button class="kpi-card" data-kpi="active">
+            <div class="kpi-top"><span>Đang làm</span><span class="dot" style="background:#2563EB;"></span></div>
+            <div class="kpi-val tabnum" style="color:#1D4ED8;">${active}</div>
+          </button>
+          <button class="kpi-card" data-kpi="approved">
+            <div class="kpi-top"><span>Sẵn sàng PR</span><span class="dot" style="background:#4F46E5;"></span></div>
+            <div class="kpi-val tabnum" style="color:#4338CA;">${prReady}</div>
+          </button>
+        </div>
+
+        <button class="btn-primary" id="btnHomeSync" style="margin-top:14px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+          Quét icon Discord
+        </button>
+
+        <div class="section-head">
+          <span class="section-title">Cần chốt ngay (${st.escalations.filter((e) => e.status === 'pending').length})</span>
+          <button class="section-link" id="btnHomeToInbox">Xem tất cả →</button>
+        </div>
+
+        ${urgents.length ? urgents.map((e) => `
+          <div class="triage-card ${/block|fail/i.test(e.title || '') ? 'is-rose' : ''}">
+            <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || e.source || 'AI')}</div>
+            <div class="triage-title">${esc(e.title || e.question || 'Cần xác nhận')}</div>
+            <div class="triage-actions">
+              <button class="btn-soft" data-open-inbox>Chốt ngay</button>
+            </div>
+          </div>
+        `).join('') : `
+          <div class="card empty">
+            <div class="empty-t">Mọi thứ đang chạy mượt</div>
+            <div class="empty-s">Không có việc nào đang chờ bạn chốt.</div>
+          </div>
+        `}
+      `;
+
+      $('scrHome').querySelectorAll('[data-jump-room]').forEach((b) => {
+        b.onclick = () => { st.room = b.dataset.jumpRoom; switchTab('chat'); loadRoomHistory(st.room); };
+      });
+      $('scrHome').querySelectorAll('[data-kpi]').forEach((b) => {
+        b.onclick = () => {
+          const k = b.dataset.kpi;
+          if (k === 'approved') switchTab('inbox');
+          else { st.taskFilter = k; switchTab('tasks'); }
+        };
+      });
+      $('btnHomeToInbox').onclick = () => switchTab('inbox');
+      $('scrHome').querySelectorAll('[data-open-inbox]').forEach((b) => { b.onclick = () => switchTab('inbox'); });
+      $('btnHomeSync').onclick = () => syncIcons($('btnHomeSync'));
+    }
+
+    async function syncIcons(btn) {
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang quét…'; }
+      try {
+        const res = await api('/api/tasks/sync-discord-reactions', { method: 'POST', body: JSON.stringify({ deep: true }) });
+        toast(`Quét ${res.checked || 0} task: ${res.approved || 0} duyệt, ${res.rework || 0} làm lại`);
+        await refreshData();
+      } catch (err) {
+        toast(err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Quét icon Discord'; }
+      }
+    }
+
+    /* ---- TAB 2: CHAT ---- */
+    async function loadRoomHistory(roomKey) {
+      const r = ROOMS.find((x) => x.key === roomKey);
+      if (!r || st.messages[roomKey]?.length) return;
+      try {
+        const h = await api(r.hist);
+        if (h?.conversationId) st.convIds[roomKey] = String(h.conversationId);
+        if (h?.html) {
+          const doc = new DOMParser().parseFromString(`<div>${h.html}</div>`, 'text/html');
+          const cards = [...doc.querySelectorAll('.msg-card')].slice(-20);
+          st.messages[roomKey] = cards.map((c) => {
+            const isUser = c.classList.contains('msg-user') || c.classList.contains('user');
+            const body = c.querySelector('.msg-body');
+            const text = (body?.innerText || body?.textContent || '').trim();
+            return { role: isUser ? 'user' : 'ai', text, rawHtml: !isUser && body ? body.innerHTML : '', think: '' };
+          }).filter((m) => m.text || m.rawHtml);
+        }
+      } catch { }
+      if (st.tab === 'chat' && st.room === roomKey) renderChatThread();
+    }
+
+    function renderChat() {
+      const seg = $('roomSeg');
+      seg.innerHTML = ROOMS.map((r) => `
+        <button class="seg-btn${st.room === r.key ? ' active' : ''}" data-r="${r.key}">
+          ${st.running[r.key] ? '<span class="dot" style="width:6px;height:6px;background:#2563EB;"></span>' : ''}
+          ${r.label}
+        </button>
+      `).join('');
+      seg.querySelectorAll('[data-r]').forEach((b) => {
+        b.onclick = () => {
+          st.room = b.dataset.r;
+          renderChat();
+          loadRoomHistory(st.room);
+        };
+      });
+      const rObj = ROOMS.find((x) => x.key === st.room);
+      $('chatInput').placeholder = `Nhắn cho ${rObj?.label || 'AI'}…`;
+      $('btnZap').classList.toggle('on', st.fastMode);
+      const isBusy = Boolean(st.running[st.room]);
+      const sendBtn = $('btnSend');
+      sendBtn.className = `c-btn ${isBusy ? 'stop' : 'send'}`;
+      sendBtn.innerHTML = isBusy
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+        : '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+      const q = st.queues[st.room] || [];
+      const qStrip = $('chatQueueStrip');
+      qStrip.classList.toggle('hidden', !q.length);
+      if (q.length) {
+        qStrip.innerHTML = `<span>${q.length} tin đang chờ gửi</span><button id="btnClearQ" style="color:var(--amber-tx);font-weight:800;">Hủy</button>`;
+        $('btnClearQ').onclick = () => { st.queues[st.room] = []; renderChat(); };
+      }
+      renderAttachPrev();
+      renderChatThread();
+      loadRoomHistory(st.room);
+    }
+
+    function renderChatThread() {
+      const box = $('chatThread');
+      const list = st.messages[st.room] || [];
+      const rObj = ROOMS.find((x) => x.key === st.room);
+      if (!list.length) {
+        box.innerHTML = `
+          <div class="empty" style="margin-top:40px;">
+            <img src="${rObj?.avatar}" width="54" height="54" style="border-radius:99px;border:1px solid var(--line);margin-bottom:10px;" alt="${rObj?.label}" />
+            <div class="empty-t">${rObj?.full}</div>
+            <div class="empty-s">Nhắn trực tiếp hoặc chọn gợi ý nhanh</div>
+            <div class="starter-chips">
+              <button class="starter-chip" data-sp="cho xin link test làm nhanh">Link test Staging</button>
+              <button class="starter-chip" data-sp="tiến độ hiện tại còn bao nhiêu task?">Tiến độ hôm nay</button>
+              <button class="starter-chip" data-sp="task nào đang bị block?">Việc đang block</button>
+            </div>
+          </div>`;
+        box.querySelectorAll('[data-sp]').forEach((b) => {
+          b.onclick = () => sendChatMessage(b.dataset.sp, true);
+        });
+        return;
+      }
+      box.innerHTML = list.map((m, idx) => {
+        if (m.role === 'user') return `<div class="msg-u">${esc(m.text).replace(/\n/g, '<br/>')}</div>`;
+        const body = m.text ? fmtMd(m.text) : (m.streaming ? '<span style="color:var(--muted);">Đang xử lý…</span>' : '');
+        const thinkHtml = m.think
+          ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Chi tiết xử lý'} ▾</button><div class="think-body hidden" id="tkb-${idx}">${esc(m.think)}</div>`
+          : '';
+        return `<div class="msg-a">
+          <div class="msg-a-head"><span>${esc(m.label || rObj?.full)}</span><span>${esc(m.badge || '')}</span></div>
+          ${thinkHtml}
+          <div>${body}</div>
+        </div>`;
+      }).join('');
+      box.querySelectorAll('[data-tk]').forEach((b) => {
+        b.onclick = () => $('tkb-' + b.dataset.tk)?.classList.toggle('hidden');
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderAttachPrev() {
+      const el = $('chatAttachPrev');
+      el.classList.toggle('hidden', !st.attached.length);
+      el.innerHTML = st.attached.map((a, i) => `
+        <div class="attach-item">
+          <img src="${esc(a.url)}" alt="" />
+          <button class="attach-x" data-ax="${i}">×</button>
+        </div>
+      `).join('');
+      el.querySelectorAll('[data-ax]').forEach((b) => {
+        b.onclick = () => { st.attached.splice(Number(b.dataset.ax), 1); renderAttachPrev(); };
+      });
+    }
+
+    $('btnAttach').onclick = () => $('chatFileInput').click();
+    $('chatFileInput').onchange = async (e) => {
+      const files = [...(e.target.files || [])].slice(0, 4);
+      for (const f of files) {
+        const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.readAsDataURL(f); });
+        try {
+          const up = await api('/api/chat-images', { method: 'POST', body: JSON.stringify({ dataUrl, name: f.name }) });
+          if (up?.url) st.attached.push({ url: up.url, filePath: up.path || up.filePath || '' });
+        } catch (err) { toast('Lỗi tải ảnh: ' + err.message); }
+      }
+      e.target.value = '';
+      renderAttachPrev();
+    };
+    $('btnZap').onclick = () => {
+      st.fastMode = !st.fastMode;
+      $('btnZap').classList.toggle('on', st.fastMode);
+      toast(st.fastMode ? '⚡ Model nhẹ: BẬT' : 'Model mặc định');
+    };
+    $('btnSend').onclick = async () => {
+      if (st.running[st.room]) {
+        const rid = st.running[st.room];
+        try { await api('/api/agy/stop', { method: 'POST', body: JSON.stringify({ runId: rid }) }); } catch { }
+        st.running[st.room] = '';
+        renderChat();
+        return;
+      }
+      const inp = $('chatInput');
+      const raw = inp.value.trim();
+      if (!raw && !st.attached.length) return;
+      const imgs = st.attached.splice(0);
+      inp.value = '';
+      inp.style.height = 'auto';
+      renderAttachPrev();
+      const fullPrompt = imgs.length
+        ? `${raw}\n\n[Ảnh đính kèm từ điện thoại]:\n${imgs.map((x, i) => `- Ảnh ${i + 1}: ${x.filePath || x.url}`).join('\n')}`
+        : raw;
+      await sendChatMessage(fullPrompt, st.fastMode, raw || `[${imgs.length} ảnh]`);
+    };
+    $('chatInput').addEventListener('input', (e) => {
+      e.target.style.height = 'auto';
+      e.target.style.height = Math.min(112, e.target.scrollHeight) + 'px';
+    });
+
+    function tryPmFast(text) {
+      const s = String(text || '').trim();
+      if (!s || s.length > 120) return '';
+      if (/\b(sửa|fix|code|tạo|giao|điều phối|chạy|push|pr|merge|deploy|quét|xóa|update|báo|nhắn|verify)\b/i.test(s)) return '';
+      if (/(?:link\s*test|link\s*staging|xin\s*link|staging.*localhost)/i.test(s)) {
+        const picked = st.tasks.filter((t) => !t.mergedToMain && (t.stagingTestUrl || t.localhostTestUrl))
+          .sort((a, b) => taskTime(b) - taskTime(a)).slice(0, 6);
+        if (!picked.length) return '';
+        return 'Link test nhanh (**0 token**):\n\n' + picked.map((t) => {
+          const links = [t.stagingTestUrl ? `[Staging](${t.stagingTestUrl})` : '', t.localhostTestUrl ? `[Local](${t.localhostTestUrl})` : ''].filter(Boolean).join(' ');
+          return `• **${t.code}**: ${links}`;
+        }).join('\n');
+      }
+      if (/(?:tiến độ|còn bao nhiêu|đang block|blocked|tình hình)/i.test(s)) {
+        const open = st.tasks.filter((t) => t.status !== 'done' && t.status !== 'blocked');
+        const blk = st.tasks.filter((t) => t.status === 'blocked');
+        const wait = st.tasks.filter((t) => t.status === 'done' && !t.mergedToMain && !t.testerApproved);
+        return `Tổng quan (**${st.tasks.length}** task · **0 token**):\n• Đang mở: **${open.length}** (${open.map((x) => x.code).join(', ') || '—'})\n• Bị chặn: **${blk.length}** (${blk.map((x) => x.code).join(', ') || '—'})\n• Chờ duyệt ✅: **${wait.length}**`;
+      }
+      return '';
+    }
+
+    async function sendChatMessage(prompt, fast = false, display = '') {
+      const room = st.room;
+      const rObj = ROOMS.find((x) => x.key === room);
+      if (st.running[room]) {
+        st.queues[room].push({ prompt, fast, display: display || prompt });
+        renderChat();
+        toast('Đã xếp hàng chờ gửi');
+        return;
+      }
+      st.messages[room].push({ role: 'user', text: display || prompt });
+      if (room === 'pm') {
+        const instant = tryPmFast(prompt);
+        if (instant) {
+          st.messages[room].push({ role: 'ai', label: 'SCALVIS PM', badge: '0 TOK', text: instant });
+          renderChatThread();
+          return;
+        }
+      }
+      const runId = `m_${room}_${Date.now()}`;
+      st.running[room] = runId;
+      const aiMsg = { role: 'ai', label: fast ? `${rObj.full} · Nhanh` : rObj.full, badge: fast ? '⚡ LIGHT' : 'LIVE', text: '', think: '', streaming: true };
+      st.messages[room].push(aiMsg);
+      renderChat();
+
+      let model = '';
+      if (fast && st.config?.model) model = String(st.config.model).replace(/-(high|xhigh|pro)$/i, '-low');
+      try {
+        const res = await fetch(rObj.api, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            runId, prompt, model, mode: 'auto',
+            conversationId: st.convIds[room] || '',
+            label: aiMsg.label
+          })
+        });
+        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        let lastStep = null;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const parts = buf.split(/\r?\n\r?\n/);
+          buf = parts.pop() || '';
+          for (const chunk of parts) {
+            const lines = chunk.split(/\r?\n/);
+            const evName = (lines.find((l) => l.startsWith('event:')) || '').slice(6).trim() || 'message';
+            const dataLines = lines.filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
+            if (!dataLines.length) continue;
+            try {
+              const ev = JSON.parse(dataLines.join('\n'));
+              if (evName === 'meta' && ev.conversationId) {
+                st.convIds[room] = ev.conversationId;
+              } else if (evName === 'agy_event') {
+                if (ev.conversation_id) st.convIds[room] = ev.conversation_id;
+                if (ev.event === 'step_update' && ev.step_update?.text_delta) {
+                  const si = ev.step_update.step_index;
+                  if (si !== undefined && lastStep !== null && si !== lastStep && aiMsg.text.trim()) {
+                    aiMsg.think += (aiMsg.think ? '\n' : '') + aiMsg.text.trim().slice(0, 220);
+                    aiMsg.text = '';
+                  }
+                  if (si !== undefined) lastStep = si;
+                  aiMsg.text += ev.step_update.text_delta;
+                } else if (ev.event === 'result' && ev.result?.response && !aiMsg.text.trim()) {
+                  aiMsg.text = ev.result.response;
+                } else if (ev.type === 'assistant' && ev.message?.content) {
+                  const txt = Array.isArray(ev.message.content) ? ev.message.content.map((c) => c.text || '').join('') : String(ev.message.content);
+                  if (txt) aiMsg.text += txt;
+                }
+              } else if (evName === 'log' && ev.stream === 'stderr' && ev.text && /Auto-Switch|Short-Circuit|WATCHDOG|Auto-Compact/i.test(ev.text)) {
+                aiMsg.think += (aiMsg.think ? '\n' : '') + ev.text.trim().slice(0, 220);
+              } else if (evName === 'done') {
+                if (ev.conversationId) st.convIds[room] = ev.conversationId;
+                if (ev.response && !aiMsg.text.trim()) aiMsg.text = String(ev.response);
+                if (ev.ok === false && ev.error && !aiMsg.text.trim()) {
+                  aiMsg.badge = 'ERR';
+                  aiMsg.text = 'Lỗi: ' + String(ev.error);
+                }
+              }
+            } catch { }
+          }
+          if (st.tab === 'chat' && st.room === room) renderChatThread();
+        }
+        aiMsg.badge = 'DONE';
+      } catch (err) {
+        aiMsg.badge = 'ERR';
+        aiMsg.text = aiMsg.text || `Lỗi: ${err.message}`;
+      } finally {
+        aiMsg.streaming = false;
+        st.running[room] = '';
+        renderChat();
+        refreshData();
+        const next = st.queues[room].shift();
+        if (next) sendChatMessage(next.prompt, next.fast, next.display);
+      }
+    }
+
+    /* ---- TAB 3: TASKS ---- */
+    function renderTasks() {
+      const cnt = { all: 0, blocked: 0, active: 0, testing: 0, waiting: 0, approved: 0, main: 0 };
+      st.tasks.forEach((t) => { cnt.all++; cnt[stageOf(t).k] = (cnt[stageOf(t).k] || 0) + 1; });
+      const chips = [
+        ['all', 'Tất cả', '#64748B'],
+        ['blocked', 'Bị chặn', '#E11D48'],
+        ['active', 'Đang làm', '#2563EB'],
+        ['testing', 'Testing', '#0891B2'],
+        ['waiting', 'Chờ duyệt', '#D97706'],
+        ['approved', 'Sẵn sàng PR', '#4F46E5'],
+        ['main', 'Đã lên main', '#0D9488']
+      ];
+      const q = st.taskSearch.trim().toLowerCase();
+      const filtered = st.tasks.filter((t) => {
+        if (st.hideMain && t.mergedToMain) return false;
+        if (st.taskFilter !== 'all' && stageOf(t).k !== st.taskFilter) return false;
+        if (q && !`${t.code} ${t.featureCode} ${t.title} ${t.branchName}`.toLowerCase().includes(q)) return false;
+        return true;
+      }).sort((a, b) => taskTime(b) - taskTime(a));
+
+      const byFc = new Map();
+      for (const t of filtered) {
+        const fc = String(t.featureCode || '').trim().toUpperCase() || 'KHÁC';
+        if (!byFc.has(fc)) byFc.set(fc, []);
+        byFc.get(fc).push(t);
+      }
+      const groups = [...byFc.entries()].sort((a, b) => {
+        const am = a[1].every((x) => x.mergedToMain) ? 1 : 0;
+        const bm = b[1].every((x) => x.mergedToMain) ? 1 : 0;
+        if (am !== bm) return am - bm;
+        return Math.max(...b[1].map(taskTime), 0) - Math.max(...a[1].map(taskTime), 0);
+      });
+
+      $('scrTasks').innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <h1 class="page-title">Tasks</h1>
+          <button id="btnHideMain" class="f-chip${st.hideMain ? ' active' : ''}" style="${st.hideMain ? 'background:#0D9488;border-color:#0D9488;' : ''}">${st.hideMain ? 'Đang ẩn main' : 'Ẩn đã lên main'}</button>
+        </div>
+        <input id="taskSearchInp" class="search-input" placeholder="Tìm TASK, feature, nhánh…" value="${esc(st.taskSearch)}" />
+        <div class="filter-strip">
+          ${chips.map(([k, lbl, col]) => `<button class="f-chip${st.taskFilter === k ? ' active' : ''}" data-tf="${k}"><span class="dot" style="background:${col};"></span>${lbl} <span class="tabnum">${cnt[k] || 0}</span></button>`).join('')}
+        </div>
+        <div style="margin-top:8px;">
+          ${groups.length ? groups.map(([fc, list]) => {
+            const mCnt = list.filter((x) => x.mergedToMain).length;
+            const pct = list.length ? Math.round((mCnt / list.length) * 100) : 0;
+            const col = st.collapsedFeats.has(fc);
+            return `<div class="feat-card">
+              <button class="feat-head" data-fc="${esc(fc)}">
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="feat-name">${esc(fc)}</span>
+                    <span class="tabnum" style="font-size:12px;font-weight:700;color:var(--muted);">${mCnt}/${list.length} main</span>
+                  </div>
+                  <div class="feat-bar"><div style="width:${pct}%;background:${pct === 100 ? '#0D9488' : '#4F46E5'};"></div></div>
+                </div>
+                <span style="color:var(--muted);font-size:14px;">${col ? '▸' : '▾'}</span>
+              </button>
+              ${col ? '' : list.map((t) => {
+                const sg = stageOf(t);
+                const imgCnt = (t.screenshotUrls || []).length || (t.screenshotUrl ? 1 : 0);
+                return `<button class="task-row" data-tid="${esc(t.id)}">
+                  <span class="dot" style="width:9px;height:9px;background:${sg.dot};"></span>
+                  <div style="flex:1;min-width:0;">
+                    <div class="task-row-title">${esc(fmtTitle(t))}</div>
+                    <div class="task-row-meta">${esc(sg.lbl)} · ${taskShortDate(t)}${t.branchName ? ` · <span class="mono">${esc(t.branchName)}</span>` : ''}${imgCnt ? ` · ${imgCnt} ảnh` : ''}</div>
+                  </div>
+                  <span style="color:var(--hint);font-size:16px;">›</span>
+                </button>`;
+              }).join('')}
+            </div>`;
+          }).join('') : `<div class="empty"><div class="empty-t">Không có task phù hợp</div><button class="btn-soft" id="btnClrTaskFilter">Xóa bộ lọc</button></div>`}
+        </div>
+      `;
+
+      $('btnHideMain').onclick = () => {
+        st.hideMain = !st.hideMain;
+        localStorage.setItem('sm_hide_main', st.hideMain ? '1' : '0');
+        renderTasks();
+      };
+      $('taskSearchInp').oninput = (e) => { st.taskSearch = e.target.value; renderTasks(); };
+      $('scrTasks').querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => { st.taskFilter = b.dataset.tf; renderTasks(); }; });
+      $('scrTasks').querySelectorAll('[data-fc]').forEach((b) => {
+        b.onclick = () => {
+          const fc = b.dataset.fc;
+          if (st.collapsedFeats.has(fc)) st.collapsedFeats.delete(fc); else st.collapsedFeats.add(fc);
+          renderTasks();
+        };
+      });
+      $('scrTasks').querySelectorAll('[data-tid]').forEach((b) => {
+        b.onclick = () => openTaskSheet(st.tasks.find((x) => x.id === b.dataset.tid));
+      });
+      if ($('btnClrTaskFilter')) $('btnClrTaskFilter').onclick = () => { st.taskFilter = 'all'; st.taskSearch = ''; st.hideMain = false; renderTasks(); };
+    }
+
+    function openTaskSheet(t) {
+      if (!t) return;
+      const sg = stageOf(t);
+      const urls = Array.isArray(t.screenshotUrls) && t.screenshotUrls.length ? t.screenshotUrls : (t.screenshotUrl ? [t.screenshotUrl] : []);
+      const links = [
+        t.stagingTestUrl ? `<a class="link-pill" href="${esc(t.stagingTestUrl)}" target="_blank" rel="noopener">Staging ↗</a>` : '',
+        t.localhostTestUrl ? `<a class="link-pill is-local" href="${esc(rewriteLocalUrl(t.localhostTestUrl))}" target="_blank" rel="noopener">Localhost ↗</a>` : '',
+        t.discordUrl ? `<a class="link-pill is-ext" href="${esc(t.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>` : ''
+      ].filter(Boolean).join('');
+      const body = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <span class="stage-badge" style="background:${sg.bg};color:${sg.tx};border-color:${sg.bd};"><span class="dot" style="background:${sg.dot};"></span>${sg.lbl}</span>
+          ${t.branchName ? `<span class="mono" style="font-size:12px;color:var(--muted);">${esc(t.branchName)}</span>` : ''}
+        </div>
+        ${urls.length ? `<div class="carousel">${urls.map((u) => `<img src="${esc(u)}" alt="" />`).join('')}</div>` : ''}
+        <div style="font-size:15px;font-weight:700;margin-bottom:8px;">${esc(fmtTitle(t))}</div>
+        ${links ? `<div style="margin-bottom:12px;">${links}</div>` : ''}
+        ${t.description ? `<div style="font-size:13.5px;color:var(--ink-2);white-space:pre-wrap;margin-bottom:14px;">${esc(t.description)}</div>` : ''}
+        ${(t.acceptanceCriteria || []).length ? `<div style="font-size:13px;font-weight:700;margin-bottom:6px;">Tiêu chí nghiệm thu</div><ul style="margin:0 0 12px 18px;padding:0;font-size:13.5px;color:var(--ink-2);">${t.acceptanceCriteria.map((c) => `<li style="margin-bottom:4px;">${esc(c)}</li>`).join('')}</ul>` : ''}
+      `;
+      const foot = `
+        <button class="btn-primary" id="shStartDev" style="flex:1.2;">${t.status === 'testing' ? 'QA Verify' : 'Giao Dev làm'}</button>
+        ${!t.mergedToMain && t.status === 'done' ? `<button class="btn-ghost" id="shMarkMain" style="flex:1;">Đã lên main</button>` : ''}
+      `;
+      openSheet(t.code || 'Task', body, foot);
+      $('shStartDev').onclick = () => {
+        closeSheet();
+        st.room = t.status === 'testing' ? 'qa' : 'dev';
+        switchTab('chat');
+        sendChatMessage(`${t.status === 'testing' ? 'Kiểm tra QA' : 'Xử lý task'} ${t.code}: ${t.title}`, false);
+      };
+      if ($('shMarkMain')) $('shMarkMain').onclick = async () => {
+        try {
+          await api('/api/features/mark-merged', { method: 'POST', body: JSON.stringify({ featureCode: t.featureCode, taskIds: [t.id], merged: true }) });
+          toast(`Đã đánh dấu ${t.code} lên main`);
+          closeSheet();
+          await refreshData();
+        } catch (err) { toast(err.message); }
+      };
+    }
+
+    /* ---- TAB 4: INBOX (CHỜ) ---- */
+    function renderInbox() {
+      const escs = st.escalations.filter((e) => e.status === 'pending');
+      const prs = prCards();
+      const showEsc = st.inboxFilter === 'all' || st.inboxFilter === 'esc';
+      const showPr = st.inboxFilter === 'all' || st.inboxFilter === 'pr';
+
+      $('scrInbox').innerHTML = `
+        <h1 class="page-title">Chờ duyệt</h1>
+        <p class="page-sub">${escs.length} câu hỏi · ${prs.length} feature chờ PR</p>
+        <div class="filter-strip">
+          <button class="f-chip${st.inboxFilter === 'all' ? ' active' : ''}" data-if="all">Tất cả (${escs.length + prs.length})</button>
+          <button class="f-chip${st.inboxFilter === 'esc' ? ' active' : ''}" data-if="esc">Cần trả lời (${escs.length})</button>
+          <button class="f-chip${st.inboxFilter === 'pr' ? ' active' : ''}" data-if="pr">Duyệt PR (${prs.length})</button>
+        </div>
+        <div style="margin-top:6px;">
+          ${showEsc ? escs.map((e) => `
+            <div class="triage-card ${/block|fail/i.test(e.title || '') ? 'is-rose' : ''}">
+              <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || e.source || 'AI')}</div>
+              <div class="triage-title">${esc(e.title || 'Cần bạn chốt')}</div>
+              <div class="triage-body">${esc(String(e.question || '').slice(0, 260))}</div>
+              <textarea class="triage-input" id="escInp-${esc(e.id)}" placeholder="Trả lời nhanh để AI làm tiếp…"></textarea>
+              <div class="triage-actions">
+                <button class="btn-primary" style="height:44px;" data-esc-ok="${esc(e.id)}">Chốt & Gửi</button>
+                <button class="btn-ghost" data-esc-ai="${esc(e.id)}">AI tự check</button>
+              </div>
+            </div>
+          `).join('') : ''}
+          ${showPr ? prs.map((p) => `
+            <div class="triage-card is-indigo">
+              <div class="triage-kicker">${esc(p.fc)} · <span class="mono">${esc(p.branch)}</span></div>
+              <div class="triage-title">${p.ready ? `Sẵn sàng tạo PR lên main (${p.list.length}/${p.list.length})` : `Chờ duyệt ✅ (${p.checked}/${p.list.length})`}</div>
+              <div class="triage-actions" style="flex-wrap:wrap;">
+                ${p.ready
+                  ? `<button class="btn-primary" style="height:44px;flex:1.4;" data-pr-ok="${esc(p.fc)}">Duyệt & Tạo PR</button>`
+                  : `<button class="btn-soft" style="flex:1.2;" data-pr-sync="${esc(p.fc)}">Quét icon</button>`}
+                <button class="btn-ghost" data-pr-main="${esc(p.fc)}">Đã lên main</button>
+              </div>
+            </div>
+          `).join('') : ''}
+          ${(!escs.length && !prs.length) ? `<div class="empty"><div class="empty-t">Hộp thư trống</div><div class="empty-s">Không còn câu hỏi hay PR nào chờ duyệt.</div></div>` : ''}
+        </div>
+      `;
+
+      $('scrInbox').querySelectorAll('[data-if]').forEach((b) => { b.onclick = () => { st.inboxFilter = b.dataset.if; renderInbox(); }; });
+      $('scrInbox').querySelectorAll('[data-esc-ok]').forEach((b) => {
+        b.onclick = async () => {
+          const id = b.dataset.escOk;
+          const ans = ($('escInp-' + id)?.value || '').trim();
+          if (!ans) return toast('Nhập câu trả lời trước nhé');
+          try {
+            await api(`/api/escalations/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status: 'resolved', answer: ans }) });
+            toast('Đã chốt trả lời');
+            await refreshData();
+          } catch (err) { toast(err.message); }
+        };
+      });
+      $('scrInbox').querySelectorAll('[data-esc-ai]').forEach((b) => {
+        b.onclick = () => {
+          const e = st.escalations.find((x) => x.id === b.dataset.escAi);
+          st.room = 'pm'; switchTab('chat');
+          sendChatMessage(`Kiểm tra giúp mình escalation này đã chốt được chưa: ${e?.taskCode || ''} ${e?.title || ''}`, true);
+        };
+      });
+      $('scrInbox').querySelectorAll('[data-pr-ok]').forEach((b) => {
+        b.onclick = async () => {
+          const p = prs.find((x) => x.fc === b.dataset.prOk);
+          if (!p) return;
+          b.disabled = true; b.textContent = 'Đang tạo PR…';
+          try {
+            const res = await api('/api/git/ensure-pr', {
+              method: 'POST',
+              body: JSON.stringify({ branch: p.branch, base: 'main', featureCode: p.fc, title: `[${p.fc}] ${p.list[0]?.title || p.branch}` })
+            });
+            toast(`Đã tạo PR: ${res?.pr?.url || 'OK'}`);
+            await refreshData();
+          } catch (err) { toast(err.message); b.disabled = false; b.textContent = 'Duyệt & Tạo PR'; }
+        };
+      });
+      $('scrInbox').querySelectorAll('[data-pr-sync]').forEach((b) => {
+        b.onclick = () => syncIcons(b);
+      });
+      $('scrInbox').querySelectorAll('[data-pr-main]').forEach((b) => {
+        b.onclick = async () => {
+          const p = prs.find((x) => x.fc === b.dataset.prMain);
+          if (!p) return;
+          try {
+            await api('/api/features/mark-merged', { method: 'POST', body: JSON.stringify({ featureCode: p.fc, taskIds: p.list.map((x) => x.id), merged: true }) });
+            toast(`Đã chuyển ${p.fc} sang Đã lên main`);
+            await refreshData();
+          } catch (err) { toast(err.message); }
+        };
+      });
+    }
+
+    /* ---- TAB 5: MORE ---- */
+    function renderMore() {
+      const ra = st.config?.remoteAccess || {};
+      const tsUrls = Array.isArray(ra.tailscaleUrls) ? ra.tailscaleUrls.map((x) => typeof x === 'string' ? x : x.url).filter(Boolean) : [];
+      const lanUrls = Array.isArray(ra.lanUrls) ? ra.lanUrls.map((x) => typeof x === 'string' ? x : x.url).filter(Boolean) : [];
+      const urls = (Array.isArray(ra.urls) && ra.urls.length) ? ra.urls.map((x) => typeof x === 'string' ? x : x.url).filter(Boolean) : [...tsUrls, ...lanUrls];
+      $('scrMore').innerHTML = `
+        <h1 class="page-title">Thêm</h1>
+        <p class="page-sub">Kết nối & thao tác nhanh</p>
+        <div class="group-list" style="margin-top:14px;">
+          <div class="group-row">
+            <span>Kết nối hiện tại</span>
+            <span class="mono" style="font-size:12.5px;color:var(--teal-tx);">${esc(location.host)}</span>
+          </div>
+          ${urls.map((u) => `<button class="group-row" data-copy="${esc(u)}"><span class="mono" style="font-size:12.5px;color:var(--ink-2);">${esc(u)}</span><span style="color:var(--primary);font-size:13px;">Copy</span></button>`).join('')}
+        </div>
+
+        <div class="group-list">
+          <button class="group-row" id="mActSync"><span>Quét icon Discord</span><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActDev"><span>Giao Dev chạy task mở</span><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActQa"><span>Giao QA kiểm tra task Testing</span><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="mActStop" style="color:var(--rose-tx);"><span>Dừng tất cả AI</span><span>■</span></button>
+        </div>
+
+        <div class="group-list">
+          <button class="group-row" id="mActLock"><span>Khóa màn hình (PIN)</span><span style="color:var(--hint);">›</span></button>
+        </div>
+
+        <div class="card" style="padding:14px;font-size:13px;color:var(--muted);">
+          <strong style="color:var(--ink);">Cài như app thật:</strong><br/>
+          • iPhone (Safari): bấm <strong>Chia sẻ</strong> → <strong>Thêm vào MH chính</strong><br/>
+          • Android (Chrome): bấm <strong>⋮</strong> → <strong>Cài đặt ứng dụng</strong>
+        </div>
+      `;
+      $('scrMore').querySelectorAll('[data-copy]').forEach((b) => {
+        b.onclick = () => {
+          navigator.clipboard?.writeText(b.dataset.copy).catch(() => {});
+          toast('Đã copy ' + b.dataset.copy);
+        };
+      });
+      $('mActSync').onclick = () => syncIcons($('mActSync'));
+      $('mActDev').onclick = () => { st.room = 'dev'; switchTab('chat'); sendChatMessage('Kiểm tra và chạy tiếp các task đang mở', false); };
+      $('mActQa').onclick = () => { st.room = 'qa'; switchTab('chat'); sendChatMessage('Kiểm tra các task đang Testing', false); };
+      $('mActStop').onclick = async () => {
+        if (!confirm('Dừng toàn bộ tiến trình AI đang chạy?')) return;
+        try {
+          await api('/api/agy/stop', { method: 'POST', body: JSON.stringify({}) });
+          Object.keys(st.running).forEach((k) => { st.running[k] = ''; });
+          toast('Đã gửi lệnh dừng tất cả');
+          renderCurrent();
+        } catch (err) { toast(err.message); }
+      };
+      $('mActLock').onclick = async () => {
+        await api('/api/mobile/logout', { method: 'POST' }).catch(() => {});
+        showPinScreen();
+      };
+    }
+
+    /* ---- Keyboard / Viewport Handling (iOS Safari PWA) ---- */
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        const kbOpen = window.innerHeight - window.visualViewport.height > 140;
+        $('bottomNav').classList.toggle('kb-hidden', kbOpen && st.tab === 'chat');
+        $('composerDock').classList.toggle('kb-open', kbOpen && st.tab === 'chat');
+      });
+    }
+
+    $('btnRefreshTop').onclick = () => refreshData().then(() => toast('Đã cập nhật'));
+    $('btnRetryConn').onclick = refreshData;
+
+    /* ---- Boot ---- */
+    async function bootstrapApp() {
+      await refreshData();
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('/m/sw.js').catch(() => {});
+      }
+      clearInterval(window._smPoll);
+      window._smPoll = setInterval(() => { if (document.visibilityState === 'visible') refreshData(); }, 15000);
+    }
+
+    (async () => {
+      try {
+        const status = await api('/api/mobile/status');
+        st.remote = status || {};
+        if (status.needsPin) {
+          showPinScreen();
+        } else {
+          $('app').classList.remove('hidden');
+          await bootstrapApp();
+        }
+      } catch {
+        showPinScreen();
+      }
+    })();
+  </script>
+</body>
+</html>
