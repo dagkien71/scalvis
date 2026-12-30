@@ -70,7 +70,7 @@ const stoppedRunIds = new Set()
 const activeRoleRuns = new Map() // role ('pm'|'dev'|'ba'|'qa'|'ops') -> Set<runId>
 const pendingInterAgentByRole = new Map() // role -> Array<() => Promise<void>>
 const syncSubscribers = new Set()
-const SYNC_ROLES = ['pm', 'ba', 'dev', 'qa', 'ops']
+const SYNC_ROLES = ['pm', 'ba', 'dev', 'qa', 'ops', 'lab']
 
 function getLiveAgentsSnapshot() {
   const roles = {}
@@ -88,13 +88,45 @@ function broadcastSync(event, data = {}) {
   }
 }
 
+function sameResolvedPath(a, b) {
+  if (!a || !b) return false
+  const pa = path.resolve(String(a))
+  const pb = path.resolve(String(b))
+  return process.platform === 'win32' ? pa.toLowerCase() === pb.toLowerCase() : pa === pb
+}
+
+function resolveSelfSourceDir(cfg = readConfig()) {
+  const prodPath = String(cfg?.workspacePath || '').trim()
+  const rawDirname = String(__dirname || '').includes('app.asar') ? '' : __dirname
+  const candidates = [
+    cfg?.selfSourceDir,
+    cfg?.updateDistDir ? path.resolve(cfg.updateDistDir, '..') : '',
+    path.join(os.homedir(), 'GitHub', 'scalably', 'scalably-dev-hub'),
+    rawDirname
+  ].filter(Boolean)
+  for (const dir of candidates) {
+    try {
+      const resolved = path.resolve(String(dir).trim())
+      if (sameResolvedPath(resolved, prodPath)) continue
+      const pkgFile = path.join(resolved, 'package.json')
+      const srvFile = path.join(resolved, 'server.mjs')
+      if (!fs.existsSync(pkgFile) || !fs.existsSync(srvFile)) continue
+      const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'))
+      if (pkg?.name && pkg.name !== 'scalvis') continue
+      return resolved
+    } catch { }
+  }
+  return ''
+}
+
 function roleHistoryFilePath(role) {
   const key = String(role || 'dev').toLowerCase()
   const name = key === 'pm' ? 'pm-chat-history.json'
     : key === 'ba' ? 'ba-chat-history.json'
       : key === 'ops' ? 'ops-chat-history.json'
         : key === 'qa' ? 'qa-chat-history.json'
-          : 'chat-history.json'
+          : key === 'lab' ? 'lab-chat-history.json'
+            : 'chat-history.json'
   return path.join(activeDataDir, name)
 }
 
@@ -4171,11 +4203,35 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
   ].join('\n\n')
 }
 
+function buildLabPrompt(cfg, rawPrompt, conversationId = '', selfSourceDir = '') {
+  const prodPath = String(cfg?.workspacePath || '').trim() || '(unrelated product repo)'
+  const lines = [
+    '[SCALVIS APP STUDIO · PHÒNG XÂY APP ĐỘC LẬP]',
+    conversationId
+      ? 'Continuing SCALVIS App Studio conversation.'
+      : 'You are working directly with the owner inside SCALVIS App Studio to build, improve, and maintain SCALVIS itself.',
+    'Target repository (ONLY allowed repo): ' + selfSourceDir,
+    '',
+    'HARD ISOLATION RULES (MANDATORY):',
+    '1. Edit/inspect ONLY inside ' + selfSourceDir + '. NEVER read, modify, switch branches, or commit inside ' + prodPath + ' (scalably-membership-web).',
+    '2. NEVER touch live user data files (tasks.json, config.json, escalations.json, knowledge.json). For tests, ALWAYS use temporary isolated userDataDir.',
+    '3. Keep edits minimal and clean, preserve unrelated code/comments, and run npm test in ' + selfSourceDir + ' to verify after code changes.',
+    '4. Do NOT run installer builds or kill the running SCALVIS app unless the user explicitly asks you to build/relaunch.',
+    '5. Reply concisely in Vietnamese with exact file paths, test results, and clickable Markdown links.'
+  ]
+  return [
+    UNTRUSTED_RULE,
+    lines.join('\n'),
+    '[USER REQUEST — SCALVIS APP STUDIO]\n' + rawPrompt
+  ].join('\n\n')
+}
+
 function roleHistoryPath(role) {
   if (role === 'pm') return path.join(activeDataDir, 'pm-chat-history.json')
   if (role === 'ba') return path.join(activeDataDir, 'ba-chat-history.json')
   if (role === 'qa') return path.join(activeDataDir, 'qa-chat-history.json')
   if (role === 'ops') return path.join(activeDataDir, 'ops-chat-history.json')
+  if (role === 'lab') return path.join(activeDataDir, 'lab-chat-history.json')
   return ''
 }
 
@@ -4214,8 +4270,15 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
   const isDev = role === 'dev'
   const runId = String(body.runId || `${role === 'dev' ? 'run' : role}_${Date.now()}`)
   const agyExe = resolveAgyExe(config.agyExePath)
+  const labSourceDir = role === 'lab' ? resolveSelfSourceDir(config) : ''
+  if (role === 'lab' && (!labSourceDir || sameResolvedPath(labSourceDir, config.workspacePath))) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'Không tìm thấy source scalably-dev-hub độc lập (tách biệt với scalably-membership-web).'
+    })
+  }
   const rawCwd = body.cwd || config.workspacePath
-  const cwd = rawCwd && fs.existsSync(rawCwd) ? rawCwd : os.homedir()
+  const cwd = role === 'lab' ? labSourceDir : (rawCwd && fs.existsSync(rawCwd) ? rawCwd : os.homedir())
   let activeConfig = config
   let model = body.model || defaultModelFor(activeConfig)
   const mode = body.mode || activeConfig.defaultMode || 'auto'
@@ -4285,22 +4348,24 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
     return
   }
 
-  const buildPromptFor = (cfg, convId) => role === 'qa'
-    ? buildQaPrompt(cfg, prompt, convId, targetTaskId, qaPrecheckText)
-    : role === 'ops'
-      ? buildOpsPrompt(cfg, prompt, convId, targetTaskId)
-      : role === 'ba'
-        ? buildBaPrompt(cfg, prompt, convId)
-        : role === 'pm'
-          ? buildPmPrompt(cfg, prompt, convId)
-          : buildScalablyPrompt(cfg, prompt, convId, transcript?.turns || [])
+  const buildPromptFor = (cfg, convId) => role === 'lab'
+    ? buildLabPrompt(cfg, prompt, convId, labSourceDir)
+    : role === 'qa'
+      ? buildQaPrompt(cfg, prompt, convId, targetTaskId, qaPrecheckText)
+      : role === 'ops'
+        ? buildOpsPrompt(cfg, prompt, convId, targetTaskId)
+        : role === 'ba'
+          ? buildBaPrompt(cfg, prompt, convId)
+          : role === 'pm'
+            ? buildPmPrompt(cfg, prompt, convId)
+            : buildScalablyPrompt(cfg, prompt, convId, transcript?.turns || [])
 
   const effectivePrompt = buildPromptFor(activeConfig, conversationId)
   const cacheKey = String(body.cacheKey || '').trim()
   const cacheKind = String(body.cacheKind || '').trim()
   const cacheTitle = String(body.cacheTitle || '').trim()
   const cacheUrl = String(body.cacheUrl || '').trim()
-  const label = String(body.label || (role === 'qa' ? 'SCALVIS QA' : role === 'ops' ? 'SCALVIS OPS' : role === 'ba' ? 'SCALVIS BA' : role === 'pm' ? 'SCALVIS PM' : 'SCALVIS')).slice(0, 120)
+  const label = String(body.label || (role === 'lab' ? 'Xây App' : role === 'qa' ? 'SCALVIS QA' : role === 'ops' ? 'SCALVIS OPS' : role === 'ba' ? 'SCALVIS BA' : role === 'pm' ? 'SCALVIS PM' : 'SCALVIS')).slice(0, 120)
 
   if (isDev) {
     // Persist the user turn and session before spawning so a sudden app close mid-run still leaves
@@ -5535,13 +5600,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/api/app/source-update-status') {
       const cfg = readConfig()
-      const candidates = [
-        cfg.selfSourceDir,
-        cfg.updateDistDir ? path.resolve(cfg.updateDistDir, '..') : '',
-        path.join(os.homedir(), 'GitHub', 'scalably', 'scalably-dev-hub'),
-        __dirname
-      ].filter(Boolean)
-      const sourceDir = candidates.find((d) => fs.existsSync(path.join(d, 'package.json')) && fs.existsSync(path.join(d, 'server.mjs'))) || ''
+      const sourceDir = resolveSelfSourceDir(cfg)
       if (!sourceDir) {
         return sendJson(res, 200, { ok: true, hasUpdate: false, sourceDir: '' })
       }
@@ -5580,13 +5639,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req)
       const installAndRestart = body.installAndRestart !== false
       const cfg = readConfig()
-      const candidates = [
-        cfg.selfSourceDir,
-        cfg.updateDistDir ? path.resolve(cfg.updateDistDir, '..') : '',
-        path.join(os.homedir(), 'GitHub', 'scalably', 'scalably-dev-hub'),
-        __dirname
-      ].filter(Boolean)
-      const sourceDir = candidates.find((d) => fs.existsSync(path.join(d, 'package.json')) && fs.existsSync(path.join(d, 'server.mjs'))) || ''
+      const sourceDir = resolveSelfSourceDir(cfg)
       const send = initSse(res)
       if (!sourceDir) {
         send('done', { ok: false, error: 'Không tìm thấy thư mục source scalably-dev-hub để build.' })
@@ -5787,8 +5840,8 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    if (pathname === '/api/qa/history' || pathname === '/api/ba/history' || pathname === '/api/ops/history' || pathname === '/api/pm/history') {
-      const file = path.join(activeDataDir, pathname === '/api/pm/history' ? 'pm-chat-history.json' : pathname === '/api/ba/history' ? 'ba-chat-history.json' : pathname === '/api/ops/history' ? 'ops-chat-history.json' : 'qa-chat-history.json')
+    if (pathname === '/api/qa/history' || pathname === '/api/ba/history' || pathname === '/api/ops/history' || pathname === '/api/pm/history' || pathname === '/api/lab/history') {
+      const file = path.join(activeDataDir, pathname === '/api/pm/history' ? 'pm-chat-history.json' : pathname === '/api/ba/history' ? 'ba-chat-history.json' : pathname === '/api/ops/history' ? 'ops-chat-history.json' : pathname === '/api/lab/history' ? 'lab-chat-history.json' : 'qa-chat-history.json')
       if (req.method === 'GET') {
         try {
           return sendJson(res, 200, JSON.parse(fs.readFileSync(file, 'utf8')))
@@ -5807,7 +5860,7 @@ const server = http.createServer(async (req, res) => {
           if (nextConvId && prev?.session?.conversationId === nextConvId) existingSession = prev.session
         } catch { }
         const savedAt = new Date().toISOString()
-        const roleKey = pathname === '/api/pm/history' ? 'pm' : pathname === '/api/ba/history' ? 'ba' : pathname === '/api/ops/history' ? 'ops' : 'qa'
+        const roleKey = pathname === '/api/pm/history' ? 'pm' : pathname === '/api/ba/history' ? 'ba' : pathname === '/api/ops/history' ? 'ops' : pathname === '/api/lab/history' ? 'lab' : 'qa'
         writeJsonAtomic(file, {
           html,
           conversationId: nextConvId,
@@ -7647,6 +7700,22 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/ops/run') {
       return await handleAgyRun(req, res, { role: 'ops' })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/lab/info') {
+      const cfg = readConfig()
+      const sourceDir = resolveSelfSourceDir(cfg)
+      return sendJson(res, 200, {
+        ok: true,
+        ready: Boolean(sourceDir),
+        sourceDir,
+        isolatedFrom: String(cfg?.workspacePath || ''),
+        historyFile: 'lab-chat-history.json'
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/lab/run') {
+      return await handleAgyRun(req, res, { role: 'lab' })
     }
 
     if (req.method === 'GET' && pathname === '/api/pm/snapshot') {

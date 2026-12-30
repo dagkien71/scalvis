@@ -184,8 +184,8 @@
 
     /* Chat */
     .chat-room-wrap { padding: 8px 14px 6px; background: var(--bg); border-bottom: 0.5px solid var(--line); flex-shrink: 0; }
-    .seg-control { display: grid; grid-template-columns: repeat(5, 1fr); background: #E2E8F0; padding: 3px; border-radius: 12px; gap: 2px; }
-    .seg-btn { height: 34px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+    .seg-control { display: grid; grid-template-columns: repeat(6, 1fr); background: #E2E8F0; padding: 3px; border-radius: 12px; gap: 2px; }
+    .seg-btn { height: 34px; border-radius: 9px; font-size: 11.5px; font-weight: 700; padding: 0 2px; white-space: nowrap; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
     .seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
     .chat-subbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px 0; font-size: 11.5px; color: var(--muted); }
     #scrChat { background: #FFFFFF; }
@@ -669,7 +669,8 @@
       { key: 'ba', label: 'BA', full: 'SCALVIS BA', api: '/api/ba/run', hist: '/api/ba/history', avatar: '/avatars/scalvis-ba.jpg' },
       { key: 'dev', label: 'Dev', full: 'SCALVIS DEV', api: '/api/agy/run', hist: '/api/chat/history', avatar: '/avatars/scalvis-dev.jpg' },
       { key: 'qa', label: 'QA', full: 'SCALVIS QA', api: '/api/qa/run', hist: '/api/qa/history', avatar: '/avatars/scalvis-qa.jpg' },
-      { key: 'ops', label: 'Ops', full: 'SCALVIS OPS', api: '/api/ops/run', hist: '/api/ops/history', avatar: '/avatars/scalvis-ops.svg' }
+      { key: 'ops', label: 'Ops', full: 'SCALVIS OPS', api: '/api/ops/run', hist: '/api/ops/history', avatar: '/avatars/scalvis-ops.svg' },
+      { key: 'lab', label: 'App', full: 'XÂY APP (SCALVIS)', api: '/api/lab/run', hist: '/api/lab/history', avatar: '/icons/icon-256.png' }
     ];
 
     const st = {
@@ -692,13 +693,14 @@
       knowledgeCount: 0,
       liveRoles: {},
       running: {},
-      queues: { pm: [], ba: [], dev: [], qa: [], ops: [] },
-      messages: { pm: [], ba: [], dev: [], qa: [], ops: [] },
-      drafts: { pm: '', ba: '', dev: '', qa: '', ops: '' },
+      queues: { pm: [], ba: [], dev: [], qa: [], ops: [], lab: [] },
+      messages: { pm: [], ba: [], dev: [], qa: [], ops: [], lab: [] },
+      drafts: { pm: '', ba: '', dev: '', qa: '', ops: '', lab: '' },
       escDrafts: {},
-      histLoaded: { pm: false, ba: false, dev: false, qa: false, ops: false },
+      histLoaded: { pm: false, ba: false, dev: false, qa: false, ops: false, lab: false },
       openThinks: new Set(),
-      convIds: { pm: '', ba: '', dev: '', qa: '', ops: '' },
+      convIds: { pm: '', ba: '', dev: '', qa: '', ops: '', lab: '' },
+      labInfo: null,
       attached: [],
       taskFilter: 'all',
       hideMain: localStorage.getItem('sm_hide_main') === '1',
@@ -1346,8 +1348,15 @@
       });
       const rObj = ROOMS.find((x) => x.key === st.room);
       const mdl = activeModelId() || 'Mặc định';
+      if (st.room === 'lab' && !st.labInfo) {
+        api('/api/lab/info').then((d) => { st.labInfo = d; if (st.room === 'lab') renderChat(); }).catch(() => {});
+      }
+      const labTag = st.room === 'lab'
+        ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#4338CA;background:#EEF2FF;border:1px solid #C7D2FE;padding:2px 8px;border-radius:99px;">Tách biệt membership-web</span>'
+        : '';
       $('chatSubBar').innerHTML = `
         <button type="button" id="btnChatModelJump" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--ink-2);">${I.cpu(13)}<span>${esc((st.config?.agentEngine || 'agy').toUpperCase())} · ${esc(mdl.split('/').pop())}</span></button>
+        ${labTag}
         <button type="button" id="btnChatResetRoom" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--primary);">${I.refresh(13)}<span>Phiên mới</span></button>
       `;
       $('btnChatModelJump').onclick = () => { st.settingsSub = 'ai'; switchTab('settings'); };
@@ -1392,12 +1401,14 @@
               ? [['Kiểm tra task mở', 'kiểm tra các task đang todo hoặc in_progress và đề xuất bước tiếp'], ['Tóm tắt git', 'kiểm tra nhánh hiện tại và các commit chưa lên develop']]
               : st.room === 'qa'
                 ? [['Verify task Testing', 'kiểm tra các task đang ở trạng thái testing'], ['Rà task FAIL', 'kiểm tra các task QA FAIL hoặc đang làm lại']]
-                : [['Check Staging', 'kiểm tra tình trạng Staging và các task chờ thả icon'], ['Quét icon bù', 'đối chiếu các task đã deploy nhưng chưa có icon duyệt']];
+                : st.room === 'lab'
+                  ? [['Thêm tính năng mới', 'hãy thiết kế và thêm tính năng mới cho SCALVIS (chỉ sửa source scalably-dev-hub): '], ['Sửa UI Mobile /m', 'cải thiện giao diện mobile /m phần: '], ['Chạy test SCALVIS', 'chạy npm test trong scalably-dev-hub và báo kết quả chi tiết']]
+                  : [['Check Staging', 'kiểm tra tình trạng Staging và các task chờ thả icon'], ['Quét icon bù', 'đối chiếu các task đã deploy nhưng chưa có icon duyệt']];
         box.innerHTML = `
           <div class="empty" style="margin-top:34px;">
             <img src="${rObj?.avatar}" width="54" height="54" style="border-radius:99px;border:1px solid var(--line);margin-bottom:10px;" alt="${rObj?.label}" />
             <div class="empty-t">${rObj?.full}</div>
-            <div class="empty-s">Nhắn trực tiếp (đồng bộ 2 chiều với máy tính) hoặc chọn nhanh</div>
+            <div class="empty-s">${st.room === 'lab' ? 'Chỉ sửa source scalably-dev-hub (tách biệt membership-web) · đồng bộ PC ↔ ĐT' : 'Nhắn trực tiếp (đồng bộ 2 chiều với máy tính) hoặc chọn nhanh'}</div>
             <div class="starter-chips">${prompts.map(([lbl, pr]) => `<button class="starter-chip" data-sp="${esc(pr)}">${esc(lbl)}</button>`).join('')}</div>
           </div>`;
         box.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => sendChatMessage(b.dataset.sp, st.fastMode); });

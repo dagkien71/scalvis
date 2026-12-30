@@ -7116,7 +7116,7 @@
     }
 
     /* === Full-Width Containers + Bounded Crisp Chat Bubbles (All 5 Roles) === */
-    #streamBox, #pmStreamBox, #baStreamBox, #qaStreamBox, #opsStreamBox {
+    #streamBox, #pmStreamBox, #baStreamBox, #qaStreamBox, #opsStreamBox, #labStreamBox {
       width: 100% !important;
       max-width: none !important;
       padding: 16px 20px !important;
@@ -7136,7 +7136,8 @@
     #pmStreamBox .msg-card,
     #baStreamBox .msg-card,
     #qaStreamBox .msg-card,
-    #opsStreamBox .msg-card {
+    #opsStreamBox .msg-card,
+    #labStreamBox .msg-card {
       width: fit-content !important;
       max-width: 78% !important;
       align-self: flex-start !important;
@@ -7153,7 +7154,8 @@
     #pmStreamBox .msg-card .msg-body,
     #baStreamBox .msg-card .msg-body,
     #qaStreamBox .msg-card .msg-body,
-    #opsStreamBox .msg-card .msg-body {
+    #opsStreamBox .msg-card .msg-body,
+    #labStreamBox .msg-card .msg-body {
       color: #0F172A;
     }
     #streamBox .msg-card.msg-user,
@@ -7164,7 +7166,9 @@
     #pmStreamBox .msg-card.msg-user,
     #baStreamBox .msg-card.msg-user,
     #qaStreamBox .msg-card.msg-user,
-    #opsStreamBox .msg-card.msg-user {
+    #opsStreamBox .msg-card.msg-user,
+    #labStreamBox .msg-card.lab-msg-user,
+    #labStreamBox .msg-card.msg-user {
       width: fit-content !important;
       max-width: 70% !important;
       align-self: flex-end !important;
@@ -7184,7 +7188,9 @@
     #pmStreamBox .msg-card.msg-user .msg-body,
     #baStreamBox .msg-card.msg-user .msg-body,
     #qaStreamBox .msg-card.msg-user .msg-body,
-    #opsStreamBox .msg-card.msg-user .msg-body {
+    #opsStreamBox .msg-card.msg-user .msg-body,
+    #labStreamBox .msg-card.lab-msg-user .msg-body,
+    #labStreamBox .msg-card.msg-user .msg-body {
       color: #0F172A !important;
     }
     /* Unified Card Header (Dev / PM / BA / QA / Ops) */
@@ -7197,7 +7203,9 @@
     #pmStreamBox .msg-card .msg-head,
     #baStreamBox .msg-card .msg-head,
     #qaStreamBox .msg-card .msg-head,
-    #opsStreamBox .msg-card .msg-head {
+    #opsStreamBox .msg-card .msg-head,
+    #labStreamBox .msg-card .msg-meta,
+    #labStreamBox .msg-card .msg-head {
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
@@ -7314,7 +7322,7 @@
       border-top: 1px solid var(--line);
     }
     .composer-shell, .composer-box,
-    .pm-composer-box, .ba-composer-box, .qa-composer-box, .ops-composer-box {
+    .pm-composer-box, .ba-composer-box, .qa-composer-box, .ops-composer-box, .lab-composer-box {
       width: 100% !important;
       max-width: none !important;
       margin: 0 !important;
@@ -7326,7 +7334,7 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
     }
     .composer-shell:focus-within, .composer-box:focus-within,
-    .pm-composer-box:focus-within, .ba-composer-box:focus-within, .qa-composer-box:focus-within, .ops-composer-box:focus-within {
+    .pm-composer-box:focus-within, .ba-composer-box:focus-within, .qa-composer-box:focus-within, .ops-composer-box:focus-within, .lab-composer-box:focus-within {
       background: #FFFFFF !important;
       border-color: var(--brand) !important;
       box-shadow: 0 4px 16px rgba(54, 73, 155, 0.12) !important;
@@ -10078,6 +10086,11 @@
                 <span>Ops</span>
                 <span class="tab-badge" id="opsTabCount">0</span>
               </button>
+              <button class="view-tab dept-tab" id="tabLabView" title="Xây App · Chat riêng phát triển SCALVIS (tách biệt scalably-membership-web)">
+                <img class="dept-tab-avatar" src="/icons/icon-256.png" alt="Xây App" />
+                <span>Xây App</span>
+                <span class="tab-badge" id="labTabCount" style="display:none;">0</span>
+              </button>
               <span class="sep-v" style="margin:0 4px;height:18px;align-self:center;"></span>
               <button class="view-tab" id="tabTasksView" title="Danh sách Task &amp; Breakdown">Tasks <span class="tab-badge"
                   id="tasksTabCount">0</span></button>
@@ -10729,6 +10742,45 @@
           </div>
         </div>
 
+        <div class="qa-pane" id="labPane">
+          <div class="dev-toolbar" id="labToolbar">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <img class="dept-toolbar-avatar" src="/icons/icon-256.png" alt="Xây App" />
+              <div style="min-width:0;">
+                <div style="font-size:13.5px;font-weight:700;color:#4338CA;">Xây App · SCALVIS App Studio</div>
+                <div style="font-size:12px;color:var(--muted);" id="labSourceDesc">Chỉ sửa source scalably-dev-hub — tách biệt hoàn toàn với scalably-membership-web</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              <span class="pill" id="labSourceBadge" style="background:#EEF2FF;color:#4338CA;border-color:#C7D2FE;">Độc lập · scalably-dev-hub</span>
+              <button type="button" class="icon-btn" id="btnLabReset" style="width:30px;height:30px;border:1px solid var(--line);background:#FFFFFF;" title="Làm mới phiên Xây App">
+                <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="qa-stream" id="labStreamBox">
+            <div class="empty-state" id="labEmptyState">
+              <img class="dept-hero-avatar" src="/icons/icon-256.png" alt="Xây App" />
+              <div class="empty-title" style="font-size:18px;color:#4338CA;">SCALVIS App Studio (Xây App)</div>
+              <div class="ai-status-chip" style="background:#EEF2FF;color:#4338CA;border-color:#C7D2FE;"><span class="dot" style="background:#4F46E5;"></span>PHÒNG RIÊNG · TÁCH BIỆT SCALABLY-MEMBERSHIP-WEB</div>
+              <div class="empty-sub">Trao đổi trực tiếp để nâng cấp app <strong>SCALVIS</strong> (Desktop &amp; Mobile <code>/m</code>) — đồng bộ 2 chiều PC ↔ ĐT, không đụng vào <strong>scalably-membership-web</strong> hay dữ liệu task/Discord thật.</div>
+            </div>
+          </div>
+          <div class="composer-dock" style="display:block;">
+            <div class="composer-box lab-composer-box">
+              <div class="prompt-row">
+                <span class="prompt-ai-lead" style="color:#4F46E5;" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                </span>
+                <textarea id="labPromptInput" placeholder="Nhắn cho phòng Xây App (VD: thêm tính năng cho /m, sửa UI SCALVIS, chạy npm test)..."></textarea>
+                <button class="btn-fast-send" id="btnLabSendFast" type="button" title="Gửi nhanh bằng model nhẹ (chỉ lượt này · Ctrl+Shift+Enter)"><svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></button>
+                <button class="btn-ai-send" id="btnLabSend" type="button" style="background:linear-gradient(135deg,#4F46E5,#3730A3);">Xây App</button>
+                <button class="btn-chat-stop" id="btnLabStop" type="button" title="Dừng Xây App"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" /></svg> Dừng</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="preview-pane" id="previewPane">
           <div class="preview-bar">
             <span class="pill" id="previewStatusPill"><span class="dot" id="previewStatusDot"></span><span
@@ -11050,6 +11102,8 @@
       qaRunningRunId: null,
       opsConversationId: '',
       opsRunningRunId: null,
+      labConversationId: '',
+      labRunningRunId: null,
       opsAwaitingPushDeploy: localStorage.getItem('scalvis_ops_awaiting_deploy') === '1',
       opsLastPushedAt: Number(localStorage.getItem('scalvis_ops_last_pushed_at') || 0),
       lastDevTaskId: '',
@@ -11690,7 +11744,8 @@
         ba: { label: 'SCALVIS BA', busy: () => Boolean(state.baRunningRunId), save: () => saveBaChatNow() },
         pm: { label: 'SCALVIS PM', busy: () => Boolean(state.pmRunningRunId), save: () => savePmChatNow() },
         qa: { label: 'SCALVIS QA', busy: () => Boolean(state.qaRunningRunId), save: () => saveQaChatNow() },
-        ops: { label: 'SCALVIS OPS', busy: () => Boolean(state.opsRunningRunId), save: () => saveOpsChatNow() }
+        ops: { label: 'SCALVIS OPS', busy: () => Boolean(state.opsRunningRunId), save: () => saveOpsChatNow() },
+        lab: { label: 'Xây App', busy: () => Boolean(state.labRunningRunId), save: () => saveLabChatNow() }
       }[room]
       if (!meta) return
       const note = document.createElement('div')
@@ -11738,6 +11793,9 @@
             ok = Boolean(res?.ok)
           } else if (room === 'ops') {
             const res = await runOpsPrompt(resumePrompt, 'SCALVIS OPS · Tiếp tục', '', { displayPrompt })
+            ok = Boolean(res?.ok)
+          } else if (room === 'lab') {
+            const res = await runLabPrompt(resumePrompt, 'Xây App · Tiếp tục', { displayPrompt })
             ok = Boolean(res?.ok)
           }
         } catch {
@@ -13249,7 +13307,8 @@
             state.baRunningRunId ? 'SCALVIS BA' : '',
             (state.runningRunId || state.stackAutoRunning || state.autoShipRunning) ? 'SCALVIS DEV' : '',
             state.qaRunningRunId ? 'SCALVIS QA' : '',
-            (state.opsRunningRunId || state.deployWatchRunning) ? 'SCALVIS OPS' : ''
+            (state.opsRunningRunId || state.deployWatchRunning) ? 'SCALVIS OPS' : '',
+            state.labRunningRunId ? 'Xây App' : ''
           ].filter(Boolean)
           if (installAndRestart && activeAgents.length) {
             const ok = confirm(`Hiện đang có ${activeAgents.join(', ')} đang chạy dở việc.\n\nNếu Build & Cài lại ngay bây giờ, app sẽ đóng và ngắt ngang phiên chạy đó (sau khi mở lại sẽ tự quét bù tin nhắn Discord bị lỡ).\n\nBạn có chắc muốn tiếp tục không?`)
@@ -15312,6 +15371,7 @@
       await restoreChatHistory()
       await restoreQaChatHistory()
       await restoreOpsChatHistory()
+      await restoreLabChatHistory()
       await restoreBaChatHistory()
       await loadEscalations()
       await loadKnowledge()
@@ -15884,6 +15944,7 @@
       state.baRunningRunId = null
       state.qaRunningRunId = null
       state.opsRunningRunId = null
+      state.labRunningRunId = null
       state.taskJobRunId = null
       if (typeof setQaBusy === 'function') setQaBusy(false)
       if (typeof setOpsBusy === 'function') setOpsBusy(false)
@@ -15925,6 +15986,7 @@
       const isTasks = mode === 'tasks'
       const isQa = mode === 'qa'
       const isOps = mode === 'ops'
+      const isLab = mode === 'lab'
       const isEsc = mode === 'escalations'
       const isPreview = mode === 'preview'
       $('tabHqView').classList.toggle('active', isHq)
@@ -15934,6 +15996,7 @@
       $('tabTasksView').classList.toggle('active', isTasks)
       $('tabQaView').classList.toggle('active', isQa)
       $('tabOpsView').classList.toggle('active', isOps)
+      $('tabLabView')?.classList.toggle('active', isLab)
       $('tabEscalationsView').classList.toggle('active', isEsc)
       $('tabPreviewView').classList.toggle('active', isPreview)
       $('hqPane').classList.toggle('active', isHq)
@@ -15945,6 +16008,7 @@
       $('tasksPane').classList.toggle('active', isTasks)
       $('qaPane').classList.toggle('active', isQa)
       $('opsPane').classList.toggle('active', isOps)
+      $('labPane')?.classList.toggle('active', isLab)
       $('escalationsPane').classList.toggle('active', isEsc)
       $('previewPane').classList.toggle('active', isPreview)
       if (isHq) renderHqDashboard()
@@ -15953,6 +16017,7 @@
       if (isBa) scrollChatToBottom($('baStreamBox'))
       if (isQa) scrollChatToBottom($('qaStreamBox'))
       if (isOps) scrollChatToBottom($('opsStreamBox'))
+      if (isLab) scrollChatToBottom($('labStreamBox'))
       if (isAi && !state.runningRunId) {
         apiJson('/api/chat/history').then((h) => {
           const inner = $('chatInner')
@@ -15980,6 +16045,7 @@
     $('tabTasksView').onclick = () => switchCenterTab('tasks')
     $('tabQaView').onclick = () => switchCenterTab('qa')
     $('tabOpsView').onclick = () => switchCenterTab('ops')
+    $('tabLabView') && ($('tabLabView').onclick = () => switchCenterTab('lab'))
     $('tabEscalationsView').onclick = () => switchCenterTab('escalations')
     $('tabPreviewView').onclick = () => switchCenterTab('preview')
 
@@ -17329,6 +17395,182 @@
       apiJson('/api/ops/history', { method: 'DELETE' }).catch(() => { })
     })
 
+    // ---- Phòng Xây App (SCALVIS App Studio — tách biệt scalably-membership-web) ----
+    const labChatSave = { timer: null, pendingSince: 0, loaded: false }
+    function saveLabChatNow() {
+      clearTimeout(labChatSave.timer)
+      labChatSave.timer = null
+      labChatSave.pendingSince = 0
+      if (!labChatSave.loaded) return
+      const box = $('labStreamBox')
+      if (!box) return
+      const html = [...box.querySelectorAll(':scope > .msg-card')].map((n) => n.outerHTML).join('')
+      apiJson('/api/lab/history', {
+        method: 'PUT',
+        body: JSON.stringify({ html, conversationId: state.labConversationId || '' })
+      }).catch(() => { })
+    }
+    function saveLabChatSoon() {
+      if (!labChatSave.loaded) return
+      clearTimeout(labChatSave.timer)
+      if (!labChatSave.pendingSince) labChatSave.pendingSince = Date.now()
+      labChatSave.timer = setTimeout(saveLabChatNow, Date.now() - labChatSave.pendingSince > 5000 ? 0 : 900)
+    }
+    async function refreshLabIsolationBadge() {
+      try {
+        const info = await apiJson('/api/lab/info')
+        if (info?.sourceDir && $('labSourceDesc')) {
+          $('labSourceDesc').textContent = 'Repo riêng: ' + info.sourceDir + ' (tách biệt ' + (info.isolatedFrom || 'membership-web') + ')'
+        }
+        if ($('labSourceBadge')) {
+          $('labSourceBadge').textContent = info?.ready ? 'Độc lập · scalably-dev-hub' : 'Chưa thấy scalably-dev-hub'
+        }
+      } catch { }
+    }
+    async function restoreLabChatHistory() {
+      refreshLabIsolationBadge()
+      try {
+        const h = await apiJson('/api/lab/history')
+        if (h?.conversationId) state.labConversationId = String(h.conversationId)
+        const box = $('labStreamBox')
+        if (box) {
+          box.querySelectorAll(':scope > .msg-card').forEach((n) => n.remove())
+          if (h?.html) {
+            if ($('labEmptyState')) $('labEmptyState').hidden = true
+            box.insertAdjacentHTML('beforeend', h.html)
+            box.querySelectorAll('.think-panel.active').forEach((p) => {
+              p.classList.remove('active')
+              p.classList.add('err', 'interrupted')
+              const k = p.querySelector('.think-kicker')
+              const n = p.querySelector('.think-now')
+              if (k) k.textContent = 'Bị gián đoạn'
+              if (n) n.textContent = 'Bị ngắt khi đóng hoặc cập nhật app.'
+            })
+            normalizeLegacyThinkPanels(box, { clearActive: true })
+            box.querySelectorAll('.msg-status').forEach((s) => { if (s.textContent.trim() === 'RUN') s.textContent = 'STOP' })
+            attachDepartmentContinueAction('lab', box)
+            scrollChatToBottom(box)
+          } else if ($('labEmptyState')) {
+            $('labEmptyState').hidden = false
+          }
+        }
+      } catch { }
+      labChatSave.loaded = true
+    }
+    function setLabRunningUi(running) {
+      if ($('btnLabSend')) { $('btnLabSend').disabled = running; $('btnLabSend').style.display = running ? 'none' : '' }
+      if ($('btnLabStop')) $('btnLabStop').style.display = running ? 'inline-flex' : 'none'
+      syncLiveAgentIndicators()
+    }
+    function appendLabMessage(role, label, content, isMarkdown = false) {
+      if ($('labEmptyState')) $('labEmptyState').hidden = true
+      const box = $('labStreamBox')
+      const card = document.createElement('div')
+      const isUser = role === 'user'
+      card.className = `msg-card ${isUser ? 'msg-user lab-msg-user' : 'msg-ai lab-msg-bot'}`
+      const labAvatar = isUser
+        ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
+        : '<img class="msg-avatar-mini" src="/icons/icon-256.png" alt="Xây App" />'
+      card.innerHTML = `
+        <div class="msg-head">
+          <span class="qa-actor-badge ${isUser ? 'is-user' : 'is-ops'}">${labAvatar}<span>${escapeHtml(label)}</span></span>
+          <span class="msg-status"></span>
+        </div>
+        <div class="msg-body"></div>
+      `
+      const bodyEl = card.querySelector('.msg-body')
+      const statusEl = card.querySelector('.msg-status')
+      bodyEl.innerHTML = isMarkdown ? formatMarkdown(content || '') : escapeHtml(content || '')
+      box.appendChild(card)
+      box.scrollTop = box.scrollHeight
+      return { card, bodyEl, statusEl }
+    }
+    async function runLabPrompt(promptText, label = 'Xây App', opts = {}) {
+      const cleanPrompt = String(promptText || '').trim()
+      if (!cleanPrompt || state.labRunningRunId) return { ok: false, text: '' }
+      const runId = `lab_${Date.now()}`
+      state.labRunningRunId = runId
+      setLabRunningUi(true)
+      appendLabMessage('user', 'YOU (XÂY APP)', opts.displayPrompt || cleanPrompt, true)
+      const labMsg = appendLabMessage('ai', label, '', false)
+      const think = createThinkPanel(labMsg)
+      saveLabChatNow()
+      let fullText = ''
+      const labStepRef = { step: null }
+      let okOut = false
+      try {
+        await streamSse('/api/lab/run', {
+          runId,
+          label,
+          prompt: cleanPrompt,
+          model: opts.model || $('modelSelect')?.value || '',
+          mode: 'auto',
+          conversationId: state.labConversationId || ''
+        }, {
+          meta: () => { labMsg.statusEl.textContent = 'RUN' },
+          agy_event: (ev) => {
+            if (ev.conversation_id) state.labConversationId = ev.conversation_id
+            think.onEvent(ev)
+            if (ev.event === 'step_update' && ev.step_update?.text_delta) {
+              fullText = applyAgentStepDelta(fullText, ev.step_update.text_delta, labStepRef, ev.step_update.step_index, think)
+              labMsg.bodyEl.innerHTML = formatMarkdown(fullText)
+              $('labStreamBox').scrollTop = $('labStreamBox').scrollHeight
+            } else if (ev.event === 'result' && ev.result?.response && !fullText.trim()) {
+              fullText = ev.result.response
+              labMsg.bodyEl.innerHTML = formatMarkdown(fullText)
+            }
+            saveLabChatSoon()
+          },
+          log: (l) => {
+            if (l.stream === 'stderr' && l.text) { think.log(l.text); saveLabChatSoon() }
+          },
+          done: (d) => {
+            okOut = Boolean(d?.ok)
+            think.finish({ ok: okOut, error: d?.error || '' })
+            labMsg.statusEl.textContent = okOut ? 'DONE' : 'ERR'
+            if (d?.error && !fullText) labMsg.bodyEl.innerHTML = formatMarkdown(`⚠️ ${d.error}`)
+            if (d?.switchedEngine) {
+              apiJson('/api/config').then((cfg) => { state.config = cfg; renderModelDropdowns?.() }).catch(() => { })
+            }
+          }
+        })
+      } catch (err) {
+        think.finish({ ok: false, stopped: err?.name === 'AbortError', error: err?.name === 'AbortError' ? '' : (err?.message || 'Lỗi chạy Xây App') })
+        labMsg.statusEl.textContent = err?.name === 'AbortError' ? 'STOPPED' : 'ERR'
+        if (err?.name !== 'AbortError') labMsg.bodyEl.innerHTML = formatMarkdown(`⚠️ ${err?.message || 'Lỗi chạy Xây App'}`)
+      } finally {
+        state.labRunningRunId = null
+        setLabRunningUi(false)
+        saveLabChatNow()
+        drainNextUserMessage('lab')
+      }
+      return { ok: okOut, text: fullText }
+    }
+    $('btnLabSend')?.addEventListener('click', () => {
+      const inp = $('labPromptInput')
+      const txt = composePromptWithImages('labPromptInput', inp?.value?.trim() || '')
+      if (!txt) return
+      inp.value = ''
+      submitOrQueueUserMessage('lab', txt)
+    })
+    $('labPromptInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        const inp = $('labPromptInput')
+        const txt = composePromptWithImages('labPromptInput', inp?.value?.trim() || '')
+        if (!txt) return
+        inp.value = ''
+        submitOrQueueUserMessage('lab', txt)
+      }
+    })
+    $('btnLabStop')?.addEventListener('click', () => { if (state.labRunningRunId) stopActiveAgent(state.labRunningRunId) })
+    $('btnLabReset')?.addEventListener('click', () => {
+      state.labConversationId = ''
+      if ($('labStreamBox')) $('labStreamBox').querySelectorAll(':scope > .msg-card').forEach((n) => n.remove())
+      if ($('labEmptyState')) $('labEmptyState').hidden = false
+      apiJson('/api/lab/history', { method: 'DELETE' }).catch(() => { })
+    })
+
     let autoDeptTimer = null
     function syncAutoDeptPills() {
       $('lblBaAutoWatch')?.classList.toggle('active', Boolean($('chkBaAutoWatch')?.checked))
@@ -18033,7 +18275,8 @@
       ['pm', 'btnPmSendFast', 'pmPromptInput'],
       ['ba', 'btnBaSendFast', 'baPromptInput'],
       ['qa', 'btnQaSendFast', 'qaPromptInput'],
-      ['ops', 'btnOpsSendFast', 'opsPromptInput']
+      ['ops', 'btnOpsSendFast', 'opsPromptInput'],
+      ['lab', 'btnLabSendFast', 'labPromptInput']
     ].forEach(([room, btnId, inputId]) => {
       const sendFast = async () => {
         const inp = $(inputId)
@@ -18150,7 +18393,7 @@
     function syncFastSendTooltips() {
       const light = resolveLightModelInfo()
       const tip = `Gửi nhanh bằng model nhẹ (${light.label}) · chỉ lượt này · Ctrl+Shift+Enter`
-      for (const id of ['btnSendPromptFast', 'btnPmSendFast', 'btnBaSendFast', 'btnQaSendFast', 'btnOpsSendFast']) {
+      for (const id of ['btnSendPromptFast', 'btnPmSendFast', 'btnBaSendFast', 'btnQaSendFast', 'btnOpsSendFast', 'btnLabSendFast']) {
         const b = $(id)
         if (b) b.title = tip
       }
@@ -18161,9 +18404,10 @@
       pm: { inputId: 'pmPromptInput', isBusy: () => Boolean(state.pmRunningRunId), run: (t, opts = {}) => runPmPrompt(t, opts.fast ? 'SCALVIS PM · Nhanh' : 'SCALVIS PM', opts) },
       ba: { inputId: 'baPromptInput', isBusy: () => Boolean(state.baRunningRunId), run: (t, opts = {}) => runBaPrompt(t, opts.fast ? 'SCALVIS BA · Nhanh' : 'SCALVIS BA', opts) },
       qa: { inputId: 'qaPromptInput', isBusy: () => Boolean(state.qaRunningRunId), run: (t, opts = {}) => runQaPrompt(t, opts.fast ? 'SCALVIS QA · Nhanh' : 'SCALVIS QA', '', '', opts) },
-      ops: { inputId: 'opsPromptInput', isBusy: () => Boolean(state.opsRunningRunId), run: (t, opts = {}) => runOpsPrompt(t, opts.fast ? 'SCALVIS OPS · Nhanh' : 'SCALVIS OPS', '', opts) }
+      ops: { inputId: 'opsPromptInput', isBusy: () => Boolean(state.opsRunningRunId), run: (t, opts = {}) => runOpsPrompt(t, opts.fast ? 'SCALVIS OPS · Nhanh' : 'SCALVIS OPS', '', opts) },
+      lab: { inputId: 'labPromptInput', isBusy: () => Boolean(state.labRunningRunId), run: (t, opts = {}) => runLabPrompt(t, opts.fast ? 'Xây App · Nhanh' : 'Xây App', opts) }
     }
-    const userMessageQueues = { dev: [], pm: [], ba: [], qa: [], ops: [] }
+    const userMessageQueues = { dev: [], pm: [], ba: [], qa: [], ops: [], lab: [] }
 
     function ensureUserQueueBar(room) {
       const meta = USER_QUEUE_ROOM_META[room]
@@ -18398,7 +18642,7 @@
       })
     }
 
-    ;['promptInput', 'pmPromptInput', 'baPromptInput', 'qaPromptInput', 'opsPromptInput', 'hqHoloInput'].forEach(setupChatImagePaste)
+    ;['promptInput', 'pmPromptInput', 'baPromptInput', 'qaPromptInput', 'opsPromptInput', 'labPromptInput', 'hqHoloInput'].forEach(setupChatImagePaste)
 
     // Allow Cmd+V / Ctrl+V pasting an image even if focus is on the chat area outside textarea
     document.addEventListener('paste', async (e) => {
@@ -18421,6 +18665,7 @@
       else if ($('baPane')?.classList.contains('active')) targetId = 'baPromptInput'
       else if ($('qaPane')?.classList.contains('active')) targetId = 'qaPromptInput'
       else if ($('opsPane')?.classList.contains('active')) targetId = 'opsPromptInput'
+      else if ($('labPane')?.classList.contains('active')) targetId = 'labPromptInput'
       else if ($('composerDock')?.style.display === 'none') return
       e.preventDefault()
       for (const f of imgFiles) await uploadAndAttachChatImage(targetId, f)
@@ -20635,7 +20880,7 @@
       let timerTasks = null, timerEsc = null
       const applyLiveRoles = (roles) => {
         if (!roles || typeof roles !== 'object') return
-        const map = { pm: 'tabPm', ba: 'tabBa', dev: 'tabDev', qa: 'tabQa', ops: 'tabOps' }
+        const map = { pm: 'tabPm', ba: 'tabBa', dev: 'tabDev', qa: 'tabQa', ops: 'tabOps', lab: 'tabLabView' }
         for (const [k, id] of Object.entries(map)) {
           const el = $(id) || document.querySelector(`[data-view="${k}"]`)
           if (!el) continue
@@ -20660,6 +20905,7 @@
           else if (role === 'pm' && !state.pmRunningRunId && typeof loadPmHistory === 'function') loadPmHistory()
           else if (role === 'qa' && !state.qaRunningRunId && typeof restoreQaChatHistory === 'function') restoreQaChatHistory()
           else if (role === 'ops' && !state.opsRunningRunId && typeof restoreOpsChatHistory === 'function') restoreOpsChatHistory()
+          else if (role === 'lab' && !state.labRunningRunId && typeof restoreLabChatHistory === 'function') restoreLabChatHistory()
         } catch { }
       }
       ;(async () => {
