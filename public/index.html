@@ -13916,6 +13916,44 @@
             method: 'POST',
             body: JSON.stringify({ dataUrl })
           })
+          if (res?.store) {
+            state.tasksStore = res.store
+          } else {
+            task.screenshotUrl = dataUrl
+          }
+        } catch {
+          task.screenshotUrl = dataUrl
+        }
+        closeModal()
+        renderTasksBoard()
+      }
+
+      const handleImageFile = (file) => {
+        if (!file) return
+        const reader = new FileReader()
+        reader.onload = () => saveDataUrl(String(reader.result || ''))
+        reader.readAsDataURL(file)
+      }
+
+      openModal(
+        `Dán ảnh cho ${escapeHtml(task.code || task.title)}`,
+        `
+          <div id="taskPasteZone" tabindex="0" style="border:2px dashed #94A3B8;border-radius:14px;background:#F8FAFC;padding:34px 20px;text-align:center;cursor:pointer;outline:none;transition:all 0.15s ease;">
+            <div style="width:44px;height:44px;margin:0 auto 10px;border-radius:12px;background:#EEF2FF;color:#36499B;display:grid;place-items:center;">${ICONS.image}</div>
+            <div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:4px;">Bấm <kbd style="padding:2px 7px;border-radius:6px;background:#FFFFFF;border:1px solid #CBD5E1;font-family:monospace;font-size:13px;">⌘V</kbd> để dán ảnh ngay</div>
+            <div style="font-size:13px;color:#64748B;">Hoặc kéo thả ảnh vào vùng này · Hỗ trợ ảnh chụp màn hình &amp; Figma Copy PNG</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9;">
+            <button type="button" class="btn-xs" id="btnPasteZonePickFile">${ICONS.image} Chọn file từ máy</button>
+            <button type="button" class="btn-xs" id="btnPasteZoneCaptureFigma">${ICONS.camera} Capture Figma</button>
+          </div>
+        `,
+        null
+      )
+
+      const zone = $('taskPasteZone')
+      if (!zone) return
+      const onPaste = (e) => {
         const dt = e.clipboardData
         if (!dt) return
         let imgFile = null
