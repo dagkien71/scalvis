@@ -11106,12 +11106,99 @@
     function previousUserPrompt(card) {
       let el = card?.previousElementSibling
       while (el) {
-        if (el.classList?.contains('msg-user')) {
-          return String(el.querySelector('.msg-body')?.innerText || '').trim()
+        const cl = el.classList
+        if (cl?.contains('msg-user') || cl?.contains('user') || cl?.contains('ba-msg-user') || cl?.contains('pm-msg-user') || cl?.contains('qa-msg-user') || cl?.contains('ops-msg-user') || cl?.contains('qa-msg-handoff')) {
+          return String(el.querySelector('.msg-body')?.innerText || el.querySelector('.msg-body')?.textContent || '').trim()
         }
         el = el.previousElementSibling
       }
       return ''
+    }
+
+    // Adds a "Tiếp tục" button on the latest interrupted card in BA / PM / QA / Ops rooms
+    // so users can resume with 1 click after app restart without re-pasting prompts/images.
+    function attachDepartmentContinueAction(room, box) {
+      if (!box) return
+      box.querySelectorAll('.continue-note').forEach((el) => el.remove())
+      const panels = [...box.querySelectorAll('.think-panel.interrupted')]
+      const panel = panels[panels.length - 1]
+      if (!panel) return
+      const card = panel.closest('.msg-card')
+      const original = previousUserPrompt(card)
+      if (!original) return
+      const holder = panel.querySelector('.think-inner')
+      if (!holder) return
+      const meta = {
+        ba: { label: 'SCALVIS BA', busy: () => Boolean(state.baRunningRunId), save: () => saveBaChatNow() },
+        pm: { label: 'SCALVIS PM', busy: () => Boolean(state.pmRunningRunId), save: () => savePmChatNow() },
+        qa: { label: 'SCALVIS QA', busy: () => Boolean(state.qaRunningRunId), save: () => saveQaChatNow() },
+        ops: { label: 'SCALVIS OPS', busy: () => Boolean(state.opsRunningRunId), save: () => saveOpsChatNow() }
+      }[room]
+      if (!meta) return
+      const note = document.createElement('div')
+      note.className = 'think-note continue-note'
+      const text = document.createElement('div')
+      text.textContent = tr(`${meta.label} bị ngắt khi đóng hoặc tải lại app.`, `${meta.label} was interrupted when the app closed or reloaded.`)
+      note.appendChild(text)
+      const bar = document.createElement('div')
+      bar.className = 'think-note-actions'
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'btn-xs btn-primary'
+      btn.textContent = tr('Tiếp tục', 'Continue')
+      btn.onclick = async () => {
+        if (meta.busy()) return
+        btn.disabled = true
+        btn.textContent = tr('Đang tiếp tục…', 'Resuming…')
+        const resumePrompt = [
+          '[TIẾP TỤC CÔNG VIỆC ĐANG LÀM DỞ]',
+          'Lượt chạy trước đã bị ngắt giữa chừng khi ứng dụng đóng hoặc tải lại.',
+          'Hãy tiếp tục hoàn tất phần việc còn dở dang dựa trên yêu cầu ban đầu (không làm lại phần đã xong).',
+          '',
+          'Yêu cầu ban đầu của người dùng:',
+          original.slice(0, 12000)
+        ].join('\n')
+        const displayPrompt = tr('Tiếp tục công việc đang làm dở', 'Resume interrupted task')
+        let ok = false
+        try {
+          if (room === 'ba') {
+            ok = Boolean(await runBaPrompt(resumePrompt, 'SCALVIS BA · Tiếp tục', { displayPrompt }))
+          } else if (room === 'pm') {
+            ok = Boolean(await runPmPrompt(resumePrompt, 'SCALVIS PM · Tiếp tục', { displayPrompt }))
+          } else if (room === 'qa') {
+            const res = await runQaStreamEndpoint({
+              endpoint: '/api/qa/run',
+              prompt: resumePrompt,
+              displayPrompt,
+              userTag: 'YOU → QA',
+              userRole: 'user',
+              aiLabel: 'SCALVIS QA · Tiếp tục',
+              conversationId: state.qaConversationId || '',
+              onConversationId: (id) => { state.qaConversationId = id },
+              precheck: false
+            })
+            ok = Boolean(res?.ok)
+          } else if (room === 'ops') {
+            const res = await runOpsPrompt(resumePrompt, 'SCALVIS OPS · Tiếp tục', '', { displayPrompt })
+            ok = Boolean(res?.ok)
+          }
+        } catch {
+          ok = false
+        }
+        if (ok) {
+          btn.textContent = tr('Đã tiếp tục xong', 'Resumed')
+          text.textContent = tr(`${meta.label} đã được tiếp tục.`, `${meta.label} resumed.`)
+          meta.save()
+        } else if (note.isConnected) {
+          btn.disabled = false
+          btn.textContent = tr('Tiếp tục', 'Continue')
+        }
+      }
+      bar.appendChild(btn)
+      note.appendChild(bar)
+      holder.appendChild(note)
+      if (typeof scrollChatToBottom === 'function') scrollChatToBottom(box)
+      else box.scrollTop = box.scrollHeight
     }
 
     function renderContinueAction(lastRun) {
@@ -13788,86 +13875,6 @@
       const pmBadge = $('pmTabCount')
       if (pmBadge) pmBadge.textContent = String(tasks.filter((t) => t.status !== 'done' && t.status !== 'blocked').length + readyPrCount)
       const opsBadge = $('opsTabCount')
-      if (opsBadge) opsBadge.textContent = String(tasks.filter((t) => (t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done') && t.qaVerdict === 'pass' && !t.discordReacted).length)
-      scheduleAutoDepartmentWorkers()
-
-      document.querySelectorAll('#taskViewToggle [data-tview]').forEach((btn) => {
-      btn.onclick = () => {
-        state.taskViewMode = btn.dataset.tview
-        try { localStorage.setItem('scalvis_task_view', state.taskViewMode) } catch {}
-        renderTasksBoard()
-      }
-    })
-    document.querySelectorAll('#taskFilterGroup [data-tfilter]').forEach((btn) => {
-        const key = btn.dataset.tfilter
-        const labels = { all: 'All', todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
-        btn.innerHTML = `<span class="tf-dot d-${key}"></span>${labels[key]} <span class="tf-cnt">${counts[key] || 0}</span>`
-        btn.classList.toggle('active', state.taskFilter === key)
-      })
-
-      const catMatch = (t, key) => {
-        const cat = String(t.category || '').trim()
-        if (key === 'all') return true
-        return cat.toLowerCase() === key.toLowerCase()
-      }
-      const shortCatLabels = { all: 'All', 'New Design': 'Design', 'Bug UI': 'UI', 'Bug Logic': 'Logic', 'Bug API': 'API' }
-      document.querySelectorAll('#taskCategoryFilterGroup [data-tcfilter]').forEach((btn) => {
-        const key = btn.dataset.tcfilter
-        const n = key === 'all' ? tasks.length : tasks.filter((t) => catMatch(t, key)).length
-        btn.textContent = shortCatLabels[key] || key
-        btn.title = `${key === 'all' ? 'All Types' : key} (${n})`
-        btn.classList.toggle('active', state.taskCategoryFilter === key)
-      })
-
-      const featureMap = new Map()
-      let unassignedOpen = 0
-      let unassignedTotal = 0
-      for (const [k, v] of Object.entries(state.config?.featureBranches || {})) {
-        const fc = String(k || '').trim().toUpperCase()
-        if (fc) featureMap.set(fc, { featureCode: fc, branchName: String(v || ''), open: 0, total: 0 })
-      }
-      for (const t of tasks) {
-        const fc = String(t.featureCode || '').trim().toUpperCase()
-        if (!fc) {
-          unassignedTotal++
-          if (t.status !== 'done') unassignedOpen++
-          continue
-        }
-        if (!featureMap.has(fc)) {
-          featureMap.set(fc, { featureCode: fc, branchName: String(t.branchName || `feat/${fc.toLowerCase()}`), open: 0, total: 0 })
-        }
-        const entry = featureMap.get(fc)
-        entry.total++
-        if (t.status !== 'done') entry.open++
-      }
-      const featureList = [...featureMap.values()].sort((a, b) => (b.open - a.open) || a.featureCode.localeCompare(b.featureCode))
-      const selFeat = featureList.find((f) => f.featureCode === state.taskFeatureFilter)
-      const totalOpen = tasks.filter((t) => t.status !== 'done').length
-      const fBtnLbl = $('featureDropBtnLabel')
-      if (fBtnLbl) {
-        if (selFeat) fBtnLbl.innerHTML = `${ICONS.gitBranch} ${escapeHtml(selFeat.featureCode)} (${selFeat.open}/${selFeat.total})`
-        else if (state.taskFeatureFilter === '__unassigned__') fBtnLbl.textContent = `Khác (${unassignedOpen}/${unassignedTotal})`
-        else fBtnLbl.innerHTML = `${ICONS.clipboard} ${tr('Tất cả', 'All')} (${totalOpen}/${tasks.length})`
-      }
-      const brTag = $('selectedFeatureBranchTag')
-      if (brTag) {
-        if (selFeat?.branchName) {
-          brTag.innerHTML = `${ICONS.gitBranch} ${escapeHtml(selFeat.branchName)}`
-          brTag.style.display = 'inline-block'
-        } else {
-          brTag.style.display = 'none'
-        }
-      }
-
-      const dropList = $('featureDropList')
-      if (dropList) {
-        const q = String($('featureDropSearch')?.value || '').trim().toLowerCase()
-        const matchQ = (f) => !q || f.featureCode.toLowerCase().includes(q) || f.branchName.toLowerCase().includes(q)
-        const activeList = featureList.filter((f) => f.open > 0 && matchQ(f))
-        const doneList = featureList.filter((f) => f.open === 0 && matchQ(f))
-        const renderRow = (f) => `
-          <div class="tb-drop-row ${f.open === 0 ? 'is-done' : ''} ${state.taskFeatureFilter === f.featureCode ? 'active' : ''}" data-pick-feature="${escapeHtml(f.featureCode)}">
-            <div style="min-width:0;flex:1;">
               <div style="font-weight:700;color:#0F172A;display:flex;align-items:center;gap:5px;">
                 <span>${f.open === 0 ? '✓' : '●'} ${escapeHtml(f.featureCode)}</span>
                 <span style="font-weight:600;font-size:11px;color:${f.open ? '#4F46E5' : '#15803D'};">(${f.open}/${f.total})</span>
@@ -15343,6 +15350,7 @@
             if (n) n.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
           normalizeLegacyThinkPanels(box, { clearActive: true })
+          attachDepartmentContinueAction('ba', box)
           box.scrollTop = box.scrollHeight
         }
       } catch { }
@@ -15585,6 +15593,7 @@
           if (empty) empty.style.display = 'none'
           box.insertAdjacentHTML('beforeend', h.html)
           normalizeLegacyThinkPanels(box, { clearActive: true })
+          attachDepartmentContinueAction('pm', box)
           scrollChatToBottom(box)
         }
       } catch { }
@@ -15826,6 +15835,7 @@
           })
           normalizeLegacyThinkPanels(box, { clearActive: true })
           box.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
+          attachDepartmentContinueAction('qa', box)
           box.scrollTop = box.scrollHeight
         }
       } catch { }
@@ -16109,6 +16119,7 @@
           })
           normalizeLegacyThinkPanels(box, { clearActive: true })
           box.querySelectorAll('.msg-status').forEach((s) => { if (s.textContent.trim() === 'RUN') s.textContent = 'STOP' })
+          attachDepartmentContinueAction('ops', box)
           scrollChatToBottom(box)
         }
       } catch { }
