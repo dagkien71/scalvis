@@ -588,6 +588,9 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     testerStatus: String(task?.testerStatus || (task?.testerApproved ? 'approved' : (task?.discordReacted ? 'waiting' : 'none'))),
     testerCheckedAt: String(task?.testerCheckedAt || ''),
     testerNotes: String(task?.testerNotes || ''),
+    mergedToMain: Boolean(task?.mergedToMain),
+    mergedAt: String(task?.mergedAt || ''),
+    mergedNote: String(task?.mergedNote || ''),
     assignedAt: String(task?.assignedAt || extractDiscordAssignedAt(task?.discordUrl, task?.createdAt || '')),
     stagingVerified: Boolean(task?.stagingVerified || task?.status === 'staging_verified'),
     stagingVerifiedAt: String(task?.stagingVerifiedAt || ''),
@@ -2250,7 +2253,7 @@ async function syncTasksDiscordReactions(opts = {}) {
       .filter((t) => {
         const parsed = parseDiscordMessageUrl(t.discordUrl)
         if (!parsed || watcherReactions.has(String(parsed.messageId))) return false
-        if (!idFilter && !opts.includeApproved && t.testerApproved && t.testerStatus === 'approved' && t.status === 'done') return false
+        if (!idFilter && !opts.includeApproved && (t.mergedToMain || (t.testerApproved && t.testerStatus === 'approved' && t.status === 'done'))) return false
         return true
       })
       .sort((a, b) => {
@@ -6368,6 +6371,34 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, featureCode: 'HOTFIX', branchName: hotfixBranch, moved, config: savedCfg, store: savedStore })
     }
 
+    if (req.method === 'POST' && pathname === '/api/features/mark-merged') {
+      const body = await readBody(req)
+      const featureCode = normalizeFeatureCode(body.featureCode)
+      const idFilter = Array.isArray(body.taskIds) && body.taskIds.length ? new Set(body.taskIds.map(String)) : null
+      const merged = body.merged !== false
+      if (!featureCode && !idFilter) return sendJson(res, 400, { error: 'featureCode or taskIds is required' })
+      const nowIso = new Date().toISOString()
+      const note = String(body.note || '').trim()
+      const st = readTasksStore()
+      let updatedCount = 0
+      const nextTasks = (st.tasks || []).map((t) => {
+        const matchId = idFilter ? idFilter.has(String(t.id)) : true
+        const matchFc = featureCode ? normalizeFeatureCode(t.featureCode) === featureCode : true
+        if (!matchId || !matchFc) return t
+        updatedCount++
+        return {
+          ...t,
+          mergedToMain: merged,
+          mergedAt: merged ? (t.mergedAt || nowIso) : '',
+          ...(merged && note ? { mergedNote: note } : {}),
+          ...(merged ? { status: 'done', progress: 100 } : {}),
+          updatedAt: nowIso
+        }
+      })
+      const saved = updatedCount ? writeTasksStore({ ...st, tasks: nextTasks }) : st
+      return sendJson(res, 200, { ok: true, featureCode, merged, updatedCount, store: saved })
+    }
+
     if (req.method === 'POST' && pathname === '/api/features/delete') {
       const body = await readBody(req)
       const featureCode = normalizeFeatureCode(body.featureCode)
@@ -6786,6 +6817,11 @@ const server = http.createServer(async (req, res) => {
         } : {}),
         ...(patch.testerStatus !== undefined ? { testerStatus: String(patch.testerStatus) } : {}),
         ...(patch.testerNotes !== undefined ? { testerNotes: String(patch.testerNotes) } : {}),
+        ...(patch.mergedToMain !== undefined ? {
+          mergedToMain: Boolean(patch.mergedToMain),
+          mergedAt: patch.mergedToMain ? (patch.mergedAt || current.mergedAt || new Date().toISOString()) : '',
+          mergedNote: patch.mergedNote !== undefined ? String(patch.mergedNote) : String(current.mergedNote || '')
+        } : {}),
         ...(patch.stagingVerified !== undefined || patch.status === 'staging_verified'
           ? { stagingVerified: patch.stagingVerified !== undefined ? Boolean(patch.stagingVerified) : true, stagingVerifiedAt: new Date().toISOString() }
           : {}),

@@ -14158,13 +14158,15 @@
           : ((t.qaVerdict === 'pass' || t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done' || t.discordUrl)
             ? `<button type="button" class="task-react-chip is-btn" data-act="ops-check-discord" style="padding:2px 7px;" title="${tr('Kêu AI Ops vào link Discord kiểm tra thả icon chưa & kiểm tra thay đổi đã lên môi trường test chưa', 'Ask AI Ops to check Discord react & verify changes on Staging')}">${haloSvg}</button>`
             : '')
-        const testerChipHtml = t.testerApproved
-          ? `<button type="button" class="task-tester-chip is-approved" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân đã thả ✅ xác nhận xong · bấm để quét lại Discord', 'Tester reacted ✅ approved · click to re-sync Discord'))}">${ICONS.checkCircle} ${tr('Đã check', 'Checked')}</button>`
-          : t.testerStatus === 'rework'
-            ? `<button type="button" class="task-tester-chip is-rework" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân thả 🔄 yêu cầu làm lại · bấm để quét lại Discord', 'Tester reacted 🔄 rework · click to re-sync Discord'))}">${ICONS.refreshCw} ${tr('Làm lại', 'Rework')}</button>`
-            : (t.discordReacted
-              ? `<button type="button" class="task-tester-chip is-waiting" data-act="sync-tester-check" title="${tr('Đã thả 😇, đang chờ chị Vân thả ✅ · bấm để quét icon Discord', 'Dev reacted 😇, waiting for tester ✅ · click to sync Discord')}">${ICONS.clock} ${tr('Chờ duyệt', 'Waiting')}</button>`
-              : '')
+        const testerChipHtml = t.mergedToMain
+          ? `<span class="task-tester-chip is-approved" title="${escapeHtml(t.mergedNote || tr('Đã lên nhánh main', 'Already merged to main'))}">${ICONS.gitBranch} ${tr('Đã lên main', 'On main')}</span>`
+          : t.testerApproved
+            ? `<button type="button" class="task-tester-chip is-approved" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân đã thả ✅ xác nhận xong · bấm để quét lại Discord', 'Tester reacted ✅ approved · click to re-sync Discord'))}">${ICONS.checkCircle} ${tr('Đã check', 'Checked')}</button>`
+            : t.testerStatus === 'rework'
+              ? `<button type="button" class="task-tester-chip is-rework" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân thả 🔄 yêu cầu làm lại · bấm để quét lại Discord', 'Tester reacted 🔄 rework · click to re-sync Discord'))}">${ICONS.refreshCw} ${tr('Làm lại', 'Rework')}</button>`
+              : (t.discordReacted
+                ? `<button type="button" class="task-tester-chip is-waiting" data-act="sync-tester-check" title="${tr('Đã thả 😇, đang chờ chị Vân thả ✅ · bấm để quét icon Discord', 'Dev reacted 😇, waiting for tester ✅ · click to sync Discord')}">${ICONS.clock} ${tr('Chờ duyệt', 'Waiting')}</button>`
+                : '')
         const primaryBtnHtml = t.status === 'testing'
           ? `<button type="button" class="btn-ai-send btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="qa-verify">${ICONS.check} QA Verify</button>`
           : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="pick">${ICONS.play} ${t.status === 'in_progress' ? tr('Tiếp tục', 'Continue') : t.status === 'done' ? tr('Chạy lại', 'Re-run') : tr('Bắt đầu', 'Start')}</button>`
@@ -19280,7 +19282,8 @@
 
       const cards = []
       // 1. Feature / HOTFIX PR cards: strict ✅ Tester Check gate required to enable "Duyệt & Tạo PR"
-      for (const [fc, list] of byFeature.entries()) {
+      for (const [fc, rawList] of byFeature.entries()) {
+        const list = rawList.filter((t) => !t.mergedToMain)
         if (!list.length) continue
         const hasRework = list.some((t) => t.testerStatus === 'rework')
         if (hasRework) continue
@@ -19404,6 +19407,7 @@
                   ${item.allTesterChecked
                     ? `<button type="button" class="pm-approval-btn-primary" style="height:30px;padding:0 12px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
                     : `<button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ cho tất cả task trước khi tạo PR', 'Requires tester ✅ on all tasks before creating PR')}">${ICONS.refreshCw} ${tr('Quét icon', 'Sync')}</button>`}
+                  <button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="mark-merged" title="${tr('Ẩn khỏi khay PR nếu các task này đã lên nhánh main rồi (vẫn giữ lịch sử Done)', 'Hide from PR tray if already merged to main (keeps Done history)')}">${tr('Đã lên main', 'On main')}</button>
                   <button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
                 </div>
               </div>
@@ -19411,6 +19415,19 @@
             `
             row.querySelector('.pm-tray-row-info').onclick = () => row.classList.toggle('is-open')
             row.querySelector('[data-pr-act="snooze"]').onclick = () => { snoozePrFeature(item.fc, item.sig); renderTasksBoard() }
+            row.querySelector('[data-pr-act="mark-merged"]').onclick = async (ev) => {
+              const btn = ev.currentTarget
+              btn.disabled = true
+              try {
+                const res = await apiJson('/api/features/mark-merged', {
+                  method: 'POST',
+                  body: JSON.stringify({ featureCode: item.fc, taskIds: item.list.map((x) => x.id), merged: true })
+                })
+                if (res?.store) state.tasksStore = res.store
+                renderTasksBoard()
+                renderHqDashboard()
+              } catch { btn.disabled = false }
+            }
             if (item.allTesterChecked) {
               row.querySelector('[data-pr-act="approve"]').onclick = (ev) => runApprovePr(item, ev.currentTarget, row)
             } else {
@@ -19470,12 +19487,26 @@
               ${item.allTesterChecked
                 ? `<button type="button" class="pm-approval-btn-primary" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
                 : `<button type="button" class="pm-approval-btn-ghost" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ trước khi tạo PR lên main', 'Requires tester ✅ on all tasks first')}">${ICONS.clock} ${tr(`Chờ duyệt (${item.checkedCount}/${item.list.length}) · Quét lại`, `Waiting (${item.checkedCount}/${item.list.length}) · Sync`)}</button>`}
+              <button type="button" class="pm-approval-btn-ghost" data-pr-act="mark-merged" title="${tr('Ẩn khỏi khay PR nếu các task này đã lên nhánh main rồi (vẫn giữ lịch sử Done)', 'Hide from PR tray if already merged to main (keeps Done history)')}">${tr('Đã lên main', 'On main')}</button>
               <button type="button" class="pm-approval-btn-ghost" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
             </div>
           `
           el.querySelector('[data-pr-act="snooze"]').onclick = () => {
             snoozePrFeature(item.fc, item.sig)
             renderTasksBoard()
+          }
+          el.querySelector('[data-pr-act="mark-merged"]').onclick = async (ev) => {
+            const btn = ev.currentTarget
+            btn.disabled = true
+            try {
+              const res = await apiJson('/api/features/mark-merged', {
+                method: 'POST',
+                body: JSON.stringify({ featureCode: item.fc, taskIds: item.list.map((x) => x.id), merged: true })
+              })
+              if (res?.store) state.tasksStore = res.store
+              renderTasksBoard()
+              renderHqDashboard()
+            } catch { btn.disabled = false }
           }
           const syncBtn = el.querySelector('[data-pr-act="sync-one"]')
           if (syncBtn) syncBtn.onclick = (ev) => syncDiscordReactionsNow(item.list.map((x) => x.id), ev.currentTarget)

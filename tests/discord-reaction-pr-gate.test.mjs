@@ -345,3 +345,35 @@ test('REST sync backfills older DM tasks scrolled past watcher window via Headle
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
+
+test('POST /api/features/mark-merged marks legacy tasks mergedToMain without hiding future tasks in same feature', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-mark-merged-'))
+  const started = await startServer({ port: 0, userDataDir: path.join(root, 'userdata') })
+  try {
+    const page = await (await fetch(`${started.url}/`)).text()
+    const token = page.match(/name="scalvis-token" content="([^"]+)"/)?.[1]
+    const req = async (m, p, body) => {
+      const r = await fetch(`${started.url}${p}`, {
+        method: m,
+        headers: { 'X-Scalvis-Token': token, 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      })
+      return { status: r.status, json: await r.json() }
+    }
+    const oldT = (await req('POST', '/api/tasks', { title: 'Old shipped', featureCode: 'FEAT-004', status: 'done' })).json.task
+    const newT = (await req('POST', '/api/tasks', { title: 'New task', featureCode: 'FEAT-004', status: 'done' })).json.task
+
+    const res = await req('POST', '/api/features/mark-merged', { featureCode: 'FEAT-004', taskIds: [oldT.id], note: 'PR #1534' })
+    assert.equal(res.status, 200)
+    assert.equal(res.json.updatedCount, 1)
+
+    const gotOld = (await req('GET', `/api/tasks/${oldT.id}`)).json.task
+    const gotNew = (await req('GET', `/api/tasks/${newT.id}`)).json.task
+    assert.equal(gotOld.mergedToMain, true)
+    assert.equal(gotOld.mergedNote, 'PR #1534')
+    assert.notEqual(gotNew.mergedToMain, true)
+  } finally {
+    started.server?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+})
