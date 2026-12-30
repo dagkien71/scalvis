@@ -2979,12 +2979,16 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
 }
 
 const RESPONSE_FORMAT_RULE = [
-  '[CLEAR & CONCISE RESPONSE STYLE]',
-  'Reply clearly, directly, and concisely in plain, natural language (matching the user’s language):',
-  '1. Lead with a 1-sentence direct answer/outcome (what is done, or why something is blocked).',
-  '2. Use 2–5 short bullet points with bolded key terms (files, task codes, decisions) — no fluff, no repeating the prompt, no walls of text.',
-  '3. Only if the user needs to decide or provide something, end with 1 short, specific question or action.',
-  '4. Do NOT dump raw logs, full file contents, or long command outputs into the chat unless explicitly asked; if you must include technical details, put them below a single `---DETAILS---` line.'
+  '[CLEAR & CONCISE RESPONSE STYLE — TWO LAYERS]',
+  'Reply clearly, directly, and concisely in natural language (matching the user’s language), with a clean separation between human summary and technical details:',
+  '1. ABOVE `---DETAILS---` (for Kiên — 5-second scan):',
+  '   - Lead with 1 concise outcome line (what is done, passed, failed, or blocked) + 2–5 short bullets or a compact table.',
+  '   - ALWAYS format URLs as short clickable Markdown links: `[Staging](https://...)`, `[Localhost](http://...)`, `[PR #123](https://...)`, `[Discord](https://...)`, `[Figma](https://...)` — NEVER paste long raw URLs.',
+  '   - Keep links to finished/testable pages (`[Staging](...)`) clearly visible and easy to click.',
+  '   - **STRICTLY NO TECHNICAL NOISE ABOVE `---DETAILS---`:** NEVER put commit SHAs (e.g. `cc0cda00a`, `5e5478c5e`), `buildId=...`, internal JSON flags (`alreadyReacted: true`, `queued: true`, `qaVerdict="pass"`, `stagingVerified=true`, `progress=100`), raw logs, or long command outputs in the main summary!',
+  '   - Only if the user needs to decide or provide something, end with 1 short, specific action.',
+  '2. BELOW `---DETAILS---` (auto-collapsed as "▸ Chi tiết kỹ thuật"):',
+  '   - Put ALL commit IDs/hashes, `buildId`, changed files, test/tsc outputs, PR/cherry-pick SHAs, internal flags, and raw logs here.'
 ].join('\n')
 
 function interAgentRule(fromRole = 'QA') {
@@ -3531,7 +3535,7 @@ function buildOpsPrompt(config, rawPrompt, opsConversationId, targetTaskId = '')
   ].filter(Boolean).join('\n\n')
 }
 
-function buildBaPrompt(config, rawPrompt, baConversationId) {
+export function buildBaPrompt(config, rawPrompt, baConversationId) {
   const authHeader = `-Headers @{ 'X-Scalvis-Token'='${API_TOKEN}' }`
   const isHeadless = Boolean(headlessHooks)
   const identity = parseIdentity(config.myIdentity)
@@ -3541,10 +3545,17 @@ function buildBaPrompt(config, rawPrompt, baConversationId) {
   const tasksStore = readTasksStore()
   const allTasks = tasksStore.tasks || []
   const openTasks = allTasks.filter((t) => t.status !== 'done')
-  const doneCount = allTasks.length - openTasks.length
-  const compactTasks = (baConversationId ? openTasks : allTasks)
+  const doneTasks = allTasks.filter((t) => t.status === 'done')
+  const recentDone = [...doneTasks]
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+    .slice(0, 8)
+  const doneCount = doneTasks.length
+  const omittedDone = Math.max(0, doneCount - recentDone.length)
+  const listedTasks = baConversationId ? openTasks : [...openTasks, ...recentDone]
+  const compactTasks = listedTasks
     .map((t) => `- ${t.code} [id: ${t.id}] [${t.status}] (${t.category}) ${t.title}`)
     .join('\n')
+  const doneHint = omittedDone > 0 ? `\n(+${omittedDone} older done tasks omitted — call GET /api/tasks?status=done&compact=1 only if reopening an older task)` : ''
 
   const featureSummary = listFeaturesSummary(config, tasksStore)
   const featureBranchTable = featureSummary.items.length
@@ -3611,7 +3622,7 @@ function buildBaPrompt(config, rawPrompt, baConversationId) {
     RESPONSE_FORMAT_RULE,
     identityRule(identity),
     contacts ? `Discord Channels/DMs:\n${contacts}` : '',
-    compactTasks ? `[CURRENT TASKS BOARD]\n${compactTasks}` : '',
+    compactTasks ? `[CURRENT TASKS BOARD (${openTasks.length} open, ${recentDone.length}/${doneCount} recent done)]\n${compactTasks}${doneHint}` : '',
     baAccess,
     '',
     '[BA REQUEST]',

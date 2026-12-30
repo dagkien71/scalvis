@@ -54,9 +54,9 @@ export function classifyReactionEmoji(rawName) {
 export function isTrivialDiscordChatter(msg) {
   if (!msg || typeof msg !== 'object') return false
   if (Array.isArray(msg.images) && msg.images.length > 0) return false
-  if (msg.replyTo || msg.replyToUrl || msg.replyToId) return false
+  const isReply = Boolean(msg.replyTo || msg.replyToUrl || msg.replyToId)
   const raw = String(msg.text || '').trim()
-  if (!raw) return true
+  if (!raw) return !isReply
   if (/https?:\/\/|\[file:|\[embed:/i.test(raw)) return false
   if (/\b(?:FEAT|CR|REQ|TASK|BUG|PR)[-_]?\d+/i.test(raw)) return false
   // Strip emoji, punctuation, extra whitespace
@@ -66,6 +66,13 @@ export function isTrivialDiscordChatter(msg) {
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
+  const pureCourtesyRe = /^(?:thanks|thank you|thank|tks|thx|ty|cảm ơn|cam on|cám ơn|haha+|hihi+|hehe+|huhu+|lol|lmao)(?:\s+(?:nha|nhé|nhe|ạ|a|ah|à|ơi|oi|anh|chị|chi|c|e|em|bạn|ban|bác|bac|sếp|sep|bro|nhiều|nhieu|nhaaa|nhéeee|lắm|lam|quá|qua|rất|rat|luôn|luon|nha\s+chị|nha\s+anh|nha\s+em|nhé\s+chị|nhé\s+anh|nhé\s+em))*$/i
+  if (isReply) {
+    // On replies, keep meaningful short confirmations like "ok" / "yes" / "được",
+    // and drop ONLY pure gratitude / laugh / emoji-only acks (0 tokens).
+    if (!stripped) return true
+    return stripped.length <= 36 && pureCourtesyRe.test(stripped)
+  }
   if (!stripped) return true // Pure emoji / punctuation
   if (stripped.length > 36) return false
   const ackRe = /^(?:ok+|oke+|okie+|oki+|okela|okay|kk+|k|yes|yep|yup|yeah|ya|no|nope|nah|uh|uhm|um|ừm?|ờ|ồ|à|ạ|dạ|da|vâng|vang|được|duoc|dc|đc|rồi|roi|xong|good|nice|great|cool|awesome|chuẩn|chuan|tuyệt|tuyet|ngon|thanks|thank you|thank|tks|thx|ty|cảm ơn|cam on|cám ơn|haha+|hihi+|hehe+|huhu+|lol|lmao|hi+|hello|hey+|chào|chao|morning|good morning|bye+|pp|see ya|noted|got it|roger|copy)(?:\s+(?:nha|nhé|nhe|ạ|a|ah|à|ơi|oi|anh|chị|chi|c|e|em|bạn|ban|bác|bac|sếp|sep|bro|nhiều|nhieu|nhaaa|nhéeee|vâng|vang|ok+|oke+|dạ|da|rồi|roi|luôn|luon|nha\s+chị|nha\s+anh|nha\s+em|nhé\s+chị|nhé\s+anh|nhé\s+em))*$/i

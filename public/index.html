@@ -7794,6 +7794,57 @@
       color: #64748B;
       font-weight: 600;
     }
+    .msg-card .msg-body a.md-link-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 8px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none !important;
+      background: #EEF2FF;
+      color: #2563EB;
+      border: 1px solid #C7D2FE;
+      vertical-align: baseline;
+      line-height: 1.45;
+      transition: background 0.14s, border-color 0.14s, transform 0.14s;
+    }
+    .msg-card .msg-body a.md-link-pill:hover {
+      background: #DBEAFE;
+      border-color: #60A5FA;
+      transform: translateY(-0.5px);
+    }
+    .msg-card .msg-body a.md-link-pill.is-staging {
+      background: #ECFDF5;
+      color: #047857;
+      border-color: #6EE7B7;
+      box-shadow: 0 1px 2px rgba(5, 150, 105, 0.12);
+    }
+    .msg-card .msg-body a.md-link-pill.is-staging:hover {
+      background: #D1FAE5;
+      border-color: #10B981;
+    }
+    .msg-card .msg-body a.md-link-pill.is-local {
+      background: #F0F9FF;
+      color: #0369A1;
+      border-color: #7DD3FC;
+    }
+    .msg-card .msg-body a.md-link-pill.is-pr {
+      background: #F5F3FF;
+      color: #6D28D9;
+      border-color: #C4B5FD;
+    }
+    .msg-card .msg-body a.md-link-pill.is-discord {
+      background: #EEF2FF;
+      color: #4338CA;
+      border-color: #A5B4FC;
+    }
+    .msg-card .msg-body a.md-link-pill.is-figma {
+      background: #FDF2F8;
+      color: #BE185D;
+      border-color: #FBCFE8;
+    }
     .msg-card .msg-body .md-quote {
       margin: 10px 0;
       padding: 6px 12px;
@@ -10476,13 +10527,46 @@
     }
 
     function formatInlineMd(line) {
+      const makePill = (url, customLabel = '') => {
+        const u = String(url || '')
+        let label = customLabel
+        let cls = ''
+        if (/test-membership\.scalably\.com/i.test(u)) {
+          cls = ' is-staging'
+          if (!label || /^https?:\/\//i.test(label)) label = 'Staging'
+        } else if (/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i.test(u)) {
+          cls = ' is-local'
+          if (!label || /^https?:\/\//i.test(label)) label = 'Localhost'
+        } else if (/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/i.test(u)) {
+          cls = ' is-pr'
+          const prNum = u.match(/\/pull\/(\d+)/i)?.[1]
+          if (!label || /^https?:\/\//i.test(label)) label = prNum ? `PR #${prNum}` : 'PR'
+        } else if (/discord\.com\/channels\//i.test(u)) {
+          cls = ' is-discord'
+          if (!label || /^https?:\/\//i.test(label)) label = 'Discord'
+        } else if (/figma\.com\//i.test(u)) {
+          cls = ' is-figma'
+          if (!label || /^https?:\/\//i.test(label)) label = 'Figma'
+        } else if (!label || /^https?:\/\//i.test(label)) {
+          const host = u.replace(/^https?:\/\//i, '').split(/[/?#]/)[0]
+          label = host.length > 28 ? host.slice(0, 26) + '…' : host
+        }
+        return `<a class="md-link-pill${cls}" href="${u}" target="_blank" rel="noreferrer" title="${u}">${label} ↗</a>`
+      }
       let s = line
-      s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>')
-      s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      // Render explicit markdown links [Label](url) BEFORE code/bare URL passes
       s = s.replace(/!\[([^\]\n]*)\]\((?:https?:\/\/(?:127\.0\.0\.1|localhost):\d+)?(\/api\/(?:media\/discord|tasks\/shots|chat-images)\/[\w.%-]+(?:\?[\w=&;.-]*)?)\)/g,
         '<img class="chat-img" src="$2" alt="$1" title="$1" loading="lazy" />')
-      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
-      s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>')
+      s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|file:\/\/\/[^\s)]+)\)/g, (_, label, url) => makePill(url, label))
+      // Backtick-wrapped URLs (`https://...`) -> clickable short pill (never stuck inside dead <code>)
+      s = s.replace(/`(https?:\/\/[^`\s)]+)`/g, (_, url) => makePill(url))
+      s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      // Bare URLs outside existing href/title/src attributes -> clickable short pill
+      s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)"]+)/g, (m, pre, url) => {
+        if (m.includes('href=') || m.includes('title=')) return m
+        return `${pre}${makePill(url)}`
+      })
       return s
     }
 
@@ -18072,7 +18156,7 @@
         state.baWatchTimers[payload.contactId] = setTimeout(() => {
           const batch = (state.baIncomingQueue[payload.contactId] || []).splice(0)
           if (batch.length) triggerBaForDiscordContact(payload.contactId, payload.contactName || '', batch)
-        }, 4500)
+        }, 500)
       }
     }
 
