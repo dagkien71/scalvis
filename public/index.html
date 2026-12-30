@@ -9452,6 +9452,383 @@
       height: 36px !important;
       box-sizing: border-box !important;
     }
+
+    /* === UNIFIED RESPONSIVE SYSTEM (Phases 1-3: 1920px -> 360px) === */
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    .app-frame {
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* Phase 1: Fix Titlebar clipping & crowding on 1280px laptop and narrower */
+    .titlebar {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 10px !important;
+      min-width: 0;
+      padding: 0 12px !important;
+    }
+    .titlebar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 1 auto;
+      min-width: 0;
+    }
+    .titlebar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+      min-width: 0;
+    }
+    .titlebar #workspaceLabel,
+    .titlebar #branchBadge,
+    .titlebar #aiStatePill {
+      display: inline-flex !important;
+      align-items: center !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      line-height: 1 !important;
+      flex-shrink: 1 !important;
+      min-width: 0 !important;
+    }
+    .titlebar #workspaceLabel {
+      max-width: 175px;
+      padding: 0 10px !important;
+    }
+    .titlebar #branchBadge {
+      max-width: 175px;
+      gap: 5px;
+      padding: 0 10px !important;
+    }
+    .titlebar #branchBadge svg {
+      flex-shrink: 0;
+    }
+    .titlebar #branchBadgeText {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: inline-block;
+      max-width: 100%;
+      line-height: 1.1;
+    }
+    .titlebar #aiStatePill {
+      flex-shrink: 0 !important;
+      white-space: nowrap !important;
+    }
+    .titlebar #btnCmdPalette {
+      flex: 1 1 200px !important;
+      max-width: 340px !important;
+      min-width: 36px !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+    .titlebar #btnCmdPalette > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Stage bar: single scrollable row on every viewport */
+    .stage-bar {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      flex-wrap: nowrap !important;
+      gap: 8px !important;
+      min-width: 0;
+    }
+    .stage-bar .view-tabs {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      overflow-x: auto !important;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      max-width: 100%;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .stage-bar .view-tabs::-webkit-scrollbar {
+      display: none;
+    }
+    .stage-bar .view-tab {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .stage-controls {
+      flex-shrink: 0;
+    }
+
+    /* Chat & Markdown safety across all widths */
+    .msg-card, .think-panel, .think-head, .msg-body {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .msg-body {
+      overflow-wrap: anywhere;
+    }
+    .md-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .md-table-wrap table {
+      min-width: 420px;
+    }
+    .tasks-grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    }
+    .modal {
+      width: min(94vw, 680px);
+      max-height: 90vh;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+
+    /* Laptop / Split-screen (1200px - 1399px, matches ~1280px screenshot) */
+    @media (max-width: 1399px) {
+      .titlebar #workspaceLabel { max-width: 148px; font-size: 12px !important; }
+      .titlebar #branchBadge { max-width: 148px; font-size: 12px !important; }
+      .titlebar #btnCmdPalette { flex: 1 1 140px !important; max-width: 240px !important; }
+      .stage-bar .view-tab { font-size: 12.5px !important; padding: 4px 9px !important; }
+      .workspace-split {
+        grid-template-columns: 232px minmax(0, 1fr) 286px;
+      }
+      body.right-inspector-collapsed:not(.focus-hide-sidebars) .workspace-split {
+        grid-template-columns: 232px minmax(0, 1fr) 0px;
+      }
+    }
+
+    /* Compact Laptop / Landscape Tablet (961px - 1199px): Left auto icon-rail, Right overlay drawer */
+    @media (min-width: 961px) and (max-width: 1199px) {
+      .workspace-split {
+        grid-template-columns: 72px minmax(0, 1fr) 0px !important;
+      }
+      #leftSidebar .sidebar-section-head > span,
+      #leftSidebar .contact-meta,
+      #leftSidebar .link-meta,
+      #leftSidebar .sidebar-foot-left span,
+      #leftSidebar .sidebar-foot-row > span:not(.sidebar-foot-left):not(.dot):not(.sidebar-foot-badge) {
+        display: none !important;
+      }
+      #leftSidebar .sidebar-foot-row,
+      #leftSidebar .contact-item,
+      #leftSidebar .link-item {
+        justify-content: center !important;
+        padding-left: 8px !important;
+        padding-right: 8px !important;
+      }
+      .titlebar #workspaceLabel { max-width: 120px; }
+      .titlebar #branchBadge { max-width: 125px; }
+      .titlebar #btnCmdPalette { flex: 0 0 34px !important; width: 34px !important; padding: 0 !important; justify-content: center !important; }
+      .titlebar #btnCmdPalette > span { display: none !important; }
+      .titlebar #aiStatePill .state-text { display: none !important; }
+      .task-list-row {
+        grid-template-columns: 106px minmax(0, 1fr) 78px auto !important;
+        gap: 8px !important;
+        padding: 10px 12px !important;
+      }
+      .task-list-branch {
+        display: none !important;
+      }
+      .inspector {
+        position: fixed !important;
+        top: 48px !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        z-index: 9000 !important;
+        width: min(320px, 88vw) !important;
+        transform: translateX(104%) !important;
+        box-shadow: -12px 0 36px rgba(15, 23, 42, 0.18) !important;
+        transition: transform 0.22s ease !important;
+      }
+      .inspector.drawer-open {
+        transform: translateX(0) !important;
+      }
+      #btnToggleRightDrawer {
+        display: inline-flex !important;
+      }
+    }
+
+    /* Tablet Portrait (<= 960px): Off-canvas Drawers + Backdrop + Responsive cards */
+    @media (max-width: 960px) {
+      .titlebar #workspaceLabel,
+      .titlebar #branchBadge,
+      .titlebar .sep-v,
+      .titlebar #btnCmdPalette,
+      .titlebar #btnToggleSidebars {
+        display: none !important;
+      }
+      .pm-tray-row-main {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+      }
+      .pm-tray-row-main .pm-approval-actions {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+      }
+      .tasks-filter-row {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+      }
+      .tasks-filter-tabs {
+        overflow-x: auto !important;
+        flex-wrap: nowrap !important;
+        scrollbar-width: none;
+        max-width: 100%;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tasks-filter-tabs::-webkit-scrollbar {
+        display: none;
+      }
+      .tasks-filter-tabs .filter-pill {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .task-list-row {
+        grid-template-columns: 106px minmax(0, 1fr) 76px auto !important;
+        gap: 8px !important;
+        padding: 10px 12px !important;
+      }
+      .task-list-branch {
+        display: none !important;
+      }
+      .feat-group-head {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+      }
+    }
+
+    /* Mobile (<= 680px, 360px - 430px): Single-column card layout, touch ergonomics, safe areas */
+    @media (max-width: 680px) {
+      .titlebar {
+        padding: 0 8px !important;
+        gap: 6px !important;
+      }
+      .titlebar #btnQuota,
+      .titlebar #aiStatePill .state-text {
+        display: none !important;
+      }
+      .titlebar .header-icon-dock {
+        gap: 2px !important;
+      }
+      .stage-bar {
+        padding: 4px 8px !important;
+        position: sticky;
+        top: 0;
+        z-index: 30;
+      }
+      .stage-bar .view-tab {
+        font-size: 12px !important;
+        padding: 4px 8px !important;
+        height: 28px !important;
+      }
+      #agentSetupSummary {
+        display: none !important;
+      }
+      .think-head {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+      }
+      .think-meta, .think-stats {
+        flex-wrap: wrap !important;
+        font-size: 11px !important;
+      }
+      .room-head, .ba-head, .pm-head, .qa-head, .ops-head {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+      }
+      .quick-chips, .pm-chips {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .quick-chips::-webkit-scrollbar, .pm-chips::-webkit-scrollbar {
+        display: none;
+      }
+      .quick-chip, .pm-chip {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .user-queue-bar {
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        scrollbar-width: none;
+      }
+      .prompt-row {
+        gap: 6px !important;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+      .prompt-row textarea {
+        font-size: 16px !important;
+        min-height: 38px !important;
+      }
+      .prompt-row .btn-ai-send {
+        padding: 0 11px !important;
+        font-size: 12.5px !important;
+        min-height: 36px !important;
+      }
+      .prompt-row .btn-fast-send {
+        width: 36px !important;
+        height: 36px !important;
+        padding: 0 !important;
+      }
+      .task-list-row {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        padding: 10px 12px !important;
+      }
+      .task-list-row > div:last-child {
+        justify-content: flex-end !important;
+        flex-wrap: wrap !important;
+      }
+      .feat-group-track {
+        display: none !important;
+      }
+      .task-list-detail-grid {
+        flex-direction: column !important;
+      }
+      .task-list-detail-thumb {
+        width: 100% !important;
+        max-height: 220px !important;
+        object-fit: contain !important;
+      }
+      .tasks-tb-left, .tasks-tb-right {
+        flex-wrap: wrap !important;
+        width: 100%;
+      }
+      .esc-card-reply, .esc-reply-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+      }
+      .modal {
+        width: 96vw !important;
+        max-height: 92dvh !important;
+        border-radius: 12px !important;
+      }
+      .btn-xs, .stage-pill, .filter-pill {
+        min-height: 32px;
+      }
+    }
+
+    /* Touch devices: keep hover-only card actions reachable */
+    @media (hover: none) {
+      .task-card-actions-hover {
+        opacity: 1 !important;
+      }
+    }
   </style>
 </head>
 
@@ -20198,6 +20575,13 @@
       btn.addEventListener('click', () => applyUiLanguage(btn.dataset.lang))
     })
     applyUiLanguage(getUiLang())
+    document.querySelectorAll('.stage-bar .view-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (window.innerWidth <= 1199) {
+          try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }) } catch {}
+        }
+      })
+    })
   </script>
 </body>
 
