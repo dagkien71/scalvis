@@ -13875,6 +13875,86 @@
       const pmBadge = $('pmTabCount')
       if (pmBadge) pmBadge.textContent = String(tasks.filter((t) => t.status !== 'done' && t.status !== 'blocked').length + readyPrCount)
       const opsBadge = $('opsTabCount')
+      if (opsBadge) opsBadge.textContent = String(tasks.filter((t) => (t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done') && t.qaVerdict === 'pass' && !t.discordReacted).length)
+      scheduleAutoDepartmentWorkers()
+
+      document.querySelectorAll('#taskViewToggle [data-tview]').forEach((btn) => {
+      btn.onclick = () => {
+        state.taskViewMode = btn.dataset.tview
+        try { localStorage.setItem('scalvis_task_view', state.taskViewMode) } catch {}
+        renderTasksBoard()
+      }
+    })
+    document.querySelectorAll('#taskFilterGroup [data-tfilter]').forEach((btn) => {
+        const key = btn.dataset.tfilter
+        const labels = { all: 'All', todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
+        btn.innerHTML = `<span class="tf-dot d-${key}"></span>${labels[key]} <span class="tf-cnt">${counts[key] || 0}</span>`
+        btn.classList.toggle('active', state.taskFilter === key)
+      })
+
+      const catMatch = (t, key) => {
+        const cat = String(t.category || '').trim()
+        if (key === 'all') return true
+        return cat.toLowerCase() === key.toLowerCase()
+      }
+      const shortCatLabels = { all: 'All', 'New Design': 'Design', 'Bug UI': 'UI', 'Bug Logic': 'Logic', 'Bug API': 'API' }
+      document.querySelectorAll('#taskCategoryFilterGroup [data-tcfilter]').forEach((btn) => {
+        const key = btn.dataset.tcfilter
+        const n = key === 'all' ? tasks.length : tasks.filter((t) => catMatch(t, key)).length
+        btn.textContent = shortCatLabels[key] || key
+        btn.title = `${key === 'all' ? 'All Types' : key} (${n})`
+        btn.classList.toggle('active', state.taskCategoryFilter === key)
+      })
+
+      const featureMap = new Map()
+      let unassignedOpen = 0
+      let unassignedTotal = 0
+      for (const [k, v] of Object.entries(state.config?.featureBranches || {})) {
+        const fc = String(k || '').trim().toUpperCase()
+        if (fc) featureMap.set(fc, { featureCode: fc, branchName: String(v || ''), open: 0, total: 0 })
+      }
+      for (const t of tasks) {
+        const fc = String(t.featureCode || '').trim().toUpperCase()
+        if (!fc) {
+          unassignedTotal++
+          if (t.status !== 'done') unassignedOpen++
+          continue
+        }
+        if (!featureMap.has(fc)) {
+          featureMap.set(fc, { featureCode: fc, branchName: String(t.branchName || `feat/${fc.toLowerCase()}`), open: 0, total: 0 })
+        }
+        const entry = featureMap.get(fc)
+        entry.total++
+        if (t.status !== 'done') entry.open++
+      }
+      const featureList = [...featureMap.values()].sort((a, b) => (b.open - a.open) || a.featureCode.localeCompare(b.featureCode))
+      const selFeat = featureList.find((f) => f.featureCode === state.taskFeatureFilter)
+      const totalOpen = tasks.filter((t) => t.status !== 'done').length
+      const fBtnLbl = $('featureDropBtnLabel')
+      if (fBtnLbl) {
+        if (selFeat) fBtnLbl.innerHTML = `${ICONS.gitBranch} ${escapeHtml(selFeat.featureCode)} (${selFeat.open}/${selFeat.total})`
+        else if (state.taskFeatureFilter === '__unassigned__') fBtnLbl.textContent = `Khác (${unassignedOpen}/${unassignedTotal})`
+        else fBtnLbl.innerHTML = `${ICONS.clipboard} ${tr('Tất cả', 'All')} (${totalOpen}/${tasks.length})`
+      }
+      const brTag = $('selectedFeatureBranchTag')
+      if (brTag) {
+        if (selFeat?.branchName) {
+          brTag.innerHTML = `${ICONS.gitBranch} ${escapeHtml(selFeat.branchName)}`
+          brTag.style.display = 'inline-block'
+        } else {
+          brTag.style.display = 'none'
+        }
+      }
+
+      const dropList = $('featureDropList')
+      if (dropList) {
+        const q = String($('featureDropSearch')?.value || '').trim().toLowerCase()
+        const matchQ = (f) => !q || f.featureCode.toLowerCase().includes(q) || f.branchName.toLowerCase().includes(q)
+        const activeList = featureList.filter((f) => f.open > 0 && matchQ(f))
+        const doneList = featureList.filter((f) => f.open === 0 && matchQ(f))
+        const renderRow = (f) => `
+          <div class="tb-drop-row ${f.open === 0 ? 'is-done' : ''} ${state.taskFeatureFilter === f.featureCode ? 'active' : ''}" data-pick-feature="${escapeHtml(f.featureCode)}">
+            <div style="min-width:0;flex:1;">
               <div style="font-weight:700;color:#0F172A;display:flex;align-items:center;gap:5px;">
                 <span>${f.open === 0 ? '✓' : '●'} ${escapeHtml(f.featureCode)}</span>
                 <span style="font-weight:600;font-size:11px;color:${f.open ? '#4F46E5' : '#15803D'};">(${f.open}/${f.total})</span>
