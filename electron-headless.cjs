@@ -628,6 +628,7 @@ function readDiscord(input, limitArg = 25) {
   const target = isObj ? String(input.target || input.name || '').trim() : ''
   const handle = isObj ? String(input.handle || '').trim() : ''
   const limit = Math.min(80, Math.max(5, Number((isObj ? input.limit : limitArg) || 25)))
+  const disableScroll = isObj && input.scroll === false
   const isGenericHome = /^https?:\/\/(?:www\.)?discord\.com\/channels\/@me\/?$/i.test(url)
   const { searchTerms } = discordSearchPlan(target, handle)
 
@@ -715,7 +716,7 @@ function readDiscord(input, limitArg = 25) {
     let result = await collectBatch()
     if (result?.ready && Array.isArray(result.messages)) {
       for (const m of result.messages) collected.set(m.id || `${m.time}-${m.text.slice(0, 30)}`, m)
-      if (limit > 30) {
+      if (!disableScroll && limit > 30) {
         const maxScrolls = Math.min(28, Math.ceil(limit / 12))
         let staleCount = 0
         for (let s = 0; s < maxScrolls && collected.size < limit; s++) {
@@ -750,7 +751,7 @@ function readDiscord(input, limitArg = 25) {
         }
         return String(a.time || '').localeCompare(String(b.time || ''))
       })
-      result.messages = allMsgs.slice(-limit)
+      result.messages = disableScroll ? allMsgs : allMsgs.slice(-limit)
     }
 
     if (!result || result.needsLogin || !result.ready) {

@@ -271,3 +271,77 @@ test('Headless Watcher reaction events sync ✅/🔄 in personal 1:1 DMs without
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
+
+test('REST sync backfills older DM tasks scrolled past watcher window via Headless readDiscord batching (0 Bot token)', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-headless-backfill-'))
+  const oldMsg1 = '1580000000000000001'
+  const oldMsg2 = '1580000000000000002'
+  let readCalls = 0
+  const started = await startServer({
+    port: 0,
+    userDataDir: path.join(root, 'userdata'),
+    headless: {
+      listDiscordWatches: () => [],
+      getDiscordWatch: () => null,
+      readDiscord: async (args) => {
+        readCalls++
+        assert.equal(args.scroll, false, 'backfill jump must disable slow scroll-up')
+        return {
+          ok: true,
+          messages: [
+            { id: `999000111-${oldMsg1}`, reactions: [{ emoji: '✅', count: 1, me: false }] },
+            { id: `999000111-${oldMsg2}`, reactions: [{ emoji: '🔄', count: 1, me: false }] }
+          ]
+        }
+      }
+    }
+  })
+  try {
+    const page = await (await fetch(`${started.url}/`)).text()
+    const token = page.match(/name="scalvis-token" content="([^"]+)"/)?.[1]
+    const req = async (m, p, body) => {
+      const r = await fetch(`${started.url}${p}`, {
+        method: m,
+        headers: { 'X-Scalvis-Token': token, 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      })
+      return { status: r.status, json: await r.json() }
+    }
+    await req('POST', '/api/config', {
+      contacts: [{ id: 'chi-van', name: 'Chị Vân', url: 'https://discord.com/channels/@me/999000111' }]
+    })
+    const t1 = (await req('POST', '/api/tasks', {
+      title: 'Old approved DM task',
+      status: 'done',
+      discordReacted: true,
+      discordUrl: `https://discord.com/channels/@me/999000111/${oldMsg1}`
+    })).json.task
+    const t2 = (await req('POST', '/api/tasks', {
+      title: 'Old rework DM task',
+      status: 'done',
+      discordReacted: true,
+      discordUrl: `https://discord.com/channels/@me/999000111/${oldMsg2}`
+    })).json.task
+
+    const synced = await req('POST', '/api/tasks/sync-discord-reactions', { deep: true })
+    assert.equal(synced.status, 200)
+    assert.equal(synced.json.ok, true)
+    assert.equal(synced.json.headlessFetches, 1, 'neighboring tasks must share a single Headless jump')
+    assert.equal(readCalls, 1)
+    assert.equal(synced.json.approved, 1)
+    assert.equal(synced.json.rework, 1)
+    assert.equal(synced.json.remainingUnchecked, 0)
+
+    const cur1 = (await req('GET', `/api/tasks/${t1.id}`)).json.task
+    assert.equal(cur1.testerApproved, true)
+    assert.equal(cur1.testerStatus, 'approved')
+    assert.match(cur1.testerNotes, /Chị Vân/)
+    const cur2 = (await req('GET', `/api/tasks/${t2.id}`)).json.task
+    assert.equal(cur2.testerApproved, false)
+    assert.equal(cur2.testerStatus, 'rework')
+    assert.equal(cur2.status, 'todo')
+  } finally {
+    started.server?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

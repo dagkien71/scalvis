@@ -2179,6 +2179,20 @@ function applyDiscordReactionToTasks(ev) {
   return { updated: updatedTasks.length, tasks: updatedTasks, store: saved }
 }
 
+function parseReactionsSummary(reacts, source = 'watcher') {
+  const list = Array.isArray(reacts) ? reacts : []
+  const kinds = list.map((r) => classifyReactionEmoji(r?.emoji))
+  return {
+    ok: true,
+    hasCheck: kinds.includes('check'),
+    hasRework: kinds.includes('rework'),
+    hasDevDone: kinds.includes('dev_done'),
+    hasAck: kinds.includes('ack'),
+    reactions: list,
+    source
+  }
+}
+
 function collectWatcherReactionsMap() {
   const map = new Map()
   if (!headlessHooks?.listDiscordWatches || !headlessHooks?.getDiscordWatch) return map
@@ -2189,17 +2203,7 @@ function collectWatcherReactionsMap() {
       for (const m of w.messages) {
         const msgId = String(m.id || '').split('-').pop()
         if (!/^\d{15,22}$/.test(msgId)) continue
-        const reacts = Array.isArray(m.reactions) ? m.reactions : []
-        const kinds = reacts.map((r) => classifyReactionEmoji(r?.emoji))
-        map.set(msgId, {
-          ok: true,
-          hasCheck: kinds.includes('check'),
-          hasRework: kinds.includes('rework'),
-          hasDevDone: kinds.includes('dev_done'),
-          hasAck: kinds.includes('ack'),
-          reactions: reacts,
-          source: 'watcher'
-        })
+        map.set(msgId, parseReactionsSummary(m.reactions, 'watcher'))
       }
     }
   } catch { }
@@ -2216,12 +2220,19 @@ async function syncTasksDiscordReactions(opts = {}) {
     const parsed = parseDiscordMessageUrl(t.discordUrl)
     return Boolean(parsed && parsed.messageId)
   })
-  if (!targets.length) return { ok: true, checked: 0, approved: 0, rework: 0, waiting: 0, skippedDm: 0, store }
+  if (!targets.length) return { ok: true, checked: 0, approved: 0, rework: 0, waiting: 0, skippedDm: 0, headlessFetches: 0, remainingUnchecked: 0, store }
+
+  const channelNameById = new Map()
+  for (const c of (cfg.contacts || [])) {
+    const chId = String(c.url || '').match(/channels\/(?:@me|\d+)\/(\d+)/)?.[1]
+    if (chId && c.name) channelNameById.set(chId, String(c.name))
+  }
 
   // 1. Read reactions from Headless Watcher FIRST (0 tokens, NO Bot needed, covers BOTH DMs & server channels!)
   const watcherReactions = collectWatcherReactionsMap()
   const hasBot = Boolean(bot.enabled && bot.token)
-  if (!hasBot && watcherReactions.size === 0) {
+  const hasHeadless = opts.useHeadless !== false && typeof headlessHooks?.readDiscord === 'function'
+  if (!hasBot && !hasHeadless && watcherReactions.size === 0) {
     return {
       ok: false,
       error: 'Chưa có Discord Watcher đang chạy hoặc Discord Bot token để quét icon ✅/🔄.',
@@ -2229,12 +2240,53 @@ async function syncTasksDiscordReactions(opts = {}) {
       store
     }
   }
+
+  // 2. Backfill older tasks scrolled past the watcher's 50-message DOM window by jumping to discordUrl (0 tokens).
+  // Each jump returns ~40–60 surrounding messages with reactions, so neighboring tasks resolve in 1 single load!
+  let headlessFetches = 0
+  let needsLogin = false
+  if (hasHeadless) {
+    const missing = targets
+      .filter((t) => {
+        const parsed = parseDiscordMessageUrl(t.discordUrl)
+        if (!parsed || watcherReactions.has(String(parsed.messageId))) return false
+        if (!idFilter && !opts.includeApproved && t.testerApproved && t.testerStatus === 'approved' && t.status === 'done') return false
+        return true
+      })
+      .sort((a, b) => {
+        const pa = parseDiscordMessageUrl(a.discordUrl)?.messageId || '0'
+        const pb = parseDiscordMessageUrl(b.discordUrl)?.messageId || '0'
+        try { return BigInt(pb) > BigInt(pa) ? 1 : BigInt(pb) < BigInt(pa) ? -1 : 0 } catch { return pb.localeCompare(pa) }
+      })
+    const maxFetches = idFilter
+      ? Math.min(30, missing.length)
+      : Math.max(0, Math.min(40, Number(opts.maxHeadlessChecks ?? (opts.deep ? 30 : 12))))
+    for (const t of missing) {
+      const parsed = parseDiscordMessageUrl(t.discordUrl)
+      if (!parsed || watcherReactions.has(String(parsed.messageId))) continue
+      if (headlessFetches >= maxFetches) break
+      headlessFetches++
+      try {
+        const res = await headlessHooks.readDiscord({ url: t.discordUrl, limit: 60, scroll: false })
+        if (res?.needsLogin) { needsLogin = true; break }
+        if (res?.ok && Array.isArray(res.messages)) {
+          for (const m of res.messages) {
+            const msgId = String(m.id || '').split('-').pop()
+            if (!/^\d{15,22}$/.test(msgId)) continue
+            watcherReactions.set(msgId, parseReactionsSummary(m.reactions, 'headless'))
+          }
+        }
+      } catch { }
+    }
+  }
+
   const nowIso = new Date().toISOString()
   let checked = 0
   let approved = 0
   let rework = 0
   let waiting = 0
   let skippedDm = 0
+  let remainingUnchecked = 0
   let changed = false
   const byIdPatch = new Map()
 
@@ -2245,12 +2297,17 @@ async function syncTasksDiscordReactions(opts = {}) {
     if (!r) {
       if (parsed.isDm || !hasBot) {
         if (parsed.isDm) skippedDm++
+        if (!t.testerApproved) remainingUnchecked++
         continue
       }
       r = await fetchMessageReactions({ token: bot.token, channelId: parsed.channelId, messageId: parsed.messageId, fetchImpl: opts.fetchImpl })
     }
-    if (!r?.ok) continue
+    if (!r?.ok) {
+      if (!t.testerApproved) remainingUnchecked++
+      continue
+    }
     checked++
+    const authorLabel = channelNameById.get(String(parsed.channelId)) || ''
     // Precedence matching team workflow: ✅ wins (final check) -> 🔄 rework -> 😇 waiting
     if (r.hasCheck) {
       approved++
@@ -2260,7 +2317,7 @@ async function syncTasksDiscordReactions(opts = {}) {
           testerApproved: true,
           testerStatus: 'approved',
           testerCheckedAt: t.testerCheckedAt || nowIso,
-          testerNotes: t.testerNotes || 'Tester đã thả ✅ xác nhận xong',
+          testerNotes: authorLabel ? `${authorLabel} đã thả ✅ xác nhận xong` : (t.testerNotes || 'Tester đã thả ✅ xác nhận xong'),
           discordReacted: true,
           status: 'done',
           progress: 100,
@@ -2275,7 +2332,7 @@ async function syncTasksDiscordReactions(opts = {}) {
           testerApproved: false,
           testerStatus: 'rework',
           testerCheckedAt: nowIso,
-          testerNotes: 'Tester thả 🔄 yêu cầu làm lại trên Discord',
+          testerNotes: authorLabel ? `${authorLabel} thả 🔄 yêu cầu làm lại` : 'Tester thả 🔄 yêu cầu làm lại trên Discord',
           qaVerdict: 'fail',
           status: 'todo',
           progress: 35,
@@ -2301,9 +2358,9 @@ async function syncTasksDiscordReactions(opts = {}) {
   if (changed) {
     const nextTasks = (store.tasks || []).map((t) => byIdPatch.has(t.id) ? { ...t, ...byIdPatch.get(t.id) } : t)
     finalStore = writeTasksStore({ ...store, tasks: nextTasks })
-    broadcastDiscord('reaction', { action: 'sync', kind: 'sync', checked, approved, rework, waiting, store: finalStore })
+    broadcastDiscord('reaction', { action: 'sync', kind: 'sync', checked, approved, rework, waiting, headlessFetches, remainingUnchecked, store: finalStore })
   }
-  return { ok: true, checked, approved, rework, waiting, skippedDm, store: finalStore }
+  return { ok: true, checked, approved, rework, waiting, skippedDm, headlessFetches, needsLogin, remainingUnchecked, store: finalStore }
 }
 
 function discordBotStatus(config) {
@@ -6457,7 +6514,13 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/tasks/sync-discord-reactions') {
       const body = await readBody(req)
-      const out = await syncTasksDiscordReactions({ taskIds: body?.taskIds })
+      const out = await syncTasksDiscordReactions({
+        taskIds: body?.taskIds,
+        deep: Boolean(body?.deep),
+        useHeadless: body?.useHeadless,
+        includeApproved: Boolean(body?.includeApproved),
+        maxHeadlessChecks: body?.maxHeadlessChecks
+      })
       return sendJson(res, out.ok ? 200 : 400, out)
     }
 

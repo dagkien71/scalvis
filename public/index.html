@@ -19237,7 +19237,7 @@
         const res = await fetch('/api/tasks/sync-discord-reactions', {
           method: 'POST',
           headers: apiHeaders(),
-          body: JSON.stringify(taskIds.length ? { taskIds } : {})
+          body: JSON.stringify({ deep: true, ...(taskIds.length ? { taskIds } : {}) })
         })
         const data = await res.json().catch(() => ({}))
         if (data?.store) {
@@ -19245,8 +19245,13 @@
           renderTasksBoard()
           renderHqDashboard()
         }
-        if (!res.ok && data?.error && triggerBtn) {
-          triggerBtn.title = data.error
+        if (triggerBtn) {
+          if (!res.ok && data?.error) triggerBtn.title = data.error
+          else if (data?.needsLogin) triggerBtn.title = tr('Cần đăng nhập lại Discord trong Connections', 'Discord sign-in required in Connections')
+          else if (data?.ok) {
+            const extra = data.remainingUnchecked ? tr(` · còn ${data.remainingUnchecked} task cũ`, ` · ${data.remainingUnchecked} older left`) : ''
+            triggerBtn.title = tr(`Đã quét ${data.checked || 0} task: ${data.approved || 0} duyệt, ${data.rework || 0} làm lại, ${data.waiting || 0} chờ duyệt${extra}`, `Checked ${data.checked || 0}: ${data.approved || 0} approved, ${data.rework || 0} rework, ${data.waiting || 0} waiting${extra}`)
+          }
         }
       } catch { }
       finally {
