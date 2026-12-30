@@ -1255,6 +1255,9 @@ const WATCH_SCRIPT = `(() => {
   const nodes = [...document.querySelectorAll('li[id^="chat-messages-"]')];
   if (!nodes.length) return { ready: false, url: href };
   const pathParts = href.split('?')[0].split('/').filter(Boolean);
+  // Keep offscreen watcher pinned to the newest live messages at the bottom
+  const jtp = document.querySelector('[class*="jumpToPresentBar"] button, button[class*="jumpToPresentBar"]');
+  if (jtp) { try { jtp.click(); } catch {} }
   const chIdx = pathParts.indexOf('channels');
   const channelId = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? String(pathParts[chIdx + 2] || '') : '';
   const baseChanUrl = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? ('https://discord.com/channels/' + pathParts[chIdx + 1] + '/' + pathParts[chIdx + 2]) : '';
@@ -1510,9 +1513,15 @@ function restartWatcher(w, reason) {
   setTimeout(() => { if (!w.stopped) startWatcherWindow(w) }, 5000)
 }
 
+function stripDiscordMessageUrl(rawUrl) {
+  const s = String(rawUrl || '').trim().split('?')[0].split('#')[0]
+  const m = s.match(/^(https?:\/\/(?:www\.)?discord\.com\/channels\/(?:@me|\d+)\/\d+)(?:\/\d+)?\/?$/i)
+  return m ? m[1] : String(rawUrl || '').trim()
+}
+
 function watchDiscord(spec, onEvent) {
   const key = String(spec.key || '')
-  const url = String(spec.url || '')
+  const url = stripDiscordMessageUrl(spec.url || '')
   if (!key || !/^https?:\/\/(?:www\.)?discord\.com\//i.test(url)) return null
   const existing = watchers.get(key)
   if (existing && (existing.url === url || existing.resolvedUrl === url)) {

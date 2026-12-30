@@ -18722,6 +18722,19 @@
         state.connRerender?.()
         return
       }
+      if (name === 'reaction') {
+        if (payload?.store) {
+          state.tasksStore = payload.store
+          renderTasksBoard()
+          renderHqDashboard()
+        }
+        const codes = Array.isArray(payload?.updatedCodes) ? payload.updatedCodes.filter(Boolean) : []
+        if (codes.length && payload?.action === 'add' && payload?.kind !== 'other') {
+          const verb = payload.kind === 'check' ? '✅ duyệt' : payload.kind === 'rework' ? '🔄 yêu cầu làm lại' : '😇 đã thả icon'
+          showDiscordToast({ contactName: payload.memberName || 'Discord', text: `${codes.join(', ')} — ${verb}` })
+        }
+        return
+      }
       if (name !== 'message' || !payload?.contactId || payload.edited) return
       if (payload.id) recordLastSeenMsgId(payload.contactId, payload.id)
       const isDeployChan = isDeployChannelContact(payload.contactId, payload.contactName || '')

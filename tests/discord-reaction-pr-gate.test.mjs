@@ -377,3 +377,47 @@ test('POST /api/features/mark-merged marks legacy tasks mergedToMain without hid
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
+
+test('syncDiscordWatchers strips pinned old messageId so watchers stay at the live bottom of DMs and channels', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-watch-strip-'))
+  const watchedUrls = []
+  const started = await startServer({
+    port: 0,
+    userDataDir: path.join(root, 'userdata'),
+    headless: {
+      watchDiscord: (spec) => { watchedUrls.push(spec.url); return { key: spec.key, state: 'live', url: spec.url } },
+      unwatchDiscord: () => {},
+      stopAllDiscordWatches: () => {},
+      listDiscordWatches: () => [],
+      getDiscordWatch: () => null
+    }
+  })
+  try {
+    const page = await (await fetch(`${started.url}/`)).text()
+    const token = page.match(/name="scalvis-token" content="([^"]+)"/)?.[1]
+    const req = async (m, p, body) => {
+      const r = await fetch(`${started.url}${p}`, {
+        method: m,
+        headers: { 'X-Scalvis-Token': token, 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      })
+      return { status: r.status, json: await r.json() }
+    }
+    await req('POST', '/api/config', {
+      discordWatch: { enabled: true },
+      contacts: [
+        { id: 'anh-dang', name: 'Anh Đăng', url: 'https://discord.com/channels/@me/1382642442683285565/1585191667504521309' },
+        { id: 'dev3-channel', name: '#scalably-dev3', url: 'https://discord.com/channels/1376388782277918802/1376389131076112415/1587754574993825802?x=1' }
+      ]
+    })
+    watchedUrls.length = 0
+    await req('POST', '/api/discord/watch', { enabled: true })
+    assert.deepEqual(watchedUrls, [
+      'https://discord.com/channels/@me/1382642442683285565',
+      'https://discord.com/channels/1376388782277918802/1376389131076112415'
+    ])
+  } finally {
+    started.server?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

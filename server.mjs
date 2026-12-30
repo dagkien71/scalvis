@@ -2017,14 +2017,21 @@ export function resolveDiscordRequest(config, { contactId = '', url = '', target
   }
 }
 
+function stripDiscordMessageUrl(rawUrl) {
+  const s = String(rawUrl || '').trim().split('?')[0].split('#')[0]
+  const m = s.match(/^(https?:\/\/(?:www\.)?discord\.com\/channels\/(?:@me|\d+)\/\d+)(?:\/\d+)?\/?$/i)
+  return m ? m[1] : String(rawUrl || '').trim()
+}
+
 function persistResolvedDiscordUrl(contactId, resolvedUrl) {
-  if (!contactId || !resolvedUrl) return false
+  const cleanUrl = stripDiscordMessageUrl(resolvedUrl)
+  if (!contactId || !cleanUrl) return false
   const latestCfg = readConfig()
   const current = (latestCfg.contacts || []).find((c) => c.id === contactId)
-  if (!current || current.url === resolvedUrl) return false
+  if (!current || current.url === cleanUrl) return false
   writeConfig({
     ...latestCfg,
-    contacts: latestCfg.contacts.map((c) => (c.id === contactId ? { ...c, url: resolvedUrl } : c))
+    contacts: latestCfg.contacts.map((c) => (c.id === contactId ? { ...c, url: cleanUrl } : c))
   })
   return true
 }
@@ -2529,7 +2536,7 @@ export function processDiscordCatchupBatch(config, contactKey, contact, messages
   }
 }
 
-const DISCORD_WATCH_DEBOUNCE_MS = 12000
+const DISCORD_WATCH_DEBOUNCE_MS = 2500
 const discordWatchDebounce = new Map()
 
 function onDiscordWatchEvent(ev) {
@@ -2593,7 +2600,7 @@ function syncDiscordWatchers(config) {
     for (const c of config.contacts || []) {
       if (!/discord\.com\//i.test(c.url || '')) continue
       const key = c.id || c.name
-      wanted.set(key, { key, url: c.url, target: c.name, handle: c.handle || '' })
+      wanted.set(key, { key, url: stripDiscordMessageUrl(c.url), target: c.name, handle: c.handle || '' })
     }
   }
   for (const w of headlessHooks.listDiscordWatches()) {
