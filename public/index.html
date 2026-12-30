@@ -13855,6 +13855,66 @@
       setTimeout(() => zone.focus(), 40)
     }
 
+    function formatTaskDisplayTitle(t) {
+      if (!t) return ''
+      const code = String(t.code || '').trim().toUpperCase()
+      const fc = String(t.featureCode || '').trim().toUpperCase()
+      let body = String(t.title || '').trim()
+      const trailingTags = []
+      // Pull leading bracketed tags like [Lịch 08/01–22/01][FEAT-007-01][M1 25/12]
+      let changed = true
+      while (changed) {
+        changed = false
+        const bm = body.match(/^\[([^\]]+)\]\s*/)
+        if (bm) {
+          const tag = bm[1].trim()
+          const tagUp = tag.toUpperCase()
+          const isDupFeat = fc && (tagUp === fc || tagUp.startsWith(fc + '-') || fc.startsWith(tagUp + '-'))
+          const isDupCode = code && tagUp === code
+          const isGenericFeat = /^(FEAT|CR)-\d+/i.test(tag)
+          if (!isDupFeat && !isDupCode && !(isGenericFeat && fc)) {
+            trailingTags.push(/^lịch\b/i.test(tag) ? tag.replace(/^Lịch/, 'lịch') : tag)
+          }
+          body = body.slice(bm[0].length).trim()
+          changed = true
+          continue
+        }
+        // Strip leading duplicate "TASK-XX (FEAT-YY):" or "FEAT-XX:" or "CR-XXX:"
+        if (code && body.toUpperCase().startsWith(code)) {
+          const reCode = new RegExp(`^${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?:\\([^)]*\\))?\\s*[:\\-–—]\\s*`, 'i')
+          if (reCode.test(body)) {
+            body = body.replace(reCode, '').trim()
+            changed = true
+            continue
+          }
+        }
+        if (fc) {
+          const reFc = new RegExp(`^${fc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[:\\-–—]\\s*`, 'i')
+          if (reFc.test(body)) {
+            body = body.replace(reFc, '').trim()
+            changed = true
+            continue
+          }
+          // Strip inline duplicate "(FEAT-003)" right before ":" e.g. "Pass (FEAT-003): ..."
+          const reInlineFc = new RegExp(`\\s*\\(${fc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:-\\d+)?\\)\\s*(?=[:\\-–—])`, 'i')
+          if (reInlineFc.test(body)) {
+            body = body.replace(reInlineFc, '').trim()
+          }
+        }
+      }
+      // Replace first "Area: Action" colon with " — " so title doesn't have two colons after "TASK-XX (FEAT-YY):"
+      if (code && /^[^:]{2,36}:\s+/.test(body)) {
+        body = body.replace(/^([^:]{2,36}):\s+/, '$1 — ')
+      }
+      if (trailingTags.length) {
+        const lowerExisting = body.toLowerCase()
+        const extra = trailingTags.filter((tg) => !lowerExisting.includes(tg.toLowerCase()))
+        if (extra.length) body = `${body} (${extra.join(', ')})`
+      }
+      const prefix = code && fc ? `${code} (${fc}):` : (code ? `${code}:` : (fc ? `${fc}:` : ''))
+      return { prefix, body: body || String(t.title || '').trim(), full: prefix ? `${prefix} ${body || String(t.title || '').trim()}` : (body || String(t.title || '').trim()) }
+    }
+
     function renderTasksBoard() {
       const tasks = state.tasksStore?.tasks || []
       const counts = {
@@ -14019,7 +14079,7 @@
       }
 
       const searchQ = String(state.taskSearchQuery || '').trim().toLowerCase()
-      const searchMatch = (t) => !searchQ || `${t.code} ${t.title} ${t.description || ''} ${t.featureCode || ''} ${t.branchName || ''}`.toLowerCase().includes(searchQ)
+      const searchMatch = (t) => !searchQ || `${t.code} ${t.title} ${formatTaskDisplayTitle(t).full} ${t.description || ''} ${t.featureCode || ''} ${t.branchName || ''}`.toLowerCase().includes(searchQ)
 
       const featureMatch = (t) => {
         if (state.taskFeatureFilter === 'all') return true
@@ -14121,7 +14181,7 @@
                 <button type="button" class="task-status-btn ${t.status}" data-act="cycle-status" title="Bấm để đổi trạng thái">${statusLabel[t.status] || 'Todo'}</button>
               </div>
               <div class="task-list-main">
-                <div class="task-list-title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+                <div class="task-list-title" title="${escapeHtml(formatTaskDisplayTitle(t).full)}">${(() => { const ft = formatTaskDisplayTitle(t); return ft.prefix ? `<span style="color:#1E293B;font-weight:800;">${escapeHtml(ft.prefix)}</span> ${escapeHtml(ft.body)}` : escapeHtml(ft.body) })()}</div>
                 <div class="task-list-meta">
                   ${t.code ? `<span class="task-code">${escapeHtml(t.code)}</span>` : ''}
                   ${t.featureCode ? `<button type="button" class="task-feature-badge" data-act="edit-feature" style="padding:1px 6px;">${escapeHtml(t.featureCode)}</button>` : ''}
@@ -14178,7 +14238,7 @@
               </div>
             </div>
 
-            <div class="task-title">${escapeHtml(t.title)}</div>
+            <div class="task-title" title="${escapeHtml(formatTaskDisplayTitle(t).full)}">${(() => { const ft = formatTaskDisplayTitle(t); return ft.prefix ? `<span style="color:#1E293B;font-weight:800;">${escapeHtml(ft.prefix)}</span> ${escapeHtml(ft.body)}` : escapeHtml(ft.body) })()}</div>
             ${t.description ? `<div class="task-desc" title="${escapeHtml(t.description)}">${escapeHtml(t.description)}</div>` : ''}
 
             <button type="button" class="task-meta-line" data-act="edit-feature" title="Feature &amp; nhánh Git (bấm để đổi)">
@@ -16762,7 +16822,7 @@
               <span class="pill task-cat-pill ${catBadgeClass(t.category)}">${escapeHtml(t.category || 'New Design')}</span>
               <span class="task-prio ${escapeHtml(t.priority || 'medium')}">${escapeHtml(t.priority || 'medium')}</span>
             </div>
-            <div class="task-stack-name" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+            <div class="task-stack-name" title="${escapeHtml(formatTaskDisplayTitle(t).full)}">${(() => { const ft = formatTaskDisplayTitle(t); return ft.prefix ? `<span style="color:#1E293B;font-weight:800;">${escapeHtml(ft.prefix)}</span> ${escapeHtml(ft.body)}` : escapeHtml(ft.body) })()}</div>
             ${t.stackReason ? `<div class="task-stack-reason">↳ ${escapeHtml(t.stackReason)}</div>` : ''}
           </div>
           <div class="task-stack-actions">
