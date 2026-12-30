@@ -41,297 +41,181 @@
       background: var(--bg); color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", system-ui, sans-serif;
       font-size: 15px; line-height: 1.45;
-      overscroll-behavior: none;
-      touch-action: manipulation;
+      overscroll-behavior: none; touch-action: manipulation;
     }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
     .tabnum { font-variant-numeric: tabular-nums; }
     button { font-family: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
     button:active { transform: scale(0.97); opacity: 0.92; }
-    input, textarea { font-family: inherit; font-size: 16px; color: var(--ink); }
+    input, textarea, select { font-family: inherit; font-size: 16px; color: var(--ink); }
     .hidden { display: none !important; }
 
-    /* App Shell */
-    #app {
-      display: flex; flex-direction: column;
-      height: 100vh; height: 100dvh;
-      overflow: hidden; position: relative;
-    }
+    #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; position: relative; }
     .top-bar {
-      flex-shrink: 0;
-      min-height: calc(52px + var(--sat));
-      padding: var(--sat) 16px 0;
+      flex-shrink: 0; min-height: calc(52px + var(--sat)); padding: var(--sat) 16px 0;
       display: flex; align-items: center; justify-content: space-between;
-      background: rgba(255,255,255,0.88);
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border-bottom: 0.5px solid var(--line);
-      z-index: 20;
+      background: rgba(255,255,255,0.9); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-bottom: 0.5px solid var(--line); z-index: 20;
     }
     .top-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; letter-spacing: 0.04em; }
     .top-brand img { width: 26px; height: 26px; border-radius: 7px; }
     .conn-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 10px; border-radius: 999px;
-      background: var(--card); border: 1px solid var(--line);
-      font-size: 12px; font-weight: 600; color: var(--ink-2);
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--ink-2);
     }
     .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
     .offline-banner {
-      background: var(--rose-bg); color: var(--rose-tx);
-      border-bottom: 1px solid var(--rose-bd);
+      background: var(--rose-bg); color: var(--rose-tx); border-bottom: 1px solid var(--rose-bd);
       padding: 8px 16px; font-size: 12.5px; font-weight: 600;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
 
-    /* Screens */
     .screen {
-      flex: 1 1 auto; min-height: 0;
-      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
-      padding: 16px 16px calc(var(--nav-h) + var(--sab) + 24px);
+      padding: 16px 16px calc(var(--nav-h) + var(--sab) + 28px);
     }
-    .screen.is-chat {
-      display: flex; flex-direction: column;
-      padding: 0; overflow: hidden;
-    }
+    .screen.is-chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
     .page-title { font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
     .page-sub { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
-    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 10px; }
-    .section-title { font-size: 14px; font-weight: 700; color: var(--ink-2); letter-spacing: -0.01em; }
-    .section-link { font-size: 13px; font-weight: 600; color: var(--primary); padding: 4px 0; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
+    .section-title { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+    .section-kicker { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 18px 4px 8px; }
+    .section-link { font-size: 13px; font-weight: 600; color: var(--primary); padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; }
 
-    /* Cards & Surfaces */
-    .card {
-      background: var(--card); border: 1px solid var(--line);
-      border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.04);
-    }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
     .btn-primary {
-      height: 48px; width: 100%; border-radius: 12px;
-      background: var(--primary); color: #fff;
-      font-size: 15px; font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 48px; width: 100%; border-radius: 12px; background: var(--primary); color: #fff;
+      font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
     .btn-primary:disabled { opacity: 0.55; }
     .btn-soft {
-      height: 44px; padding: 0 14px; border-radius: 12px;
+      height: 42px; padding: 0 13px; border-radius: 11px;
       background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border);
-      font-size: 13.5px; font-weight: 700;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn-ghost {
-      height: 44px; padding: 0 14px; border-radius: 12px;
+      height: 42px; padding: 0 13px; border-radius: 11px;
       background: var(--card); color: var(--ink-2); border: 1px solid var(--line);
-      font-size: 13.5px; font-weight: 600;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     .btn-danger {
-      height: 48px; width: 100%; border-radius: 12px;
+      height: 44px; padding: 0 14px; border-radius: 11px;
       background: var(--rose-bg); color: var(--rose-tx); border: 1px solid var(--rose-bd);
-      font-size: 15px; font-weight: 700;
+      font-size: 13.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
 
-    /* Home: Agent Strip & 2x2 KPI Grid */
-    .agent-strip {
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
-      margin-top: 14px;
-    }
+    /* Home */
+    .agent-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-top: 12px; }
     .agent-chip {
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
-      padding: 9px 4px 8px; border-radius: 14px;
-      background: var(--card); border: 1px solid var(--line);
-      box-shadow: 0 1px 2px rgba(15,23,42,0.03);
+      display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 4px 8px;
+      border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15,23,42,0.03);
     }
     .agent-ava-wrap { position: relative; width: 42px; height: 42px; }
     .agent-ava { width: 42px; height: 42px; border-radius: 999px; object-fit: cover; display: block; border: 1.5px solid #E2E8F0; background: #fff; }
-    .agent-dot {
-      position: absolute; right: -1px; bottom: -1px;
-      width: 11px; height: 11px; border-radius: 999px;
-      border: 2px solid #fff; background: #10B981;
-    }
+    .agent-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 999px; border: 2px solid #fff; background: #10B981; }
     .agent-dot.is-busy { background: var(--blue); animation: pulseDot 1.3s ease-in-out infinite; }
     @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: 0.7; } }
     .agent-lbl { font-size: 11px; font-weight: 700; color: var(--ink-2); }
 
-    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .auto-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 10px 0 2px; }
+    .auto-strip::-webkit-scrollbar { display: none; }
+    .auto-pill {
+      flex-shrink: 0; height: 32px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--line); background: var(--card); color: var(--muted);
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    .auto-pill.on { background: var(--teal-bg); color: var(--teal-tx); border-color: var(--teal-bd); }
+
+    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     .kpi-card {
       background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-      padding: 14px; text-align: left; min-height: 84px;
-      display: flex; flex-direction: column; justify-content: space-between;
-      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+      padding: 13px 14px; text-align: left; min-height: 82px;
+      display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 1px 2px rgba(15,23,42,0.04);
     }
     .kpi-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-    .kpi-val { font-size: 28px; line-height: 32px; font-weight: 800; letter-spacing: -0.025em; margin-top: 4px; }
+    .kpi-val { font-size: 28px; line-height: 32px; font-weight: 800; letter-spacing: -0.025em; margin-top: 4px; display: flex; align-items: baseline; justify-content: space-between; }
 
-    /* Urgent / Escalation / PR Cards */
+    /* Triage Cards */
     .triage-card {
       background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-      padding: 14px; margin-bottom: 12px; position: relative; overflow: hidden;
-      box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+      padding: 14px; margin-bottom: 12px; position: relative; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,0.05);
     }
-    .triage-card::before {
-      content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3.5px;
-      border-radius: 0 4px 4px 0; background: var(--amber);
-    }
+    .triage-card::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3.5px; border-radius: 0 4px 4px 0; background: var(--amber); }
     .triage-card.is-rose::before { background: var(--rose); }
     .triage-card.is-indigo::before { background: var(--primary); }
+    .triage-kicker { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .triage-title { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0 0 6px; line-height: 1.35; }
+    .triage-body { font-size: 13.5px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.45; }
+    .triage-input {
+      width: 100%; min-height: 68px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
+      padding: 10px 12px; resize: none; outline: none; margin-bottom: 10px;
+    }
+    .triage-input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 2px rgba(79,70,229,0.14); }
+    .triage-actions { display: flex; gap: 8px; }
+    .triage-actions > * { flex: 1; }
     .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .opt-chip {
       padding: 7px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
-      background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border);
-      text-align: left;
+      background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); text-align: left;
     }
     .task-code-pill {
       display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
       background: var(--line-soft); color: var(--ink-2); font-size: 11.5px; font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0 4px 6px 0;
     }
-    .search-wrap { position: relative; margin-top: 10px; }
-    .search-wrap .search-input { margin-top: 0; padding-left: 36px; padding-right: 36px; }
-    .search-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--hint); pointer-events: none; display: grid; }
-    .search-clr { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 99px; background: var(--line-soft); color: var(--muted); font-size: 15px; display: grid; place-items: center; }
-    .lightbox {
-      position: fixed; inset: 0; z-index: 120; background: rgba(2,6,23,0.96);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: calc(16px + var(--sat)) 12px calc(16px + var(--sab));
-    }
-    .lightbox img { max-width: 100%; max-height: 78dvh; object-fit: contain; border-radius: 10px; }
-    .lb-bar { position: absolute; top: calc(12px + var(--sat)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 14px; font-weight: 700; }
-    .lb-close { width: 40px; height: 40px; border-radius: 99px; background: rgba(255,255,255,0.16); color: #fff; font-size: 22px; display: grid; place-items: center; }
-    @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    .is-spinning { animation: spin360 0.7s linear infinite; }
-    .group-row-l { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
-    .group-ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: var(--line-soft); color: var(--ink-2); }
-    .msg-u-imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-    .msg-u-imgs img { width: 88px; height: 88px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35); }
-    .triage-kicker { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
-    .triage-title { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0 0 6px; line-height: 1.35; }
-    .triage-body { font-size: 13.5px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.45; }
-    .triage-input {
-      width: 100%; min-height: 68px; border-radius: 12px;
-      border: 1px solid var(--line); background: var(--bg);
-      padding: 10px 12px; resize: none; outline: none; margin-bottom: 10px;
-    }
-    .triage-input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px var(--primary-soft); }
-    .triage-actions { display: flex; gap: 8px; }
-    .triage-actions > * { flex: 1; }
 
-    /* Bottom Navigation */
+    /* Bottom Nav */
     .bottom-nav {
-      position: fixed; left: 0; right: 0; bottom: 0;
-      height: calc(var(--nav-h) + var(--sab));
-      padding: 6px 8px var(--sab);
+      position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--nav-h) + var(--sab)); padding: 6px 6px var(--sab);
       display: grid; grid-template-columns: repeat(5, 1fr);
-      background: rgba(255,255,255,0.92);
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border-top: 0.5px solid var(--line);
-      z-index: 40;
-      transition: transform 0.2s ease;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-top: 0.5px solid var(--line); z-index: 40; transition: transform 0.2s ease;
     }
     .bottom-nav.kb-hidden { transform: translateY(110%); }
-    .nav-btn {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-      color: var(--muted); font-size: 11px; font-weight: 600; position: relative;
-    }
-    .nav-ico-wrap {
-      width: 52px; height: 30px; border-radius: 999px;
-      display: grid; place-items: center; position: relative;
-      transition: background 0.16s ease;
-    }
+    .nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; position: relative; }
+    .nav-ico-wrap { width: 50px; height: 29px; border-radius: 999px; display: grid; place-items: center; position: relative; transition: background 0.16s ease; }
     .nav-btn.active { color: var(--primary); }
     .nav-btn.active .nav-ico-wrap { background: var(--primary-soft); }
     .nav-badge {
-      position: absolute; top: 1px; right: 4px;
-      min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
-      background: var(--rose); color: #fff; font-size: 10px; font-weight: 800;
-      display: grid; place-items: center; border: 1.5px solid #fff;
+      position: absolute; top: 1px; right: 3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+      background: var(--rose); color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; border: 1.5px solid #fff;
     }
 
-    /* Tab 2: Chat */
-    .chat-room-wrap { padding: 10px 14px 8px; background: var(--bg); border-bottom: 0.5px solid var(--line); flex-shrink: 0; }
-    .seg-control {
-      display: grid; grid-template-columns: repeat(5, 1fr);
-      background: #E2E8F0; padding: 3px; border-radius: 12px; gap: 2px;
-    }
-    .seg-btn {
-      height: 34px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--ink-2);
-      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    }
+    /* Chat */
+    .chat-room-wrap { padding: 8px 14px 6px; background: var(--bg); border-bottom: 0.5px solid var(--line); flex-shrink: 0; }
+    .seg-control { display: grid; grid-template-columns: repeat(5, 1fr); background: #E2E8F0; padding: 3px; border-radius: 12px; gap: 2px; }
+    .seg-btn { height: 34px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
     .seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
+    .chat-subbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px 0; font-size: 11.5px; color: var(--muted); }
     .chat-thread {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain;
-      padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px;
+      overscroll-behavior-y: contain; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px;
     }
-    .msg-u {
-      align-self: flex-end; max-width: 84%;
-      background: var(--primary); color: #fff;
-      padding: 10px 14px; border-radius: 18px 18px 6px 18px;
-      font-size: 14.5px; line-height: 1.45; word-break: break-word;
-    }
-    .msg-a {
-      align-self: flex-start; max-width: 94%; width: fit-content;
-      background: var(--card); border: 1px solid var(--line);
-      padding: 12px 14px; border-radius: 18px 18px 18px 6px;
-      font-size: 14.5px; line-height: 1.5; word-break: break-word;
-      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
-    }
+    .msg-u { align-self: flex-end; max-width: 84%; background: var(--primary); color: #fff; padding: 10px 14px; border-radius: 18px 18px 6px 18px; font-size: 14.5px; line-height: 1.45; word-break: break-word; }
+    .msg-u-imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .msg-u-imgs img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35); }
+    .msg-a { align-self: flex-start; max-width: 94%; width: fit-content; background: var(--card); border: 1px solid var(--line); padding: 12px 14px; border-radius: 18px 18px 18px 6px; font-size: 14.5px; line-height: 1.5; word-break: break-word; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
     .msg-a-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
     .msg-a table { border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
     .msg-a th, .msg-a td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; }
-    .msg-a .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+    .msg-a .tbl-wrap { overflow-x: auto; max-width: 100%; }
     .msg-a code { background: var(--line-soft); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; font-family: ui-monospace, monospace; }
-    .link-pill {
-      display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
-      text-decoration: none; margin: 2px 3px 2px 0;
-      background: var(--teal-bg); color: var(--teal-tx); border: 1px solid var(--teal-bd);
-    }
+    .link-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; text-decoration: none; margin: 2px 3px 2px 0; background: var(--teal-bg); color: var(--teal-tx); border: 1px solid var(--teal-bd); }
     .link-pill.is-local { background: var(--blue-bg); color: var(--blue-tx); border-color: var(--blue-bd); }
     .link-pill.is-ext { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
-    .think-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 10px; border-radius: 999px; margin-bottom: 8px;
-      background: var(--line-soft); color: var(--muted); font-size: 12px; font-weight: 600;
-    }
-    .think-body {
-      background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
-      padding: 8px 10px; font-size: 12px; color: var(--muted); margin-bottom: 8px;
-      white-space: pre-wrap; max-height: 180px; overflow-y: auto;
-    }
+    .think-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; margin-bottom: 8px; background: var(--line-soft); color: var(--muted); font-size: 12px; font-weight: 600; }
+    .think-body { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; color: var(--muted); margin-bottom: 8px; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
     .starter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: center; }
-    .starter-chip {
-      padding: 8px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
-      font-size: 13px; font-weight: 600; color: var(--ink-2);
-    }
-    .composer-dock {
-      flex-shrink: 0; background: var(--bg);
-      padding: 8px 12px calc(var(--nav-h) + var(--sab) + 8px);
-      border-top: 0.5px solid var(--line);
-    }
+    .starter-chip { padding: 8px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); }
+    .composer-dock { flex-shrink: 0; background: var(--bg); padding: 8px 12px calc(var(--nav-h) + var(--sab) + 8px); border-top: 0.5px solid var(--line); }
     .composer-dock.kb-open { padding-bottom: calc(8px + var(--sab)); }
-    .queue-strip {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 7px 12px; margin-bottom: 6px; border-radius: 12px;
-      background: var(--amber-bg); border: 1px solid var(--amber-bd);
-      color: var(--amber-tx); font-size: 12.5px; font-weight: 600;
-    }
-    .composer-box {
-      display: flex; align-items: flex-end; gap: 6px;
-      background: #fff; border: 1px solid #CBD5E1; border-radius: 24px;
-      padding: 5px 6px 5px 6px;
-    }
+    .queue-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; margin-bottom: 6px; border-radius: 12px; background: var(--amber-bg); border: 1px solid var(--amber-bd); color: var(--amber-tx); font-size: 12.5px; font-weight: 600; }
+    .composer-box { display: flex; align-items: flex-end; gap: 6px; background: #fff; border: 1px solid #CBD5E1; border-radius: 24px; padding: 5px 6px; }
     .composer-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(79,70,229,0.14); }
     .composer-box.is-fast { border-color: #F59E0B; box-shadow: 0 0 0 2px rgba(245,158,11,0.18); }
-    .composer-box textarea {
-      flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
-      resize: none; min-height: 36px; max-height: 112px; padding: 7px 4px; line-height: 1.4;
-    }
-    .c-btn {
-      width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0;
-      display: grid; place-items: center;
-    }
+    .composer-box textarea { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; resize: none; min-height: 36px; max-height: 112px; padding: 7px 4px; line-height: 1.4; }
+    .c-btn { width: 40px; height: 40px; border-radius: 999px; flex-shrink: 0; display: grid; place-items: center; }
     .c-btn.attach { color: var(--muted); }
     .c-btn.zap { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-bd); }
     .c-btn.zap.on { background: var(--amber); color: #fff; border-color: var(--amber); }
@@ -342,98 +226,86 @@
     .attach-item img { width: 100%; height: 100%; object-fit: cover; }
     .attach-x { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 99px; background: rgba(15,23,42,0.75); color: #fff; font-size: 11px; display: grid; place-items: center; }
 
-    /* Tab 3: Tasks */
-    .filter-strip {
-      display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch;
-      scrollbar-width: none; padding: 10px 0 6px;
-    }
+    /* Tasks */
+    .filter-strip { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 10px 0 6px; }
     .filter-strip::-webkit-scrollbar { display: none; }
-    .f-chip {
-      flex-shrink: 0; height: 34px; padding: 0 12px; border-radius: 999px;
-      background: var(--card); border: 1px solid var(--line);
-      font-size: 13px; font-weight: 600; color: var(--ink-2);
-      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-    }
+    .f-chip { flex-shrink: 0; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
     .f-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .f-chip.active .dot { background: #fff !important; }
-    .feat-card {
-      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-      overflow: hidden; margin-bottom: 12px;
-    }
-    .feat-head {
-      padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      width: 100%; text-align: left; background: #F8FAFC;
-    }
+    .feat-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+    .feat-head { padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: #F8FAFC; }
     .feat-name { font-size: 15px; font-weight: 800; color: var(--ink); }
     .feat-bar { height: 4px; border-radius: 99px; background: #E2E8F0; overflow: hidden; margin-top: 6px; }
     .feat-bar > div { height: 100%; border-radius: 99px; }
-    .task-row {
-      display: flex; align-items: center; gap: 12px;
-      padding: 13px 14px; width: 100%; text-align: left;
-      border-top: 1px solid var(--line-soft);
-    }
+    .task-row { display: flex; align-items: center; gap: 12px; padding: 13px 14px; width: 100%; text-align: left; border-top: 1px solid var(--line-soft); }
     .task-row-title { font-size: 14.5px; font-weight: 600; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .task-row-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
-    .stage-badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
-      border: 1px solid transparent; white-space: nowrap;
+    .stage-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+    .search-wrap { position: relative; margin-top: 10px; }
+    .search-input, .f-input, .f-select, .f-textarea {
+      width: 100%; height: 42px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+      padding: 0 12px; outline: none;
     }
-    .search-input {
-      width: 100%; height: 40px; border-radius: 12px;
-      border: 1px solid var(--line); background: var(--card);
-      padding: 0 12px; outline: none; margin-top: 10px;
+    .f-select {
+      -webkit-appearance: none; appearance: none; padding-right: 34px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 11px center;
     }
-    .search-input:focus { border-color: var(--primary); }
+    .f-textarea { height: auto; min-height: 76px; padding: 10px 12px; resize: vertical; }
+    .search-wrap .search-input { margin-top: 0; padding-left: 36px; padding-right: 36px; }
+    .search-input:focus, .f-input:focus, .f-select:focus, .f-textarea:focus { border-color: var(--primary); }
+    .search-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--hint); pointer-events: none; display: grid; }
+    .search-clr { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 99px; background: var(--line-soft); color: var(--muted); font-size: 15px; display: grid; place-items: center; }
 
-    /* Bottom Sheet */
-    .scrim {
-      position: fixed; inset: 0; background: rgba(15,23,42,0.42);
-      z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
+    /* Form Fields & iOS Switch */
+    .f-group { margin-bottom: 12px; }
+    .f-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin-bottom: 5px; }
+    .f-hint { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+    .f-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ios-sw { position: relative; width: 48px; height: 28px; flex-shrink: 0; display: inline-block; }
+    .ios-sw input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .ios-sw span { position: absolute; inset: 0; border-radius: 999px; background: #CBD5E1; transition: background 0.18s; cursor: pointer; }
+    .ios-sw span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,0.25); transition: transform 0.18s; }
+    .ios-sw input:checked + span { background: #10B981; }
+    .ios-sw input:checked + span::after { transform: translateX(20px); }
+
+    /* Settings & Grouped Lists */
+    .group-list { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-bottom: 14px; }
+    .group-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 15px; min-height: 52px; width: 100%; text-align: left;
+      border-top: 1px solid var(--line-soft); font-size: 14.5px; font-weight: 600;
     }
+    .group-row:first-child { border-top: 0; }
+    .group-row-l { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
+    .group-row-sub { font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 1px; }
+    .group-ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: var(--line-soft); color: var(--ink-2); }
+    .group-r-val { font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: right; max-width: 96px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sub-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .sub-back { height: 36px; padding: 0 12px 0 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13.5px; font-weight: 700; color: var(--primary); display: inline-flex; align-items: center; gap: 4px; }
+    .q-bar { height: 8px; border-radius: 99px; background: var(--line-soft); overflow: hidden; margin-top: 6px; }
+    .q-bar > div { height: 100%; border-radius: 99px; background: var(--teal); }
+    .log-box { background: #0F172A; color: #E2E8F0; border-radius: 12px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 11.5px; max-height: 170px; overflow: auto; white-space: pre-wrap; margin-top: 10px; }
+
+    /* Bottom Sheet & Lightbox */
+    .scrim { position: fixed; inset: 0; background: rgba(15,23,42,0.42); z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.22s ease; }
     .scrim.open { opacity: 1; pointer-events: auto; }
-    .sheet {
-      position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
-      max-height: 92dvh; display: flex; flex-direction: column;
-      background: #fff; border-radius: 24px 24px 0 0;
-      box-shadow: 0 -8px 32px rgba(15,23,42,0.16);
-      transform: translateY(105%); transition: transform 0.28s cubic-bezier(0.32,0.72,0,1);
-    }
+    .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; max-height: 92dvh; display: flex; flex-direction: column; background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -8px 32px rgba(15,23,42,0.16); transform: translateY(105%); transition: transform 0.28s cubic-bezier(0.32,0.72,0,1); }
     .sheet.open { transform: translateY(0); }
     .sheet-grab { width: 38px; height: 5px; border-radius: 99px; background: #CBD5E1; margin: 10px auto 6px; flex-shrink: 0; }
     .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 12px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0; }
-    .sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 18px; }
-    .sheet-foot {
-      padding: 10px 16px calc(12px + var(--sab));
-      border-top: 1px solid var(--line-soft); display: flex; gap: 8px; flex-shrink: 0;
-      background: #fff;
-    }
-    .carousel {
-      display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px;
-      border-radius: 14px; margin-bottom: 14px; scrollbar-width: none;
-    }
+    .sheet-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 16px 20px; }
+    .sheet-foot { padding: 10px 16px calc(12px + var(--sab)); border-top: 1px solid var(--line-soft); display: flex; gap: 8px; flex-shrink: 0; background: #fff; }
+    .carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; border-radius: 14px; margin-bottom: 12px; scrollbar-width: none; }
     .carousel::-webkit-scrollbar { display: none; }
-    .carousel img {
-      scroll-snap-align: center; flex: 0 0 100%; height: 220px;
-      object-fit: contain; background: var(--line-soft); border-radius: 14px; border: 1px solid var(--line);
-    }
-
-    /* Grouped List (More Tab) */
-    .group-list { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 16px; }
-    .group-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 14px 16px; min-height: 52px; width: 100%; text-align: left;
-      border-top: 1px solid var(--line-soft); font-size: 15px; font-weight: 600;
-    }
-    .group-row:first-child { border-top: 0; }
+    .carousel img { scroll-snap-align: center; flex: 0 0 100%; height: 220px; object-fit: contain; background: var(--line-soft); border-radius: 14px; border: 1px solid var(--line); }
+    .lightbox { position: fixed; inset: 0; z-index: 120; background: rgba(2,6,23,0.96); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(16px + var(--sat)) 12px calc(16px + var(--sab)); }
+    .lightbox img { max-width: 100%; max-height: 78dvh; object-fit: contain; border-radius: 10px; }
+    .lb-bar { position: absolute; top: calc(12px + var(--sat)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 14px; font-weight: 700; }
+    .lb-close { width: 40px; height: 40px; border-radius: 99px; background: rgba(255,255,255,0.16); color: #fff; font-size: 22px; display: grid; place-items: center; }
 
     /* PIN Lock Screen */
-    #pinScreen {
-      position: fixed; inset: 0; z-index: 100;
-      background: radial-gradient(circle at 50% 0%, rgba(79,70,229,0.08), transparent 55%), var(--bg);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: calc(24px + var(--sat)) 24px calc(24px + var(--sab));
-    }
+    #pinScreen { position: fixed; inset: 0; z-index: 100; background: radial-gradient(circle at 50% 0%, rgba(79,70,229,0.08), transparent 55%), var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(24px + var(--sat)) 24px calc(24px + var(--sab)); }
     .pin-dots { display: flex; gap: 16px; margin: 24px 0 12px; }
     .pin-dot { width: 14px; height: 14px; border-radius: 999px; background: #CBD5E1; transition: transform 0.12s, background 0.12s; }
     .pin-dot.filled { background: var(--primary); transform: scale(1.22); }
@@ -442,31 +314,21 @@
     @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-10px); } 40%,80% { transform: translateX(10px); } }
     .pin-err { min-height: 20px; font-size: 13px; font-weight: 600; color: var(--rose-tx); margin-bottom: 18px; text-align: center; }
     .keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 16px 24px; }
-    .key-btn {
-      width: 72px; height: 72px; border-radius: 999px;
-      background: #fff; border: 1px solid var(--line);
-      font-size: 28px; font-weight: 500; color: var(--ink);
-      display: grid; place-items: center;
-      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
-    }
+    .key-btn { width: 72px; height: 72px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 28px; font-weight: 500; color: var(--ink); display: grid; place-items: center; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
     .key-btn:active { background: var(--primary-soft); border-color: var(--primary-border); transform: scale(0.92); }
     .key-btn.ghost { background: transparent; border-color: transparent; box-shadow: none; }
 
-    /* Toast */
+    /* Toast anchored below top-bar (never overlaps Chat or Sheets) */
     #toast {
-      position: fixed; left: 16px; right: 16px;
-      top: calc(60px + var(--sat));
-      background: rgba(15,23,42,0.95); color: #fff;
-      padding: 10px 16px; border-radius: 999px;
-      font-size: 13px; font-weight: 600; text-align: center;
-      z-index: 130; opacity: 0; pointer-events: none; transform: translateY(-10px);
-      transition: all 0.2s ease; box-shadow: 0 8px 24px rgba(15,23,42,0.22);
-      width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto;
+      position: fixed; left: 16px; right: 16px; top: calc(60px + var(--sat));
+      background: rgba(15,23,42,0.95); color: #fff; padding: 10px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; text-align: center; z-index: 130;
+      opacity: 0; pointer-events: none; transform: translateY(-10px); transition: all 0.2s ease;
+      box-shadow: 0 8px 24px rgba(15,23,42,0.22); width: fit-content; max-width: calc(100vw - 32px); margin: 0 auto;
     }
     #toast.show { opacity: 1; transform: translateY(0); }
 
-    /* Empty state */
-    .empty { text-align: center; padding: 36px 18px; color: var(--muted); }
+    .empty { text-align: center; padding: 32px 18px; color: var(--muted); }
     .empty-t { font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
     .empty-s { font-size: 13.5px; margin-bottom: 14px; }
     @media (prefers-reduced-motion: reduce) {
@@ -475,7 +337,6 @@
   </style>
 </head>
 <body>
-  <!-- PIN Lock Screen -->
   <div id="pinScreen" class="hidden">
     <img src="/icons/icon-128.png" width="52" height="52" style="border-radius:14px;margin-bottom:12px;" alt="SCALVIS" />
     <div style="font-size:20px;font-weight:800;letter-spacing:-0.01em;">Nhập mã PIN</div>
@@ -485,29 +346,30 @@
     <div class="keypad" id="pinKeypad"></div>
   </div>
 
-  <!-- Main Mobile App -->
   <div id="app" class="hidden">
     <header class="top-bar">
       <div class="top-brand">
         <img src="/icons/icon-128.png" alt="SCALVIS" />
         <span>SCALVIS</span>
       </div>
-      <button class="conn-pill" id="btnRefreshTop" title="Làm mới">
-        <span class="dot" id="connDot" style="background:#0D9488;"></span>
-        <span id="connLabel">Online</span>
-      </button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="conn-pill hidden" id="gitMiniPill" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+        <button class="conn-pill" id="btnRefreshTop" title="Làm mới">
+          <span class="dot" id="connDot" style="background:#0D9488;"></span>
+          <span id="connLabel">Online</span>
+        </button>
+      </div>
     </header>
     <div id="offlineBanner" class="offline-banner hidden">
       <span>Mất kết nối tới máy tính SCALVIS</span>
       <button id="btnRetryConn" style="color:var(--rose-tx);font-weight:800;">Thử lại</button>
     </div>
 
-    <!-- Tab 1: Home -->
     <main id="scrHome" class="screen"></main>
-    <!-- Tab 2: Chat -->
     <main id="scrChat" class="screen is-chat hidden">
       <div class="chat-room-wrap">
         <div class="seg-control" id="roomSeg"></div>
+        <div class="chat-subbar" id="chatSubBar"></div>
       </div>
       <div class="chat-thread" id="chatThread"></div>
       <div class="composer-dock" id="composerDock">
@@ -515,61 +377,32 @@
         <div id="chatAttachPrev" class="attach-prev hidden"></div>
         <div class="composer-box">
           <input type="file" id="chatFileInput" accept="image/*" multiple class="hidden" />
-          <button type="button" class="c-btn attach" id="btnAttach" aria-label="Đính kèm ảnh">
-            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-          </button>
+          <button type="button" class="c-btn attach" id="btnAttach" aria-label="Đính kèm ảnh"></button>
           <textarea id="chatInput" rows="1" placeholder="Nhắn cho PM…"></textarea>
-          <button type="button" class="c-btn zap" id="btnZap" aria-label="Gửi bằng model nhẹ">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          </button>
-          <button type="button" class="c-btn send" id="btnSend" aria-label="Gửi">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
-          </button>
+          <button type="button" class="c-btn zap" id="btnZap" aria-label="Gửi bằng model nhẹ"></button>
+          <button type="button" class="c-btn send" id="btnSend" aria-label="Gửi"></button>
         </div>
       </div>
     </main>
-    <!-- Tab 3: Tasks -->
     <main id="scrTasks" class="screen hidden"></main>
-    <!-- Tab 4: Inbox (Chờ) -->
     <main id="scrInbox" class="screen hidden"></main>
-    <!-- Tab 5: More (Thêm) -->
-    <main id="scrMore" class="screen hidden"></main>
+    <main id="scrSettings" class="screen hidden"></main>
 
-    <!-- Fixed 5-Tab Bottom Navigation -->
     <nav class="bottom-nav" id="bottomNav">
-      <button class="nav-btn active" data-tab="home">
-        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
-        <span>Hôm nay</span>
-      </button>
-      <button class="nav-btn" data-tab="chat">
-        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-        <span>Chat</span>
-      </button>
-      <button class="nav-btn" data-tab="tasks">
-        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10l2.5 2.5L16 7"/></svg></span>
-        <span>Tasks</span>
-      </button>
-      <button class="nav-btn" data-tab="inbox">
-        <span class="nav-ico-wrap">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
-          <span class="nav-badge hidden" id="inboxBadge">0</span>
-        </span>
-        <span>Chờ</span>
-      </button>
-      <button class="nav-btn" data-tab="more">
-        <span class="nav-ico-wrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></span>
-        <span>Thêm</span>
-      </button>
+      <button class="nav-btn active" data-tab="home"><span class="nav-ico-wrap" data-nav-ico="home"></span><span>Hôm nay</span></button>
+      <button class="nav-btn" data-tab="chat"><span class="nav-ico-wrap" data-nav-ico="chat"></span><span>Chat</span></button>
+      <button class="nav-btn" data-tab="tasks"><span class="nav-ico-wrap" data-nav-ico="tasks"></span><span>Tasks</span></button>
+      <button class="nav-btn" data-tab="inbox"><span class="nav-ico-wrap" data-nav-ico="inbox"><span class="nav-badge hidden" id="inboxBadge">0</span></span><span>Chờ</span></button>
+      <button class="nav-btn" data-tab="settings"><span class="nav-ico-wrap" data-nav-ico="settings"></span><span>Cài đặt</span></button>
     </nav>
   </div>
 
-  <!-- Bottom Sheet -->
   <div class="scrim" id="sheetScrim"></div>
-  <div class="sheet" id="sheet">
+  <div class="sheet" id="sheet" aria-hidden="true">
     <div class="sheet-grab"></div>
     <div class="sheet-head">
       <div id="sheetTitle" style="font-size:17px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
-      <button id="sheetClose" style="width:36px;height:36px;border-radius:99px;background:var(--line-soft);font-size:18px;font-weight:600;color:var(--ink-2);">×</button>
+      <button id="sheetClose" aria-label="Đóng" style="width:36px;height:36px;border-radius:99px;background:var(--line-soft);font-size:18px;font-weight:600;color:var(--ink-2);display:grid;place-items:center;"></button>
     </div>
     <div class="sheet-body" id="sheetBody"></div>
     <div class="sheet-foot hidden" id="sheetFoot"></div>
@@ -582,6 +415,38 @@
   <div id="toast"></div>
 
   <script>
+    // Unified Lucide inline SVG library (consistent across entire mobile app)
+    const svg = (d, sz = 20, sw = 2) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    const I = {
+      home: (s = 20) => svg('<path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', s),
+      chat: (s = 20) => svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', s),
+      tasks: (s = 20) => svg('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10l2.5 2.5L16 7"/>', s),
+      inbox: (s = 20) => svg('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>', s),
+      settings: (s = 20) => svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', s),
+      clip: (s = 20) => svg('<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>', s),
+      zap: (s = 18) => svg('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', s, 2.2),
+      up: (s = 18) => svg('<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>', s, 2.4),
+      stop: (s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
+      sync: (s = 17) => svg('<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/>', s, 2.2),
+      search: (s = 16) => svg('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', s, 2.2),
+      plus: (s = 16) => svg('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', s, 2.2),
+      branch: (s = 16) => svg('<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>', s),
+      cpu: (s = 17) => svg('<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>', s),
+      bot: (s = 17) => svg('<path d="M12 2v4"/><rect x="3" y="8" width="18" height="12" rx="4"/><circle cx="9" cy="14" r="1"/><circle cx="15" cy="14" r="1"/>', s),
+      link: (s = 17) => svg('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>', s),
+      lock: (s = 17) => svg('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', s),
+      phone: (s = 17) => svg('<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>', s),
+      wifi: (s = 17) => svg('<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>', s),
+      logout: (s = 17) => svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>', s),
+      back: (s = 17) => svg('<polyline points="15 18 9 12 15 6"/>', s, 2.3),
+      chevR: (s = 16) => svg('<polyline points="9 18 15 12 9 6"/>', s),
+      trash: (s = 16) => svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>', s),
+      img: (s = 16) => svg('<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>', s),
+      x: (s = 18) => svg('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', s, 2.2),
+      bksp: (s = 24) => svg('<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>', s),
+      refresh: (s = 15) => svg('<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>', s, 2.1)
+    };
+
     const ROOMS = [
       { key: 'pm', label: 'PM', full: 'SCALVIS PM', api: '/api/pm/run', hist: '/api/pm/history', avatar: '/avatars/scalvis-pm.jpg' },
       { key: 'ba', label: 'BA', full: 'SCALVIS BA', api: '/api/ba/run', hist: '/api/ba/history', avatar: '/avatars/scalvis-ba.jpg' },
@@ -592,19 +457,24 @@
 
     const st = {
       tab: 'home',
+      settingsSub: '', // '' | 'ai' | 'autopilot' | 'deploy' | 'connections' | 'system'
       room: 'pm',
       tasks: [],
       escalations: [],
       config: {},
-      remote: {},
-      taskFilter: 'all',
-      hideMain: localStorage.getItem('sm_hide_main') === '1',
-      taskSearch: '',
-      inboxFilter: 'all',
-      collapsedFeats: new Set(),
-      taskSort: localStorage.getItem('sm_task_sort') || 'newest',
-      fastMode: false,
-      running: {},       // room -> runId
+      gitStatus: null,
+      previewStatus: null,
+      engines: null,
+      modelsByEngine: {},
+      usage: null,
+      watchStatus: null,
+      botStatus: null,
+      vaultStatus: null,
+      pairing: null,
+      updateInfo: null,
+      knowledgeCount: 0,
+      liveRoles: {},
+      running: {},
       queues: { pm: [], ba: [], dev: [], qa: [], ops: [] },
       messages: { pm: [], ba: [], dev: [], qa: [], ops: [] },
       drafts: { pm: '', ba: '', dev: '', qa: '', ops: '' },
@@ -612,8 +482,15 @@
       histLoaded: { pm: false, ba: false, dev: false, qa: false, ops: false },
       openThinks: new Set(),
       convIds: { pm: '', ba: '', dev: '', qa: '', ops: '' },
-      attached: [],      // [{ url, filePath }]
-      pairing: null,
+      attached: [],
+      taskFilter: 'all',
+      hideMain: localStorage.getItem('sm_hide_main') === '1',
+      taskSort: localStorage.getItem('sm_task_sort') || 'newest',
+      taskSearch: '',
+      inboxFilter: 'all',
+      collapsedFeats: new Set(),
+      fastMode: false,
+      deployLog: '',
       pinInput: '',
       pinLen: 6,
       pinBusy: false,
@@ -622,6 +499,19 @@
 
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    function hydrateStaticIcons() {
+      document.querySelectorAll('[data-nav-ico]').forEach((el) => {
+        const k = el.dataset.navIco;
+        const badge = el.querySelector('.nav-badge');
+        el.innerHTML = I[k]?.(20) || '';
+        if (badge) el.appendChild(badge);
+      });
+      $('btnAttach').innerHTML = I.clip(20);
+      $('btnZap').innerHTML = I.zap(18);
+      $('btnSend').innerHTML = I.up(18);
+      $('sheetClose').innerHTML = I.x(18);
+    }
 
     function toast(msg) {
       const el = $('toast');
@@ -635,19 +525,13 @@
       const val = String(text || '');
       if (!val) return false;
       try {
-        if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(val);
-          return true;
-        }
+        if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(val); return true; }
       } catch { }
       try {
         const ta = document.createElement('textarea');
-        ta.value = val;
-        ta.setAttribute('readonly', '');
+        ta.value = val; ta.setAttribute('readonly', '');
         ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
+        document.body.appendChild(ta); ta.focus(); ta.select();
         const ok = document.execCommand('copy');
         document.body.removeChild(ta);
         return ok;
@@ -658,23 +542,17 @@
       const list = Array.isArray(urls) ? urls.filter(Boolean) : [];
       if (!list.length) return;
       let idx = Math.max(0, Math.min(list.length - 1, startIdx));
-      const lb = $('lightbox');
-      const img = $('lbImg');
-      const cnt = $('lbCnt');
+      const lb = $('lightbox'), img = $('lbImg'), cnt = $('lbCnt');
       const render = () => {
         img.src = list[idx];
         cnt.textContent = list.length > 1 ? `${idx + 1}/${list.length} · Chạm để đóng` : 'Chạm để đóng';
       };
-      render();
-      lb.classList.remove('hidden');
+      render(); lb.classList.remove('hidden');
       let sx = 0;
       lb.ontouchstart = (e) => { sx = e.touches?.[0]?.clientX || 0; };
       lb.ontouchend = (e) => {
         const dx = (e.changedTouches?.[0]?.clientX || 0) - sx;
-        if (list.length > 1 && Math.abs(dx) > 48) {
-          idx = dx < 0 ? (idx + 1) % list.length : (idx - 1 + list.length) % list.length;
-          render();
-        }
+        if (list.length > 1 && Math.abs(dx) > 48) { idx = dx < 0 ? (idx + 1) % list.length : (idx - 1 + list.length) % list.length; render(); }
       };
       $('lbClose').onclick = () => lb.classList.add('hidden');
       img.onclick = () => lb.classList.add('hidden');
@@ -692,13 +570,63 @@
     async function api(path, opts = {}) {
       const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
       const res = await fetch(path, { credentials: 'same-origin', ...opts, headers });
-      if (res.status === 401 && !path.includes('/api/mobile/')) {
-        showPinScreen();
-        throw new Error('Cần nhập lại mã PIN');
-      }
+      if (res.status === 401 && !path.includes('/api/mobile/')) { showPinScreen(); throw new Error('Cần nhập lại mã PIN'); }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       return data;
+    }
+
+    async function streamSseCall(url, body, onStep) {
+      const res = await fetch(url, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {})
+      });
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = '', donePayload = null;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const parts = buf.split(/\r?\n\r?\n/); buf = parts.pop() || '';
+        for (const chunk of parts) {
+          const lines = chunk.split(/\r?\n/);
+          const ev = (lines.find((l) => l.startsWith('event:')) || '').slice(6).trim() || 'message';
+          const dl = lines.filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
+          if (!dl.length) continue;
+          try {
+            const p = JSON.parse(dl.join('\n'));
+            if (ev === 'step' && onStep) onStep(p.label || p.text || JSON.stringify(p));
+            else if (ev === 'log' && onStep && p.text) onStep(p.text.trim());
+            else if (ev === 'done') donePayload = p;
+          } catch { }
+        }
+      }
+      return donePayload || { ok: true };
+    }
+
+    function isRoomBusy(roomKey) { return Boolean(st.running[roomKey] || st.liveRoles[roomKey]?.busy); }
+    function stopSingleRole(roleKey) {
+      const r = String(roleKey || '').toLowerCase();
+      const rid = st.running[r] || '';
+      return api('/api/agy/stop', { method: 'POST', body: JSON.stringify(rid ? { runId: rid } : { role: r }) }).then(() => {
+        st.running[r] = '';
+        if (st.liveRoles[r]) st.liveRoles[r] = { busy: false, runIds: [] };
+        toast('Đã dừng ' + r.toUpperCase());
+        renderCurrent();
+      }).catch((err) => toast('Lỗi dừng: ' + err.message));
+    }
+
+    function modelKeyFor(eng) {
+      if (eng === 'cursor') return 'cursorDefaultModel';
+      if (eng === 'opencode') return 'opencodeDefaultModel';
+      if (eng === 'codex') return 'codexDefaultModel';
+      return 'defaultModel';
+    }
+    function activeModelId() {
+      const eng = st.config?.agentEngine || 'agy';
+      return st.config?.[modelKeyFor(eng)] || st.config?.defaultModel || '';
     }
 
     function stageOf(t) {
@@ -711,22 +639,10 @@
       if (t.testerApproved) return { k: 'approved', lbl: 'Sẵn sàng PR', dot: '#4F46E5', bg: '#EEF2FF', bd: '#C7D2FE', tx: '#4338CA' };
       return { k: 'waiting', lbl: 'Chờ duyệt', dot: '#D97706', bg: '#FFFBEB', bd: '#FDE68A', tx: '#B45309' };
     }
-
-    function taskTime(t) {
-      const ms = Date.parse(t?.assignedAt || t?.createdAt || t?.updatedAt || '');
-      return Number.isFinite(ms) ? ms : 0;
-    }
-
-    function taskShortDate(t) {
-      const ms = taskTime(t);
-      if (!ms) return '';
-      const d = new Date(ms);
-      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
-    }
-
+    function taskTime(t) { const ms = Date.parse(t?.assignedAt || t?.createdAt || t?.updatedAt || ''); return Number.isFinite(ms) ? ms : 0; }
+    function taskShortDate(t) { const ms = taskTime(t); if (!ms) return ''; const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; }
     function fmtTitle(t) {
-      const code = String(t.code || '').toUpperCase();
-      const fc = String(t.featureCode || '').toUpperCase();
+      const code = String(t.code || '').toUpperCase(), fc = String(t.featureCode || '').toUpperCase();
       let body = String(t.title || '').replace(/^(\[[^\]]+\]\s*)+/, '').trim();
       if (fc) body = body.replace(new RegExp(`^${fc}\\s*[:\\-–—]\\s*`, 'i'), '').trim();
       return `${code}${fc ? ` (${fc})` : ''}: ${body || t.title}`;
@@ -741,22 +657,16 @@
         const cls = /staging|test-membership/i.test(lbl + url) ? 'link-pill' : (/localhost|:\d{4}/i.test(lbl + url) ? 'link-pill is-local' : 'link-pill is-ext');
         return `<a class="${cls}" href="${fixed}" target="_blank" rel="noopener">${lbl} ↗</a>`;
       });
-      // Simple markdown tables
-      const lines = s.split('\n');
-      const out = [];
+      const lines = s.split('\n'), out = [];
       for (let i = 0; i < lines.length; i++) {
         if (lines[i].includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) {
           const split = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
           const hdr = split(lines[i]).map((h) => `<th>${h}</th>`).join('');
           const rows = [];
-          for (i += 2; i < lines.length && lines[i].includes('|'); i++) {
-            rows.push(`<tr>${split(lines[i]).map((c) => `<td>${c}</td>`).join('')}</tr>`);
-          }
+          for (i += 2; i < lines.length && lines[i].includes('|'); i++) rows.push(`<tr>${split(lines[i]).map((c) => `<td>${c}</td>`).join('')}</tr>`);
           i--;
           out.push(`<div class="tbl-wrap"><table><thead><tr>${hdr}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
-        } else {
-          out.push(lines[i]);
-        }
+        } else out.push(lines[i]);
       }
       return out.join('<br/>');
     }
@@ -769,8 +679,7 @@
         if (!byFc.has(fc)) byFc.set(fc, []);
         byFc.get(fc).push(t);
       }
-      const existing = st.config?.featurePrs || {};
-      const out = [];
+      const existing = st.config?.featurePrs || {}, out = [];
       for (const [fc, list] of byFc.entries()) {
         if (existing[fc]?.url) continue;
         if (list.some((t) => t.testerStatus === 'rework')) continue;
@@ -783,7 +692,7 @@
       return out.sort((a, b) => Number(b.ready) - Number(a.ready));
     }
 
-    /* ---- Bottom Sheet ---- */
+    /* ---- Bottom Sheet + Swipe Down ---- */
     function openSheet(title, bodyHtml, footHtml = '') {
       $('sheetTitle').textContent = title;
       $('sheetBody').innerHTML = bodyHtml;
@@ -795,31 +704,19 @@
       $('sheet').classList.add('open');
     }
     function closeSheet() {
-      $('sheetScrim').classList.remove('open');
       if ($('sheet').contains(document.activeElement)) document.activeElement.blur();
+      $('sheetScrim').classList.remove('open');
       $('sheet').classList.remove('open');
       $('sheet').setAttribute('aria-hidden', 'true');
     }
     $('sheetScrim').onclick = closeSheet;
     $('sheetClose').onclick = closeSheet;
     (() => {
-      let sy = 0, dy = 0;
-      const sh = $('sheet');
-      const head = sh.querySelector('.sheet-head');
-      const grab = sh.querySelector('.sheet-grab');
+      let sy = 0, dy = 0; const sh = $('sheet');
       const onStart = (e) => { sy = e.touches?.[0]?.clientY || 0; dy = 0; sh.style.transition = 'none'; };
-      const onMove = (e) => {
-        if (!sy) return;
-        dy = Math.max(0, (e.touches?.[0]?.clientY || 0) - sy);
-        if (dy > 0) sh.style.transform = `translateY(${dy}px)`;
-      };
-      const onEnd = () => {
-        sh.style.transition = '';
-        if (dy > 95) { sh.style.transform = ''; closeSheet(); }
-        else { sh.style.transform = ''; }
-        sy = 0; dy = 0;
-      };
-      [head, grab].forEach((el) => {
+      const onMove = (e) => { if (!sy) return; dy = Math.max(0, (e.touches?.[0]?.clientY || 0) - sy); if (dy > 0) sh.style.transform = `translateY(${dy}px)`; };
+      const onEnd = () => { sh.style.transition = ''; sh.style.transform = ''; if (dy > 95) closeSheet(); sy = 0; dy = 0; };
+      [sh.querySelector('.sheet-head'), sh.querySelector('.sheet-grab')].forEach((el) => {
         if (!el) return;
         el.addEventListener('touchstart', onStart, { passive: true });
         el.addEventListener('touchmove', onMove, { passive: true });
@@ -829,27 +726,25 @@
 
     /* ---- PIN Lock Screen ---- */
     function renderPinKeypad() {
-      const dots = $('pinDots');
-      dots.innerHTML = Array.from({ length: st.pinLen }, (_, i) => `<span class="pin-dot${i < st.pinInput.length ? ' filled' : ''}"></span>`).join('');
+      $('pinDots').innerHTML = Array.from({ length: st.pinLen }, (_, i) => `<span class="pin-dot${i < st.pinInput.length ? ' filled' : ''}"></span>`).join('');
       const kp = $('pinKeypad');
       if (kp.dataset.ready) return;
       kp.dataset.ready = '1';
-      const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+      const keys = ['1','2','3','4','5','6','7','8','9','','0','bksp'];
       kp.innerHTML = keys.map((k) => {
         if (!k) return `<button type="button" class="key-btn ghost" disabled></button>`;
-        const lbl = k === '⌫' ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>' : k;
-        return `<button type="button" class="key-btn" data-k="${k}"${k === '⌫' ? ' aria-label="Xóa"' : ''}>${lbl}</button>`;
+        const lbl = k === 'bksp' ? I.bksp(24) : k;
+        return `<button type="button" class="key-btn" data-k="${k}"${k === 'bksp' ? ' aria-label="Xóa"' : ''}>${lbl}</button>`;
       }).join('');
       kp.querySelectorAll('[data-k]').forEach((b) => {
         b.onclick = async () => {
           navigator.vibrate?.(10);
           $('pinErr').textContent = '';
-          const k = b.dataset.k;
           if (st.pinBusy) return;
-          if (k === '⌫') { st.pinInput = st.pinInput.slice(0, -1); renderPinDots(); return; }
+          const k = b.dataset.k;
+          if (k === 'bksp') { st.pinInput = st.pinInput.slice(0, -1); renderPinDots(); return; }
           if (st.pinInput.length >= st.pinLen) return;
-          st.pinInput += k;
-          renderPinDots();
+          st.pinInput += k; renderPinDots();
           if (st.pinInput.length === st.pinLen) await submitPin();
         };
       });
@@ -878,32 +773,22 @@
         $('pinDots').classList.add('shake');
         $('pinErr').style.color = 'var(--rose-tx)';
         $('pinErr').textContent = err.message;
-        setTimeout(() => {
-          $('pinDots').classList.remove('shake');
-          st.pinInput = '';
-          renderPinDots(false);
-        }, 480);
-      } finally {
-        st.pinBusy = false;
-      }
+        setTimeout(() => { $('pinDots').classList.remove('shake'); st.pinInput = ''; renderPinDots(false); }, 480);
+      } finally { st.pinBusy = false; }
     }
     function showPinScreen() {
-      clearInterval(window._smPoll);
-      window._smPoll = null;
+      clearInterval(window._smPoll); window._smPoll = null;
+      if (window._smEs) { try { window._smEs.close(); } catch { } window._smEs = null; }
       $('app').classList.add('hidden');
       $('pinScreen').classList.remove('hidden');
       renderPinKeypad();
     }
-
     window.addEventListener('keydown', (e) => {
       if ($('pinScreen').classList.contains('hidden') || st.pinBusy) return;
       if (/^\d$/.test(e.key) && st.pinInput.length < st.pinLen) {
-        st.pinInput += e.key;
-        renderPinDots();
-        if (st.pinInput.length === st.pinLen) submitPin();
+        st.pinInput += e.key; renderPinDots(); if (st.pinInput.length === st.pinLen) submitPin();
       } else if (e.key === 'Backspace' && st.pinInput.length) {
-        st.pinInput = st.pinInput.slice(0, -1);
-        renderPinDots();
+        st.pinInput = st.pinInput.slice(0, -1); renderPinDots();
       }
     });
 
@@ -915,32 +800,36 @@
         b.classList.toggle('active', on);
         if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       });
-      ['home', 'chat', 'tasks', 'inbox', 'more'].forEach((t) => {
-        $('scr' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
+      [['home','scrHome'],['chat','scrChat'],['tasks','scrTasks'],['inbox','scrInbox'],['settings','scrSettings']].forEach(([k,id]) => {
+        $(id).classList.toggle('hidden', k !== tab);
       });
       renderCurrent();
     }
     document.querySelectorAll('.nav-btn').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
 
-    /* ---- Data Loading ---- */
-    async function refreshData() {
+    async function refreshData(fromSync = false) {
+      refreshData._fromSync = Boolean(fromSync);
       try {
-        const [tRes, eRes, cRes] = await Promise.all([
+        const [tRes, eRes, cRes, gRes] = await Promise.all([
           api('/api/tasks'),
           api('/api/escalations'),
-          api('/api/config')
+          api('/api/config'),
+          api('/api/git/status').catch(() => null)
         ]);
         st.tasks = Array.isArray(tRes?.tasks) ? tRes.tasks : [];
         st.escalations = Array.isArray(eRes?.items) ? eRes.items : [];
         st.config = cRes || {};
+        if (gRes) st.gitStatus = gRes;
         st.online = true;
         $('offlineBanner').classList.add('hidden');
         const isTs = /^100\./.test(location.hostname) || /\.ts\.net$/.test(location.hostname);
         $('connDot').style.background = isTs ? '#2563EB' : '#0D9488';
         $('connLabel').textContent = isTs ? 'Tailscale' : (location.hostname === 'localhost' ? 'Local' : 'LAN');
+        const gPill = $('gitMiniPill');
+        if (gRes?.branch) { gPill.textContent = gRes.branch; gPill.classList.remove('hidden'); } else { gPill.classList.add('hidden'); }
         updateBadges();
-        renderCurrent();
-      } catch (err) {
+        renderCurrent(refreshData._fromSync);
+      } catch {
         st.online = false;
         $('connDot').style.background = '#E11D48';
         $('connLabel').textContent = 'Offline';
@@ -957,12 +846,23 @@
       b.classList.toggle('hidden', total === 0);
     }
 
-    function renderCurrent() {
+    function renderCurrent(fromSync = false) {
+      const ae = document.activeElement;
+      const inFormField = ae && /^(INPUT|TEXTAREA|SELECT)$/i.test(ae.tagName);
       if (st.tab === 'home') renderHome();
       else if (st.tab === 'chat') renderChat();
       else if (st.tab === 'tasks') renderTasks();
-      else if (st.tab === 'inbox' && !document.activeElement?.id?.startsWith('escInp-')) renderInbox();
-      else if (st.tab === 'more') renderMore();
+      else if (st.tab === 'inbox') { if (!fromSync || !ae?.id?.startsWith('escInp-')) renderInbox(); }
+      else if (st.tab === 'settings') { if (!fromSync || (!st.settingsSub && !inFormField)) renderSettings(); }
+    }
+
+    async function toggleAutoKey(key) {
+      const cur = Boolean(st.config?.autoToggles?.[key]);
+      try {
+        st.config = await api('/api/config', { method: 'POST', body: JSON.stringify({ autoToggles: { [key]: !cur } }) });
+        toast(`${key.toUpperCase()}: ${!cur ? 'BẬT' : 'TẮT'}`);
+        renderCurrent();
+      } catch (err) { toast(err.message); }
     }
 
     /* ---- TAB 1: HOME ---- */
@@ -973,80 +873,60 @@
       const prReady = prCards().filter((p) => p.ready).length;
       const urgents = st.escalations.filter((e) => e.status === 'pending').slice(0, 3);
       const hr = new Date().getHours();
-      const greet = hr < 12 ? 'Chào buổi sáng, Kiên' : hr < 18 ? 'Chào buổi chiều, Kiên' : 'Chào buổi tối, Kiên';
+      const greet = hr < 12 ? 'Chào buổi sáng' : hr < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+      const at = st.config?.autoToggles || {};
+      const autoList = [
+        ['ba', 'Auto BA'], ['dev', 'Auto Dev'], ['qa', 'Auto QA'], ['ops', 'Auto Ops'], ['autoShip', 'Auto Ship']
+      ];
 
       $('scrHome').innerHTML = `
-        <h1 class="page-title">${greet}</h1>
-        <p class="page-sub">${st.tasks.length} task · ${st.tasks.filter((t) => t.mergedToMain).length} đã lên main</p>
+        <h1 class="page-title">${greet}, ${esc((st.config?.myIdentity || 'Kiên').split(',')[0].trim() || 'Kiên')}</h1>
+        <p class="page-sub">${st.tasks.length} task · ${st.tasks.filter((t) => t.mergedToMain).length} đã lên main · ${esc((st.config?.agentEngine || 'agy').toUpperCase())}</p>
 
         <div class="agent-strip">
-          ${ROOMS.map((r) => `
-            <button class="agent-chip" data-jump-room="${r.key}">
+          ${ROOMS.map((r) => {
+            const busy = isRoomBusy(r.key);
+            return `<button class="agent-chip" data-jump-room="${r.key}">
               <span class="agent-ava-wrap">
                 <img class="agent-ava" src="${r.avatar}" alt="${r.label}" />
-                <span class="agent-dot${st.running[r.key] ? ' is-busy' : ''}"></span>
+                <span class="agent-dot${busy ? ' is-busy' : ''}"></span>
               </span>
               <span class="agent-lbl">${r.label}</span>
-              <span style="font-size:10px;color:${st.running[r.key] ? 'var(--blue-tx)' : 'var(--hint)'};font-weight:600;line-height:1;">${st.running[r.key] ? 'Đang chạy' : 'Sẵn sàng'}</span>
-            </button>
-          `).join('')}
+              <span style="font-size:10px;color:${busy ? 'var(--blue-tx)' : 'var(--hint)'};font-weight:600;line-height:1;">${busy ? 'Đang chạy' : 'Sẵn sàng'}</span>
+            </button>`;
+          }).join('')}
+        </div>
+
+        <div class="auto-strip">
+          ${autoList.map(([k, lbl]) => `<button type="button" class="auto-pill${at[k] ? ' on' : ''}" data-home-auto="${k}"><span class="dot" style="width:7px;height:7px;background:${at[k] ? '#10B981' : '#94A3B8'};"></span>${lbl}</button>`).join('')}
         </div>
 
         <div class="kpi-grid">
-          <button class="kpi-card" data-kpi="blocked">
-            <div class="kpi-top"><span>Bị chặn</span><span class="dot" style="background:#E11D48;"></span></div>
-            <div class="kpi-val tabnum" style="color:#BE123C;">${blocked}</div>
-          </button>
-          <button class="kpi-card" data-kpi="waiting">
-            <div class="kpi-top"><span>Chờ duyệt</span><span class="dot" style="background:#D97706;"></span></div>
-            <div class="kpi-val tabnum" style="color:#B45309;">${waiting}</div>
-          </button>
-          <button class="kpi-card" data-kpi="active">
-            <div class="kpi-top"><span>Đang làm</span><span class="dot" style="background:#2563EB;"></span></div>
-            <div class="kpi-val tabnum" style="color:#1D4ED8;">${active}</div>
-          </button>
-          <button class="kpi-card" data-kpi="approved">
-            <div class="kpi-top"><span>Sẵn sàng PR</span><span class="dot" style="background:#4F46E5;"></span></div>
-            <div class="kpi-val tabnum" style="color:#4338CA;">${prReady}</div>
-          </button>
+          <button class="kpi-card" data-kpi="blocked"><div class="kpi-top"><span>Bị chặn</span><span class="dot" style="background:#E11D48;"></span></div><div class="kpi-val tabnum" style="color:#BE123C;"><span>${blocked}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></div></button>
+          <button class="kpi-card" data-kpi="waiting"><div class="kpi-top"><span>Chờ duyệt</span><span class="dot" style="background:#D97706;"></span></div><div class="kpi-val tabnum" style="color:#B45309;"><span>${waiting}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></div></button>
+          <button class="kpi-card" data-kpi="active"><div class="kpi-top"><span>Đang làm</span><span class="dot" style="background:#2563EB;"></span></div><div class="kpi-val tabnum" style="color:#1D4ED8;"><span>${active}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></div></button>
+          <button class="kpi-card" data-kpi="approved"><div class="kpi-top"><span>Sẵn sàng PR</span><span class="dot" style="background:#4F46E5;"></span></div><div class="kpi-val tabnum" style="color:#4338CA;"><span>${prReady}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></div></button>
         </div>
 
-        <button class="btn-primary" id="btnHomeSync" style="margin-top:14px;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
-          Quét icon Discord
-        </button>
+        <button class="btn-primary" id="btnHomeSync" style="margin-top:14px;">${I.sync(18)}<span>Quét icon Discord (0 token)</span></button>
 
         <div class="section-head">
           <span class="section-title">Cần chốt ngay (${st.escalations.filter((e) => e.status === 'pending').length})</span>
-          <button class="section-link" id="btnHomeToInbox">Xem tất cả →</button>
+          <button class="section-link" id="btnHomeToInbox">Xem tất cả ${I.chevR(14)}</button>
         </div>
 
         ${urgents.length ? urgents.map((e) => `
           <div class="triage-card ${/block|fail/i.test(e.title || '') ? 'is-rose' : ''}">
-            <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || e.source || 'AI')}</div>
+            <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || 'AI')}</div>
             <div class="triage-title">${esc(e.title || e.question || 'Cần xác nhận')}</div>
-            <div class="triage-actions">
-              <button class="btn-primary" style="height:40px;font-size:13.5px;" data-open-inbox="esc">Chốt ngay</button>
-            </div>
+            <div class="triage-actions"><button class="btn-primary" style="height:40px;font-size:13.5px;" data-open-inbox="esc">Chốt ngay</button></div>
           </div>
-        `).join('') : `
-          <div class="card empty">
-            <div class="empty-t">Mọi thứ đang chạy mượt</div>
-            <div class="empty-s">Không có việc nào đang chờ bạn chốt.</div>
-          </div>
-        `}
+        `).join('') : `<div class="card empty"><div class="empty-t">Mọi thứ đang chạy mượt</div><div class="empty-s">Không có việc nào đang chờ bạn chốt.</div></div>`}
       `;
 
-      $('scrHome').querySelectorAll('[data-jump-room]').forEach((b) => {
-        b.onclick = () => { st.room = b.dataset.jumpRoom; switchTab('chat'); loadRoomHistory(st.room); };
-      });
-      $('scrHome').querySelectorAll('[data-kpi]').forEach((b) => {
-        b.onclick = () => {
-          const k = b.dataset.kpi;
-          if (k === 'approved') switchTab('inbox');
-          else { st.taskFilter = k; switchTab('tasks'); }
-        };
-      });
+      $('scrHome').querySelectorAll('[data-jump-room]').forEach((b) => { b.onclick = () => { st.room = b.dataset.jumpRoom; switchTab('chat'); loadRoomHistory(st.room); }; });
+      $('scrHome').querySelectorAll('[data-home-auto]').forEach((b) => { b.onclick = () => toggleAutoKey(b.dataset.homeAuto); });
+      $('scrHome').querySelectorAll('[data-kpi]').forEach((b) => { b.onclick = () => { const k = b.dataset.kpi; if (k === 'approved') { st.inboxFilter = 'pr'; switchTab('inbox'); } else { st.taskFilter = k; switchTab('tasks'); } }; });
       $('btnHomeToInbox').onclick = () => { st.inboxFilter = 'all'; switchTab('inbox'); };
       $('scrHome').querySelectorAll('[data-open-inbox]').forEach((b) => { b.onclick = () => { st.inboxFilter = b.dataset.openInbox || 'esc'; switchTab('inbox'); }; });
       $('btnHomeSync').onclick = () => syncIcons($('btnHomeSync'));
@@ -1059,30 +939,29 @@
         const res = await api('/api/tasks/sync-discord-reactions', { method: 'POST', body: JSON.stringify({ deep: true }) });
         toast(`Quét ${res.checked || 0} task: ${res.approved || 0} duyệt, ${res.rework || 0} làm lại`);
         await refreshData();
-      } catch (err) {
-        toast(err.message);
-      } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; }
-      }
+      } catch (err) { toast(err.message); }
+      finally { if (btn) { btn.disabled = false; btn.innerHTML = prevHtml; } }
     }
 
     /* ---- TAB 2: CHAT ---- */
-    async function loadRoomHistory(roomKey) {
+    async function loadRoomHistory(roomKey, force = false) {
       const r = ROOMS.find((x) => x.key === roomKey);
-      if (!r || st.histLoaded[roomKey] || st.messages[roomKey]?.length) return;
+      if (!r) return;
+      if (!force && (st.histLoaded[roomKey] || st.messages[roomKey]?.length)) return;
+      if (force && st.running[roomKey]) return;
       st.histLoaded[roomKey] = true;
       try {
         const h = await api(r.hist);
         if (h?.conversationId) st.convIds[roomKey] = String(h.conversationId);
         if (h?.html) {
           const doc = new DOMParser().parseFromString(`<div>${h.html}</div>`, 'text/html');
-          const cards = [...doc.querySelectorAll('.msg-card')].slice(-20);
+          const cards = [...doc.querySelectorAll('.msg-card')].slice(-24);
           st.messages[roomKey] = cards.map((c) => {
             const isUser = c.classList.contains('msg-user') || c.classList.contains('user');
             const body = c.querySelector('.msg-body');
             const text = (body?.innerText || body?.textContent || '').trim();
-            return { role: isUser ? 'user' : 'ai', text, rawHtml: !isUser && body ? body.innerHTML : '', think: '' };
-          }).filter((m) => m.text || m.rawHtml);
+            return { role: isUser ? 'user' : 'ai', text, think: '' };
+          }).filter((m) => m.text);
         }
       } catch { }
       if (st.tab === 'chat' && st.room === roomKey) renderChatThread();
@@ -1090,12 +969,7 @@
 
     function renderChat() {
       const seg = $('roomSeg');
-      seg.innerHTML = ROOMS.map((r) => `
-        <button class="seg-btn${st.room === r.key ? ' active' : ''}" data-r="${r.key}">
-          ${st.running[r.key] ? '<span class="dot" style="width:6px;height:6px;background:#2563EB;"></span>' : ''}
-          ${r.label}
-        </button>
-      `).join('');
+      seg.innerHTML = ROOMS.map((r) => `<button class="seg-btn${st.room === r.key ? ' active' : ''}" data-r="${r.key}">${isRoomBusy(r.key) ? '<span class="dot" style="width:6px;height:6px;background:#2563EB;"></span>' : ''}${r.label}</button>`).join('');
       seg.querySelectorAll('[data-r]').forEach((b) => {
         b.onclick = () => {
           st.drafts[st.room] = $('chatInput').value;
@@ -1107,15 +981,28 @@
         };
       });
       const rObj = ROOMS.find((x) => x.key === st.room);
-      $('chatInput').placeholder = st.fastMode ? `⚡ Hỏi nhanh ${rObj?.label || 'AI'} (model nhẹ)…` : `Nhắn cho ${rObj?.label || 'AI'}…`;
+      const mdl = activeModelId() || 'Mặc định';
+      $('chatSubBar').innerHTML = `
+        <button type="button" id="btnChatModelJump" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--ink-2);">${I.cpu(13)}<span>${esc((st.config?.agentEngine || 'agy').toUpperCase())} · ${esc(mdl.split('/').pop())}</span></button>
+        <button type="button" id="btnChatResetRoom" style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--primary);">${I.refresh(13)}<span>Phiên mới</span></button>
+      `;
+      $('btnChatModelJump').onclick = () => { st.settingsSub = 'ai'; switchTab('settings'); };
+      $('btnChatResetRoom').onclick = async () => {
+        if (isRoomBusy(st.room)) return toast('Phòng đang chạy — hãy dừng trước khi reset');
+        if (!confirm(`Làm mới lịch sử & phiên hội thoại của ${rObj?.full}?`)) return;
+        await api(rObj.hist, { method: 'DELETE' }).catch(() => {});
+        st.messages[st.room] = []; st.convIds[st.room] = '';
+        toast(`Đã làm mới phiên ${rObj?.label}`);
+        renderChatThread();
+      };
+
+      $('chatInput').placeholder = st.fastMode ? `Hỏi nhanh ${rObj?.label || 'AI'} (model nhẹ)…` : `Nhắn cho ${rObj?.label || 'AI'}…`;
       $('btnZap').classList.toggle('on', st.fastMode);
       $('btnZap').closest('.composer-box')?.classList.toggle('is-fast', st.fastMode);
-      const isBusy = Boolean(st.running[st.room]);
+      const isBusy = isRoomBusy(st.room);
       const sendBtn = $('btnSend');
       sendBtn.className = `c-btn ${isBusy ? 'stop' : 'send'}`;
-      sendBtn.innerHTML = isBusy
-        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
-        : '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+      sendBtn.innerHTML = isBusy ? I.stop(16) : I.up(19);
       const q = st.queues[st.room] || [];
       const qStrip = $('chatQueueStrip');
       qStrip.classList.toggle('hidden', !q.length);
@@ -1133,34 +1020,23 @@
       const list = st.messages[st.room] || [];
       const rObj = ROOMS.find((x) => x.key === st.room);
       if (!list.length) {
+        const prompts = st.room === 'pm'
+          ? [['Link test Staging', 'cho xin link test làm nhanh'], ['Tiến độ hôm nay', 'tiến độ hiện tại còn bao nhiêu task?'], ['Việc đang block', 'task nào đang bị block?']]
+          : st.room === 'ba'
+            ? [['Quét tin nhắn mới', 'kiểm tra tin nhắn mới trên Discord và phân loại task'], ['Tóm tắt task mở', 'liệt kê các task đang mở theo feature']]
+            : st.room === 'dev'
+              ? [['Kiểm tra task mở', 'kiểm tra các task đang todo hoặc in_progress và đề xuất bước tiếp'], ['Tóm tắt git', 'kiểm tra nhánh hiện tại và các commit chưa lên develop']]
+              : st.room === 'qa'
+                ? [['Verify task Testing', 'kiểm tra các task đang ở trạng thái testing'], ['Rà task FAIL', 'kiểm tra các task QA FAIL hoặc đang làm lại']]
+                : [['Check Staging', 'kiểm tra tình trạng Staging và các task chờ thả icon'], ['Quét icon bù', 'đối chiếu các task đã deploy nhưng chưa có icon duyệt']];
         box.innerHTML = `
-          <div class="empty" style="margin-top:40px;">
+          <div class="empty" style="margin-top:34px;">
             <img src="${rObj?.avatar}" width="54" height="54" style="border-radius:99px;border:1px solid var(--line);margin-bottom:10px;" alt="${rObj?.label}" />
             <div class="empty-t">${rObj?.full}</div>
-            <div class="empty-s">Nhắn trực tiếp hoặc chọn gợi ý nhanh</div>
-            <div class="starter-chips">
-              ${(st.room === 'pm' ? [
-                ['Link test Staging', 'cho xin link test làm nhanh'],
-                ['Tiến độ hôm nay', 'tiến độ hiện tại còn bao nhiêu task?'],
-                ['Việc đang block', 'task nào đang bị block?']
-              ] : st.room === 'ba' ? [
-                ['Quét tin nhắn mới', 'kiểm tra tin nhắn mới trên Discord và phân loại task'],
-                ['Tóm tắt task mở', 'liệt kê các task đang mở theo feature']
-              ] : st.room === 'dev' ? [
-                ['Kiểm tra task mở', 'kiểm tra các task đang todo hoặc in_progress và đề xuất bước tiếp'],
-                ['Tóm tắt git', 'kiểm tra nhánh hiện tại và các commit chưa lên develop']
-              ] : st.room === 'qa' ? [
-                ['Verify task Testing', 'kiểm tra các task đang ở trạng thái testing'],
-                ['Rà task FAIL', 'kiểm tra các task QA FAIL hoặc đang làm lại']
-              ] : [
-                ['Check Staging', 'kiểm tra tình trạng Staging và các task chờ thả icon'],
-                ['Quét icon bù', 'đối chiếu các task đã deploy nhưng chưa có icon duyệt']
-              ]).map(([lbl, pr]) => `<button class="starter-chip" data-sp="${esc(pr)}">${esc(lbl)}</button>`).join('')}
-            </div>
+            <div class="empty-s">Nhắn trực tiếp (đồng bộ 2 chiều với máy tính) hoặc chọn nhanh</div>
+            <div class="starter-chips">${prompts.map(([lbl, pr]) => `<button class="starter-chip" data-sp="${esc(pr)}">${esc(lbl)}</button>`).join('')}</div>
           </div>`;
-        box.querySelectorAll('[data-sp]').forEach((b) => {
-          b.onclick = () => sendChatMessage(b.dataset.sp, true);
-        });
+        box.querySelectorAll('[data-sp]').forEach((b) => { b.onclick = () => sendChatMessage(b.dataset.sp, st.fastMode); });
         return;
       }
       const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120 || list.length <= 2;
@@ -1169,93 +1045,57 @@
           const imgsHtml = (m.imgs || []).length ? `<div class="msg-u-imgs">${m.imgs.map((u, ii) => `<img src="${esc(u)}" data-chat-img="${idx}:${ii}" alt="" />`).join('')}</div>` : '';
           return `<div class="msg-u">${imgsHtml}${esc(m.text).replace(/\n/g, '<br/>')}</div>`;
         }
-        const tkKey = `${st.room}:${idx}`;
-        const isOpen = st.openThinks.has(tkKey);
+        const tkKey = `${st.room}:${idx}`, isOpen = st.openThinks.has(tkKey);
         const body = m.text ? fmtMd(m.text) : (m.streaming ? '<span style="color:var(--muted);">Đang xử lý…</span>' : '');
-        const thinkHtml = m.think
-          ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Chi tiết xử lý'} ${isOpen ? '▴' : '▾'}</button><div class="think-body${isOpen ? '' : ' hidden'}" id="tkb-${idx}">${esc(m.think)}</div>`
-          : '';
-        return `<div class="msg-a">
-          <div class="msg-a-head"><span>${esc(m.label || rObj?.full)}</span><span>${esc(m.badge || '')}</span></div>
-          ${thinkHtml}
-          <div>${body}</div>
-        </div>`;
+        const thinkHtml = m.think ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Chi tiết xử lý'} ${isOpen ? '▴' : '▾'}</button><div class="think-body${isOpen ? '' : ' hidden'}" id="tkb-${idx}">${esc(m.think)}</div>` : '';
+        return `<div class="msg-a"><div class="msg-a-head"><span>${esc(m.label || rObj?.full)}</span><span>${esc(m.badge || '')}</span></div>${thinkHtml}<div>${body}</div></div>`;
       }).join('');
       box.querySelectorAll('[data-tk]').forEach((b) => {
-        b.onclick = () => {
-          const tkKey = `${st.room}:${b.dataset.tk}`;
-          if (st.openThinks.has(tkKey)) st.openThinks.delete(tkKey); else st.openThinks.add(tkKey);
-          renderChatThread();
-        };
+        b.onclick = () => { const tkKey = `${st.room}:${b.dataset.tk}`; if (st.openThinks.has(tkKey)) st.openThinks.delete(tkKey); else st.openThinks.add(tkKey); renderChatThread(); };
       });
       box.querySelectorAll('[data-chat-img]').forEach((el) => {
-        el.onclick = () => {
-          const [mi, ii] = el.dataset.chatImg.split(':').map(Number);
-          openLightbox(list[mi]?.imgs || [], ii || 0);
-        };
+        el.onclick = () => { const [mi, ii] = el.dataset.chatImg.split(':').map(Number); openLightbox(list[mi]?.imgs || [], ii || 0); };
       });
       if (nearBottom) box.scrollTop = box.scrollHeight;
     }
 
     function renderAttachPrev() {
-      const el = $('chatAttachPrev');
-      el.classList.toggle('hidden', !st.attached.length);
-      el.innerHTML = st.attached.map((a, i) => `
-        <div class="attach-item">
-          <img src="${esc(a.url)}" alt="" />
-          <button class="attach-x" data-ax="${i}">×</button>
-        </div>
-      `).join('');
-      el.querySelectorAll('[data-ax]').forEach((b) => {
-        b.onclick = () => { st.attached.splice(Number(b.dataset.ax), 1); renderAttachPrev(); };
-      });
+      const el = $('chatAttachPrev'); el.classList.toggle('hidden', !st.attached.length);
+      el.innerHTML = st.attached.map((a, i) => `<div class="attach-item"><img src="${esc(a.url)}" alt="" /><button class="attach-x" data-ax="${i}">×</button></div>`).join('');
+      el.querySelectorAll('[data-ax]').forEach((b) => { b.onclick = () => { st.attached.splice(Number(b.dataset.ax), 1); renderAttachPrev(); }; });
     }
 
     $('btnAttach').onclick = () => $('chatFileInput').click();
     $('chatFileInput').onchange = async (e) => {
-      const files = [...(e.target.files || [])].slice(0, 4);
-      for (const f of files) {
+      for (const f of [...(e.target.files || [])].slice(0, 4)) {
         const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.readAsDataURL(f); });
         try {
           const up = await api('/api/chat-images', { method: 'POST', body: JSON.stringify({ dataUrl, name: f.name }) });
-          if (up?.url) st.attached.push({ url: up.url, filePath: up.path || up.filePath || '' });
+          if (up?.url) st.attached.push({ url: up.url, filePath: up.filePath || '' });
         } catch (err) { toast('Lỗi tải ảnh: ' + err.message); }
       }
-      e.target.value = '';
-      renderAttachPrev();
+      e.target.value = ''; renderAttachPrev();
     };
     $('btnZap').onclick = () => {
       st.fastMode = !st.fastMode;
       $('btnZap').classList.toggle('on', st.fastMode);
       $('btnZap').closest('.composer-box')?.classList.toggle('is-fast', st.fastMode);
       const rObj = ROOMS.find((x) => x.key === st.room);
-      $('chatInput').placeholder = st.fastMode ? `⚡ Hỏi nhanh ${rObj?.label || 'AI'} (model nhẹ)…` : `Nhắn cho ${rObj?.label || 'AI'}…`;
-      toast(st.fastMode ? '⚡ Model nhẹ: BẬT' : 'Model mặc định');
+      $('chatInput').placeholder = st.fastMode ? `Hỏi nhanh ${rObj?.label || 'AI'} (model nhẹ)…` : `Nhắn cho ${rObj?.label || 'AI'}…`;
+      toast(st.fastMode ? 'Model nhẹ: BẬT' : 'Model mặc định');
     };
     $('btnSend').onclick = async () => {
-      if (st.running[st.room]) {
-        const rid = st.running[st.room];
-        try { await api('/api/agy/stop', { method: 'POST', body: JSON.stringify({ runId: rid }) }); } catch { }
-        st.running[st.room] = '';
-        renderChat();
-        return;
-      }
-      const inp = $('chatInput');
-      const raw = inp.value.trim();
+      if (isRoomBusy(st.room)) { await stopSingleRole(st.room); return; }
+      const inp = $('chatInput'), raw = inp.value.trim();
       if (!raw && !st.attached.length) return;
       const imgs = st.attached.splice(0);
-      inp.value = '';
-      inp.style.height = 'auto';
-      renderAttachPrev();
-      const fullPrompt = imgs.length
-        ? `${raw}\n\n[Ảnh đính kèm từ điện thoại]:\n${imgs.map((x, i) => `- Ảnh ${i + 1}: ${x.filePath || x.url}`).join('\n')}`
-        : raw;
-      st.drafts[st.room] = '';
+      inp.value = ''; inp.style.height = 'auto'; st.drafts[st.room] = ''; renderAttachPrev();
+      const fullPrompt = imgs.length ? `${raw}\n\n[Ảnh đính kèm từ điện thoại]:\n${imgs.map((x, i) => `- Ảnh ${i + 1}: ${x.filePath || x.url}`).join('\n')}` : raw;
       await sendChatMessage(fullPrompt, st.fastMode, raw || `[${imgs.length} ảnh]`, imgs.map((x) => x.url));
     };
     $('chatInput').addEventListener('input', (e) => {
-      e.target.style.height = 'auto';
-      e.target.style.height = Math.min(112, e.target.scrollHeight) + 'px';
+      st.drafts[st.room] = e.target.value;
+      e.target.style.height = 'auto'; e.target.style.height = Math.min(112, e.target.scrollHeight) + 'px';
     });
 
     function tryPmFast(text) {
@@ -1263,8 +1103,7 @@
       if (!s || s.length > 120) return '';
       if (/\b(sửa|fix|code|tạo|giao|điều phối|chạy|push|pr|merge|deploy|quét|xóa|update|báo|nhắn|verify)\b/i.test(s)) return '';
       if (/(?:link\s*test|link\s*staging|xin\s*link|staging.*localhost)/i.test(s)) {
-        const picked = st.tasks.filter((t) => !t.mergedToMain && (t.stagingTestUrl || t.localhostTestUrl))
-          .sort((a, b) => taskTime(b) - taskTime(a)).slice(0, 6);
+        const picked = st.tasks.filter((t) => !t.mergedToMain && (t.stagingTestUrl || t.localhostTestUrl)).sort((a, b) => taskTime(b) - taskTime(a)).slice(0, 6);
         if (!picked.length) return '';
         return 'Link test nhanh (**0 token**):\n\n' + picked.map((t) => {
           const links = [t.stagingTestUrl ? `[Staging](${t.stagingTestUrl})` : '', t.localhostTestUrl ? `[Local](${t.localhostTestUrl})` : ''].filter(Boolean).join(' ');
@@ -1275,58 +1114,52 @@
         const open = st.tasks.filter((t) => t.status !== 'done' && t.status !== 'blocked');
         const blk = st.tasks.filter((t) => t.status === 'blocked');
         const wait = st.tasks.filter((t) => t.status === 'done' && !t.mergedToMain && !t.testerApproved);
-        return `Tổng quan (**${st.tasks.length}** task · **0 token**):\n• Đang mở: **${open.length}** (${open.map((x) => x.code).join(', ') || '—'})\n• Bị chặn: **${blk.length}** (${blk.map((x) => x.code).join(', ') || '—'})\n• Chờ duyệt ✅: **${wait.length}**`;
+        return `Tổng quan (**${st.tasks.length}** task · **0 token**):\n• Đang mở: **${open.length}** (${open.map((x) => x.code).join(', ') || '—'})\n• Bị chặn: **${blk.length}** (${blk.map((x) => x.code).join(', ') || '—'})\n• Chờ duyệt: **${wait.length}**`;
       }
       return '';
     }
 
+    async function pickLightModel() {
+      const eng = st.config?.agentEngine || 'agy';
+      if (!st.modelsByEngine[eng]) {
+        try { st.modelsByEngine[eng] = await api(`/api/agy/models?engine=${encodeURIComponent(eng)}`); } catch { }
+      }
+      const list = st.modelsByEngine[eng]?.models || [];
+      const hit = list.find((m) => /flash[-_]?lite/i.test(m.id || m)) || list.find((m) => /(-low|\blow\b|\bflash\b|\bmini\b|\bhaiku\b|\blite\b)/i.test(m.id || m));
+      if (hit) return typeof hit === 'string' ? hit : hit.id;
+      const cur = activeModelId();
+      return cur ? cur.replace(/-(high|xhigh|pro)$/i, '-low') : '';
+    }
+
     async function sendChatMessage(prompt, fast = false, display = '', imgUrls = []) {
-      const room = st.room;
-      const rObj = ROOMS.find((x) => x.key === room);
-      if (st.running[room]) {
+      const room = st.room, rObj = ROOMS.find((x) => x.key === room);
+      if (isRoomBusy(room)) {
         st.queues[room].push({ prompt, fast, display: display || prompt, imgUrls });
-        renderChat();
-        toast('Đã xếp hàng chờ gửi');
-        return;
+        renderChat(); toast('Đã xếp hàng chờ gửi'); return;
       }
       st.messages[room].push({ role: 'user', text: display || prompt, imgs: imgUrls });
       if (room === 'pm') {
         const instant = tryPmFast(prompt);
-        if (instant) {
-          st.messages[room].push({ role: 'ai', label: 'SCALVIS PM', badge: '0 TOK', text: instant });
-          renderChatThread();
-          return;
-        }
+        if (instant) { st.messages[room].push({ role: 'ai', label: 'SCALVIS PM', badge: '0 TOK', text: instant }); renderChatThread(); return; }
       }
-      const runId = `m_${room}_${Date.now()}`;
-      st.running[room] = runId;
-      const aiMsg = { role: 'ai', label: fast ? `${rObj.full} · Nhanh` : rObj.full, badge: fast ? '⚡ LIGHT' : 'LIVE', text: '', think: '', streaming: true };
-      st.messages[room].push(aiMsg);
-      renderChat();
-
-      let model = '';
-      if (fast && st.config?.model) model = String(st.config.model).replace(/-(high|xhigh|pro)$/i, '-low');
+      const runId = `m_${room}_${Date.now()}`; st.running[room] = runId;
+      const aiMsg = { role: 'ai', label: fast ? `${rObj.full} · Nhanh` : rObj.full, badge: fast ? 'LIGHT' : 'LIVE', text: '', think: '', streaming: true };
+      st.messages[room].push(aiMsg); renderChat();
+      const model = fast ? await pickLightModel() : '';
       try {
         const res = await fetch(rObj.api, {
           method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            runId, prompt, model, mode: 'auto',
-            conversationId: st.convIds[room] || '',
-            label: aiMsg.label
-          })
+          body: JSON.stringify({ runId, prompt, model, mode: st.config?.defaultMode || 'auto', source: 'mobile', displayPrompt: display || prompt, conversationId: st.convIds[room] || '', label: aiMsg.label })
         });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
-        const reader = res.body.getReader();
-        const dec = new TextDecoder();
-        let buf = '';
-        let lastStep = null;
+        const reader = res.body.getReader(), dec = new TextDecoder();
+        let buf = '', lastStep = null;
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
           buf += dec.decode(value, { stream: true });
-          const parts = buf.split(/\r?\n\r?\n/);
-          buf = parts.pop() || '';
+          const parts = buf.split(/\r?\n\r?\n/); buf = parts.pop() || '';
           for (const chunk of parts) {
             const lines = chunk.split(/\r?\n/);
             const evName = (lines.find((l) => l.startsWith('event:')) || '').slice(6).trim() || 'message';
@@ -1334,21 +1167,18 @@
             if (!dataLines.length) continue;
             try {
               const ev = JSON.parse(dataLines.join('\n'));
-              if (evName === 'meta' && ev.conversationId) {
-                st.convIds[room] = ev.conversationId;
-              } else if (evName === 'agy_event') {
+              if (evName === 'meta' && ev.conversationId) st.convIds[room] = ev.conversationId;
+              else if (evName === 'agy_event') {
                 if (ev.conversation_id) st.convIds[room] = ev.conversation_id;
                 if (ev.event === 'step_update' && ev.step_update?.text_delta) {
                   const si = ev.step_update.step_index;
                   if (si !== undefined && lastStep !== null && si !== lastStep && aiMsg.text.trim()) {
-                    aiMsg.think += (aiMsg.think ? '\n' : '') + aiMsg.text.trim().slice(0, 220);
-                    aiMsg.text = '';
+                    aiMsg.think += (aiMsg.think ? '\n' : '') + aiMsg.text.trim().slice(0, 220); aiMsg.text = '';
                   }
                   if (si !== undefined) lastStep = si;
                   aiMsg.text += ev.step_update.text_delta;
-                } else if (ev.event === 'result' && ev.result?.response && !aiMsg.text.trim()) {
-                  aiMsg.text = ev.result.response;
-                } else if (ev.type === 'assistant' && ev.message?.content) {
+                } else if (ev.event === 'result' && ev.result?.response && !aiMsg.text.trim()) aiMsg.text = ev.result.response;
+                else if (ev.type === 'assistant' && ev.message?.content) {
                   const txt = Array.isArray(ev.message.content) ? ev.message.content.map((c) => c.text || '').join('') : String(ev.message.content);
                   if (txt) aiMsg.text += txt;
                 }
@@ -1357,10 +1187,7 @@
               } else if (evName === 'done') {
                 if (ev.conversationId) st.convIds[room] = ev.conversationId;
                 if (ev.response && !aiMsg.text.trim()) aiMsg.text = String(ev.response);
-                if (ev.ok === false && ev.error && !aiMsg.text.trim()) {
-                  aiMsg.badge = 'ERR';
-                  aiMsg.text = 'Lỗi: ' + String(ev.error);
-                }
+                if (ev.ok === false && ev.error && !aiMsg.text.trim()) { aiMsg.badge = 'ERR'; aiMsg.text = 'Lỗi: ' + String(ev.error); }
               }
             } catch { }
           }
@@ -1368,24 +1195,18 @@
         }
         aiMsg.badge = 'DONE';
       } catch (err) {
-        aiMsg.badge = 'ERR';
-        aiMsg.text = aiMsg.text || `Lỗi: ${err.message}`;
+        aiMsg.badge = 'ERR'; aiMsg.text = aiMsg.text || `Lỗi: ${err.message}`;
       } finally {
-        aiMsg.streaming = false;
-        st.running[room] = '';
-        renderChat();
-        refreshData();
+        aiMsg.streaming = false; st.running[room] = ''; renderChat(); refreshData();
         const next = st.queues[room].shift();
-        if (next) sendChatMessage(next.prompt, next.fast, next.display);
+        if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || []);
       }
     }
 
-    /* ---- TAB 3: TASKS ---- */
+    /* ---- TAB 3: TASKS (+ Create, Edit, Multi-photo, Branch Manager) ---- */
     function renderTasksListOnly() {
-      const box = $('taskListBody');
-      if (!box) return;
-      const q = st.taskSearch.trim().toLowerCase();
-      const dir = st.taskSort === 'oldest' ? 1 : -1;
+      const box = $('taskListBody'); if (!box) return;
+      const q = st.taskSearch.trim().toLowerCase(), dir = st.taskSort === 'oldest' ? 1 : -1;
       const filtered = st.tasks.filter((t) => {
         if (st.hideMain && t.mergedToMain) return false;
         if (st.taskFilter !== 'all' && stageOf(t).k !== st.taskFilter) return false;
@@ -1400,29 +1221,23 @@
         byFc.get(fc).push(t);
       }
       const groups = [...byFc.entries()].sort((a, b) => {
-        const am = a[1].every((x) => x.mergedToMain) ? 1 : 0;
-        const bm = b[1].every((x) => x.mergedToMain) ? 1 : 0;
+        const am = a[1].every((x) => x.mergedToMain) ? 1 : 0, bm = b[1].every((x) => x.mergedToMain) ? 1 : 0;
         if (am !== bm) return am - bm;
         return (Math.max(...a[1].map(taskTime), 0) - Math.max(...b[1].map(taskTime), 0)) * dir;
       });
       box.innerHTML = groups.length ? groups.map(([fc, list]) => {
-        const mCnt = list.filter((x) => x.mergedToMain).length;
-        const pct = list.length ? Math.round((mCnt / list.length) * 100) : 0;
+        const mCnt = list.filter((x) => x.mergedToMain).length, pct = list.length ? Math.round((mCnt / list.length) * 100) : 0;
         const col = st.collapsedFeats.has(fc);
         return `<div class="feat-card">
           <button class="feat-head" data-fc="${esc(fc)}">
             <div style="flex:1;min-width:0;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span class="feat-name">${esc(fc)}</span>
-                <span class="tabnum" style="font-size:12px;font-weight:700;color:var(--muted);">${mCnt}/${list.length} main</span>
-              </div>
+              <div style="display:flex;align-items:center;gap:8px;"><span class="feat-name">${esc(fc)}</span><span class="tabnum" style="font-size:12px;font-weight:700;color:var(--muted);">${mCnt}/${list.length} main</span></div>
               <div class="feat-bar"><div style="width:${pct}%;background:${pct === 100 ? '#0D9488' : '#4F46E5'};"></div></div>
             </div>
             <span style="color:var(--muted);font-size:14px;">${col ? '▸' : '▾'}</span>
           </button>
           ${col ? '' : list.map((t) => {
-            const sg = stageOf(t);
-            const imgCnt = (t.screenshotUrls || []).length || (t.screenshotUrl ? 1 : 0);
+            const sg = stageOf(t), imgCnt = (t.screenshotUrls || []).length || (t.screenshotUrl ? 1 : 0);
             return `<button class="task-row" data-tid="${esc(t.id)}">
               <span class="dot" style="width:9px;height:9px;background:${sg.dot};"></span>
               <div style="flex:1;min-width:0;">
@@ -1431,23 +1246,15 @@
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                 ${taskShortDate(t) ? `<span class="tabnum" style="font-size:11px;font-weight:600;color:var(--hint);">${taskShortDate(t)}</span>` : ''}
-                <span style="color:var(--hint);font-size:16px;">›</span>
+                <span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
               </div>
             </button>`;
           }).join('')}
         </div>`;
       }).join('') : `<div class="card empty"><div class="empty-t">Không có task phù hợp</div><div class="empty-s">Thử từ khóa khác hoặc bỏ bộ lọc</div><button class="btn-soft" id="btnClrTaskFilter">Xóa bộ lọc</button></div>`;
 
-      box.querySelectorAll('[data-fc]').forEach((b) => {
-        b.onclick = () => {
-          const fc = b.dataset.fc;
-          if (st.collapsedFeats.has(fc)) st.collapsedFeats.delete(fc); else st.collapsedFeats.add(fc);
-          renderTasksListOnly();
-        };
-      });
-      box.querySelectorAll('[data-tid]').forEach((b) => {
-        b.onclick = () => openTaskSheet(st.tasks.find((x) => x.id === b.dataset.tid));
-      });
+      box.querySelectorAll('[data-fc]').forEach((b) => { b.onclick = () => { const fc = b.dataset.fc; if (st.collapsedFeats.has(fc)) st.collapsedFeats.delete(fc); else st.collapsedFeats.add(fc); renderTasksListOnly(); }; });
+      box.querySelectorAll('[data-tid]').forEach((b) => { b.onclick = () => openTaskSheet(st.tasks.find((x) => x.id === b.dataset.tid)); });
       if ($('btnClrTaskFilter')) $('btnClrTaskFilter').onclick = () => { st.taskFilter = 'all'; st.taskSearch = ''; st.hideMain = false; renderTasks(); };
       if ($('taskSearchClr')) $('taskSearchClr').classList.toggle('hidden', !st.taskSearch);
     }
@@ -1455,28 +1262,21 @@
     function renderTasks() {
       const cnt = { all: 0, blocked: 0, active: 0, testing: 0, waiting: 0, approved: 0, main: 0 };
       st.tasks.forEach((t) => { cnt.all++; cnt[stageOf(t).k] = (cnt[stageOf(t).k] || 0) + 1; });
-      const chips = [
-        ['all', 'Tất cả', '#64748B'],
-        ['blocked', 'Bị chặn', '#E11D48'],
-        ['active', 'Đang làm', '#2563EB'],
-        ['testing', 'Testing', '#0891B2'],
-        ['waiting', 'Chờ duyệt', '#D97706'],
-        ['approved', 'Sẵn sàng PR', '#4F46E5'],
-        ['main', 'Đã lên main', '#0D9488']
-      ];
-      // Preserve search input focus if already mounted
+      const chips = [['all','Tất cả','#64748B'],['blocked','Bị chặn','#E11D48'],['active','Đang làm','#2563EB'],['testing','Testing','#0891B2'],['waiting','Chờ duyệt','#D97706'],['approved','Sẵn sàng PR','#4F46E5'],['main','Đã lên main','#0D9488']];
       const focused = document.activeElement?.id === 'taskSearchInp';
       if (!$('taskSearchInp')) {
         $('scrTasks').innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <h1 class="page-title">Tasks</h1>
             <div style="display:flex;gap:6px;">
-              <button id="btnTaskSort" class="f-chip" style="height:32px;font-size:12px;">${st.taskSort === 'oldest' ? '↑ Cũ nhất' : '↓ Mới nhất'}</button>
-              <button id="btnHideMain" class="f-chip${st.hideMain ? ' active' : ''}" style="height:32px;font-size:12px;${st.hideMain ? 'background:#0D9488;border-color:#0D9488;' : ''}">${st.hideMain ? 'Đang ẩn main' : 'Ẩn main'}</button>
+              <button id="btnTaskNew" class="f-chip" style="height:32px;font-size:12px;background:var(--primary-soft);color:var(--primary);border-color:var(--primary-border);">${I.plus(14)} Tạo</button>
+              <button id="btnTaskBranches" class="f-chip" style="height:32px;font-size:12px;">${I.branch(14)} Nhánh</button>
+              <button id="btnTaskSort" class="f-chip" style="height:32px;font-size:12px;">${st.taskSort === 'oldest' ? '↑ Cũ' : '↓ Mới'}</button>
+              <button id="btnHideMain" class="f-chip${st.hideMain ? ' active' : ''}" style="height:32px;font-size:12px;${st.hideMain ? 'background:#0D9488;border-color:#0D9488;' : ''}">${st.hideMain ? 'Ẩn main: ON' : 'Ẩn main'}</button>
             </div>
           </div>
           <div class="search-wrap">
-            <span class="search-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <span class="search-ico">${I.search(16)}</span>
             <input id="taskSearchInp" class="search-input" placeholder="Tìm TASK, feature, nhánh…" value="${esc(st.taskSearch)}" />
             <button type="button" id="taskSearchClr" class="search-clr${st.taskSearch ? '' : ' hidden'}" aria-label="Xóa">×</button>
           </div>
@@ -1485,29 +1285,135 @@
         `;
         $('taskSearchInp').oninput = (e) => { st.taskSearch = e.target.value; renderTasksListOnly(); };
         $('taskSearchClr').onclick = () => { st.taskSearch = ''; $('taskSearchInp').value = ''; $('taskSearchInp').focus(); renderTasksListOnly(); };
-        $('btnHideMain').onclick = () => {
-          st.hideMain = !st.hideMain;
-          localStorage.setItem('sm_hide_main', st.hideMain ? '1' : '0');
-          renderTasks();
-        };
-        $('btnTaskSort').onclick = () => {
-          st.taskSort = st.taskSort === 'oldest' ? 'newest' : 'oldest';
-          localStorage.setItem('sm_task_sort', st.taskSort);
-          renderTasks();
-        };
+        $('btnTaskNew').onclick = () => openTaskEditorSheet(null);
+        $('btnTaskBranches').onclick = () => openFeatureBranchesSheet();
+        $('btnHideMain').onclick = () => { st.hideMain = !st.hideMain; localStorage.setItem('sm_hide_main', st.hideMain ? '1' : '0'); renderTasks(); };
+        $('btnTaskSort').onclick = () => { st.taskSort = st.taskSort === 'oldest' ? 'newest' : 'oldest'; localStorage.setItem('sm_task_sort', st.taskSort); renderTasks(); };
       } else {
-        $('btnTaskSort').textContent = st.taskSort === 'oldest' ? '↑ Cũ nhất' : '↓ Mới nhất';
+        $('btnTaskSort').textContent = st.taskSort === 'oldest' ? '↑ Cũ' : '↓ Mới';
         const hm = $('btnHideMain');
         hm.classList.toggle('active', st.hideMain);
-        hm.style.background = st.hideMain ? '#0D9488' : '';
-        hm.style.borderColor = st.hideMain ? '#0D9488' : '';
-        hm.textContent = st.hideMain ? 'Đang ẩn main' : 'Ẩn main';
+        hm.style.background = st.hideMain ? '#0D9488' : ''; hm.style.borderColor = st.hideMain ? '#0D9488' : '';
+        hm.textContent = st.hideMain ? 'Ẩn main: ON' : 'Ẩn main';
         if (!focused && $('taskSearchInp').value !== st.taskSearch) $('taskSearchInp').value = st.taskSearch;
       }
       const strip = $('taskFilterStrip');
       strip.innerHTML = chips.map(([k, lbl, col]) => `<button class="f-chip${st.taskFilter === k ? ' active' : ''}" data-tf="${k}"><span class="dot" style="background:${col};"></span>${lbl} <span class="tabnum">${cnt[k] || 0}</span></button>`).join('');
       strip.querySelectorAll('[data-tf]').forEach((b) => { b.onclick = () => { st.taskFilter = b.dataset.tf; renderTasks(); }; });
       renderTasksListOnly();
+    }
+
+    function openTaskEditorSheet(t) {
+      const isEdit = Boolean(t);
+      let uploadedPaths = [];
+      openSheet(
+        isEdit ? `Sửa ${t.code}` : 'Tạo Task mới',
+        `
+          <div class="f-group"><label class="f-label">Tiêu đề Task</label><input id="edTitle" class="f-input" value="${esc(t?.title || '')}" placeholder="VD: CR-006-01: Sửa lỗi filter mobile" /></div>
+          <div class="f-grid2">
+            <div class="f-group"><label class="f-label">Mã Feature</label><input id="edFc" class="f-input" value="${esc(t?.featureCode || '')}" placeholder="VD: FEAT-004" /></div>
+            <div class="f-group"><label class="f-label">Nhánh Git</label><input id="edBr" class="f-input" value="${esc(t?.branchName || '')}" placeholder="feat/..." /></div>
+          </div>
+          <div class="f-grid2">
+            <div class="f-group"><label class="f-label">Loại</label><select id="edCat" class="f-select">${['New Design','Bug UI','Bug Logic','Bug API'].map((c) => `<option value="${c}" ${t?.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+            <div class="f-group"><label class="f-label">Ưu tiên</label><select id="edPri" class="f-select">${['high','medium','low'].map((p) => `<option value="${p}" ${(t?.priority || 'medium') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
+          </div>
+          <div class="f-group"><label class="f-label">Mô tả chi tiết</label><textarea id="edDesc" class="f-textarea" placeholder="Mô tả ngữ cảnh / lỗi cần xử lý…">${esc(t?.description || '')}</textarea></div>
+          <div class="f-group"><label class="f-label">Tiêu chí nghiệm thu (mỗi dòng 1 ý)</label><textarea id="edAc" class="f-textarea" placeholder="Nút bấm cao 48px&#10;Không tràn ngang mobile">${esc((t?.acceptanceCriteria || []).join('\n'))}</textarea></div>
+          <div class="f-group">
+            <label class="f-label">Ảnh đính kèm (tối đa 6 ảnh)</label>
+            <input type="file" id="edImgInput" accept="image/*" multiple class="hidden" />
+            <button type="button" id="btnEdAddImg" class="btn-soft" style="width:100%;">${I.img(16)} Chọn ảnh từ điện thoại</button>
+            <div id="edImgPrev" class="attach-prev hidden" style="margin-top:6px;"></div>
+          </div>
+        `,
+        `<button class="btn-primary" id="btnEdSave">${isEdit ? 'Lưu thay đổi' : 'Tạo Task'}</button>`
+      );
+      $('btnEdAddImg').onclick = () => $('edImgInput').click();
+      $('edImgInput').onchange = async (e) => {
+        for (const f of [...(e.target.files || [])].slice(0, 6 - uploadedPaths.length)) {
+          const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.readAsDataURL(f); });
+          try {
+            const up = await api('/api/chat-images', { method: 'POST', body: JSON.stringify({ dataUrl, name: f.name }) });
+            if (up?.filePath) uploadedPaths.push({ url: up.url, filePath: up.filePath });
+          } catch (err) { toast('Lỗi ảnh: ' + err.message); }
+        }
+        e.target.value = '';
+        const pv = $('edImgPrev');
+        pv.classList.toggle('hidden', !uploadedPaths.length);
+        pv.innerHTML = uploadedPaths.map((x) => `<div class="attach-item"><img src="${esc(x.url)}" alt="" /></div>`).join('');
+      };
+      $('btnEdSave').onclick = async () => {
+        const title = ($('edTitle')?.value || '').trim();
+        if (!title) return toast('Nhập tiêu đề task nhé');
+        const payload = {
+          title,
+          featureCode: ($('edFc')?.value || '').trim(),
+          branchName: ($('edBr')?.value || '').trim(),
+          category: $('edCat')?.value || 'New Design',
+          priority: $('edPri')?.value || 'medium',
+          description: ($('edDesc')?.value || '').trim(),
+          acceptanceCriteria: ($('edAc')?.value || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
+          ...(uploadedPaths.length ? (isEdit ? { appendImages: uploadedPaths.map((x) => x.filePath) } : { images: uploadedPaths.map((x) => x.filePath) }) : {})
+        };
+        try {
+          if (isEdit) await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+          else await api('/api/tasks', { method: 'POST', body: JSON.stringify(payload) });
+          toast(isEdit ? 'Đã cập nhật task' : 'Đã tạo task mới');
+          closeSheet();
+          await refreshData();
+        } catch (err) { toast(err.message); }
+      };
+    }
+
+    function openFeatureBranchesSheet() {
+      const map = st.config?.featureBranches || {}, codes = new Set(Object.keys(map));
+      for (const t of st.tasks) if (t.featureCode) codes.add(String(t.featureCode).toUpperCase());
+      const rows = [...codes].sort().map((fc) => {
+        const br = map[fc] || st.tasks.find((t) => String(t.featureCode || '').toUpperCase() === fc)?.branchName || `feat/${fc.toLowerCase()}`;
+        const total = st.tasks.filter((t) => String(t.featureCode || '').toUpperCase() === fc).length;
+        return `<div class="group-row" style="padding:10px 12px;">
+          <div style="min-width:0;flex:1;"><div style="font-weight:800;">${esc(fc)} <span style="font-size:11.5px;color:var(--muted);">(${total} task)</span></div><div class="mono" style="font-size:12px;color:var(--primary);overflow:hidden;text-overflow:ellipsis;">${esc(br)}</div></div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-ghost" style="height:32px;padding:0 10px;font-size:12px;" data-fb-pick="${esc(fc)}" data-fb-br="${esc(br)}">Sửa</button>
+            <button type="button" class="btn-danger" style="height:32px;padding:0 10px;font-size:12px;" data-fb-del="${esc(fc)}" data-fb-cnt="${total}">Xóa</button>
+          </div>
+        </div>`;
+      }).join('');
+      openSheet(
+        'Feature → Nhánh Git',
+        `
+          <div class="f-grid2">
+            <div class="f-group"><label class="f-label">Mã Feature</label><input id="fbCode" class="f-input" placeholder="FEAT-004" /></div>
+            <div class="f-group"><label class="f-label">Tên nhánh Git</label><input id="fbBranch" class="f-input" placeholder="feat/feat-004" /></div>
+          </div>
+          <button type="button" id="btnFbSave" class="btn-primary" style="height:42px;margin-bottom:14px;">Lưu khóa nhánh</button>
+          <div class="group-list">${rows || '<div class="empty">Chưa có Feature nào.</div>'}</div>
+        `
+      );
+      $('btnFbSave').onclick = async () => {
+        const fc = ($('fbCode')?.value || '').trim(), br = ($('fbBranch')?.value || '').trim();
+        if (!fc || !br) return toast('Nhập đủ mã Feature & nhánh');
+        try {
+          await api('/api/features/branch', { method: 'POST', body: JSON.stringify({ featureCode: fc, branchName: br, syncTasks: true }) });
+          toast(`Đã gắn ${fc} → ${br}`);
+          await refreshData();
+          openFeatureBranchesSheet();
+        } catch (err) { toast(err.message); }
+      };
+      $('sheetBody').querySelectorAll('[data-fb-pick]').forEach((b) => { b.onclick = () => { $('fbCode').value = b.dataset.fbPick; $('fbBranch').value = b.dataset.fbBr; }; });
+      $('sheetBody').querySelectorAll('[data-fb-del]').forEach((b) => {
+        b.onclick = async () => {
+          const fc = b.dataset.fbDel, cnt = b.dataset.fbCnt;
+          if (!confirm(`Xóa Feature ${fc} và toàn bộ ${cnt} task liên quan?`)) return;
+          try {
+            await api('/api/features/delete', { method: 'POST', body: JSON.stringify({ featureCode: fc }) });
+            toast(`Đã xóa Feature ${fc}`);
+            await refreshData();
+            openFeatureBranchesSheet();
+          } catch (err) { toast(err.message); }
+        };
+      });
     }
 
     function openTaskSheet(t) {
@@ -1517,16 +1423,30 @@
       const links = [
         t.stagingTestUrl ? `<a class="link-pill" href="${esc(t.stagingTestUrl)}" target="_blank" rel="noopener">Staging ↗</a>` : '',
         t.localhostTestUrl ? `<a class="link-pill is-local" href="${esc(rewriteLocalUrl(t.localhostTestUrl))}" target="_blank" rel="noopener">Localhost ↗</a>` : '',
-        t.discordUrl ? `<a class="link-pill is-ext" href="${esc(t.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>` : ''
+        t.discordUrl ? `<a class="link-pill is-ext" href="${esc(t.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>` : '',
+        t.figmaUrl ? `<a class="link-pill is-ext" href="${esc(t.figmaUrl)}" target="_blank" rel="noopener">Figma ↗</a>` : ''
       ].filter(Boolean).join('');
+      const statuses = [['todo','Todo'],['in_progress','Đang làm'],['testing','Testing'],['staging_verified','Staging OK'],['done','Done'],['blocked','Bị chặn']];
       const body = `
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <span class="stage-badge" style="background:${sg.bg};color:${sg.tx};border-color:${sg.bd};"><span class="dot" style="background:${sg.dot};"></span>${sg.lbl}</span>
-          ${t.branchName ? `<span class="mono" style="font-size:12px;color:var(--muted);">${esc(t.branchName)}</span>` : ''}
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="shEditBtn" class="btn-ghost" style="height:32px;padding:0 10px;font-size:12px;">Sửa</button>
+            <button type="button" id="shDelBtn" class="btn-danger" style="height:32px;padding:0 10px;font-size:12px;">Xóa</button>
+          </div>
         </div>
-        ${urls.length ? `<div class="carousel" id="shCarousel">${urls.map((u) => `<img src="${esc(u)}" alt="" />`).join('')}</div>${urls.length > 1 ? `<div id="shCarDots" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:-6px 0 12px;font-size:11.5px;font-weight:700;color:var(--muted);">${urls.map((_, i) => `<span class="dot" data-cd="${i}" style="width:6px;height:6px;background:${i === 0 ? 'var(--primary)' : '#CBD5E1'};"></span>`).join('')}<span id="shCarCnt" style="margin-left:4px;">1/${urls.length}</span></div>` : ''}` : ''}
+        ${t.branchName ? `<div class="mono" style="font-size:12px;color:var(--muted);margin-bottom:10px;">Nhánh: ${esc(t.branchName)}</div>` : ''}
+        ${urls.length ? `<div class="carousel" id="shCarousel">${urls.map((u) => `<img src="${esc(u)}" alt="" />`).join('')}</div>${urls.length > 1 ? `<div id="shCarDots" style="display:flex;align-items:center;justify-content:center;gap:6px;margin:-4px 0 10px;font-size:11.5px;font-weight:700;color:var(--muted);">${urls.map((_, i) => `<span class="dot" data-cd="${i}" style="width:6px;height:6px;background:${i === 0 ? 'var(--primary)' : '#CBD5E1'};"></span>`).join('')}<span id="shCarCnt" style="margin-left:4px;">1/${urls.length}</span></div>` : ''}` : ''}
+        <div style="margin-bottom:12px;">
+          <input type="file" id="shAddImgInp" accept="image/*" multiple class="hidden" />
+          <button type="button" id="shAddImgBtn" class="btn-soft" style="height:36px;font-size:12.5px;">${I.img(15)} Thêm ảnh (${urls.length}/6)</button>
+        </div>
         <div style="font-size:15px;font-weight:700;margin-bottom:8px;">${esc(fmtTitle(t))}</div>
         ${links ? `<div style="margin-bottom:12px;">${links}</div>` : ''}
+        <div class="f-label" style="margin-bottom:6px;">Đổi trạng thái nhanh</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+          ${statuses.map(([k, lbl]) => `<button type="button" class="f-chip${t.status === k ? ' active' : ''}" style="height:32px;font-size:12px;" data-set-st="${k}">${lbl}</button>`).join('')}
+        </div>
         ${t.description ? `<div style="font-size:13.5px;color:var(--ink-2);white-space:pre-wrap;margin-bottom:14px;">${esc(t.description)}</div>` : ''}
         ${(t.acceptanceCriteria || []).length ? `<div style="font-size:13px;font-weight:700;margin-bottom:6px;">Tiêu chí nghiệm thu</div><ul style="margin:0 0 12px 18px;padding:0;font-size:13.5px;color:var(--ink-2);">${t.acceptanceCriteria.map((c) => `<li style="margin-bottom:4px;">${esc(c)}</li>`).join('')}</ul>` : ''}
       `;
@@ -1535,46 +1455,60 @@
         ${!t.mergedToMain && t.status === 'done' ? `<button class="btn-ghost" id="shMarkMain" style="flex:1;">Đã lên main</button>` : ''}
       `;
       openSheet(t.code || 'Task', body, foot);
+
       const car = $('shCarousel');
       if (car) {
-        car.querySelectorAll('img').forEach((im, ii) => {
-          im.style.cursor = 'zoom-in';
-          im.onclick = () => openLightbox(urls, ii);
-        });
+        car.querySelectorAll('img').forEach((im, ii) => { im.style.cursor = 'zoom-in'; im.onclick = () => openLightbox(urls, ii); });
         if (urls.length > 1) {
           car.onscroll = () => {
-            const w = car.clientWidth || 1;
-            const idx = Math.max(0, Math.min(urls.length - 1, Math.round(car.scrollLeft / w)));
+            const idx = Math.max(0, Math.min(urls.length - 1, Math.round(car.scrollLeft / (car.clientWidth || 1))));
             const cnt = $('shCarCnt'); if (cnt) cnt.textContent = `${idx + 1}/${urls.length}`;
             $('shCarDots')?.querySelectorAll('[data-cd]').forEach((d, i) => { d.style.background = i === idx ? 'var(--primary)' : '#CBD5E1'; });
           };
         }
       }
-      $('shStartDev').onclick = () => {
-        closeSheet();
-        st.room = t.status === 'testing' ? 'qa' : 'dev';
-        switchTab('chat');
-        sendChatMessage(`${t.status === 'testing' ? 'Kiểm tra QA' : 'Xử lý task'} ${t.code}: ${t.title}`, false);
+      $('shEditBtn').onclick = () => openTaskEditorSheet(t);
+      $('shDelBtn').onclick = async () => {
+        if (!confirm(`Xóa ${t.code}: ${t.title}?`)) return;
+        await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'DELETE' });
+        toast(`Đã xóa ${t.code}`); closeSheet(); await refreshData();
       };
+      $('shAddImgBtn').onclick = () => $('shAddImgInp').click();
+      $('shAddImgInp').onchange = async (e) => {
+        const upPaths = [];
+        for (const f of [...(e.target.files || [])].slice(0, 6)) {
+          const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.readAsDataURL(f); });
+          const up = await api('/api/chat-images', { method: 'POST', body: JSON.stringify({ dataUrl, name: f.name }) });
+          if (up?.filePath) upPaths.push(up.filePath);
+        }
+        if (upPaths.length) {
+          const r = await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ appendImages: upPaths }) });
+          toast(`Đã thêm ${upPaths.length} ảnh`); await refreshData();
+          if (r?.task) openTaskSheet(r.task);
+        }
+      };
+      $('sheetBody').querySelectorAll('[data-set-st]').forEach((b) => {
+        b.onclick = async () => {
+          const ns = b.dataset.setSt;
+          if (ns === t.status) return;
+          const r = await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ status: ns }) });
+          toast(`${t.code} → ${ns}`); await refreshData();
+          if (r?.task) openTaskSheet(r.task);
+        };
+      });
+      $('shStartDev').onclick = () => { closeSheet(); st.room = t.status === 'testing' ? 'qa' : 'dev'; switchTab('chat'); sendChatMessage(`${t.status === 'testing' ? 'Kiểm tra QA' : 'Xử lý task'} ${t.code}: ${t.title}`, false); };
       if ($('shMarkMain')) $('shMarkMain').onclick = async () => {
-        try {
-          await api('/api/features/mark-merged', { method: 'POST', body: JSON.stringify({ featureCode: t.featureCode, taskIds: [t.id], merged: true }) });
-          toast(`Đã đánh dấu ${t.code} lên main`);
-          closeSheet();
-          await refreshData();
-        } catch (err) { toast(err.message); }
+        await api('/api/features/mark-merged', { method: 'POST', body: JSON.stringify({ featureCode: t.featureCode, taskIds: [t.id], merged: true }) });
+        toast(`Đã đánh dấu ${t.code} lên main`); closeSheet(); await refreshData();
       };
     }
 
-    /* ---- TAB 4: INBOX (CHỜ) ---- */
+    /* ---- TAB 4: INBOX ---- */
     function renderInbox() {
-      const escs = st.escalations.filter((e) => e.status === 'pending');
-      const prs = prCards();
-      const showEsc = st.inboxFilter === 'all' || st.inboxFilter === 'esc';
-      const showPr = st.inboxFilter === 'all' || st.inboxFilter === 'pr';
+      const escs = st.escalations.filter((e) => e.status === 'pending'), prs = prCards();
+      const showEsc = st.inboxFilter === 'all' || st.inboxFilter === 'esc', showPr = st.inboxFilter === 'all' || st.inboxFilter === 'pr';
+      const readyPrCnt = prs.filter((p) => p.ready).length, waitPrCnt = prs.length - readyPrCnt;
 
-      const readyPrCnt = prs.filter((p) => p.ready).length;
-      const waitPrCnt = prs.length - readyPrCnt;
       $('scrInbox').innerHTML = `
         <h1 class="page-title">Chờ duyệt</h1>
         <p class="page-sub">${escs.length} câu hỏi · ${readyPrCnt} sẵn sàng PR${waitPrCnt ? ` · ${waitPrCnt} chờ tick ✅` : ''}</p>
@@ -1586,7 +1520,7 @@
         <div style="margin-top:6px;">
           ${showEsc ? escs.map((e) => `
             <div class="triage-card ${/block|fail/i.test(e.title || '') ? 'is-rose' : ''}">
-              <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || e.source || 'AI')}</div>
+              <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || 'AI')}</div>
               <div class="triage-title">${esc(e.title || 'Cần bạn chốt')}</div>
               <div class="triage-body">${esc(String(e.question || '').slice(0, 260))}</div>
               ${Array.isArray(e.options) && e.options.length ? `<div class="opt-chips">${e.options.slice(0, 4).map((opt) => `<button type="button" class="opt-chip" data-esc-opt="${esc(e.id)}" data-opt-val="${esc(opt)}">${esc(opt)}</button>`).join('')}</div>` : ''}
@@ -1603,110 +1537,522 @@
               <div class="triage-title">${p.ready ? `Sẵn sàng tạo PR lên main (${p.list.length}/${p.list.length})` : `Chờ duyệt ✅ (${p.checked}/${p.list.length})`}</div>
               <div style="margin-bottom:8px;">${p.list.map((t) => `<span class="task-code-pill">${esc(t.code)}</span>`).join('')}</div>
               <div class="triage-actions" style="flex-wrap:wrap;">
-                ${p.ready
-                  ? `<button class="btn-primary" style="height:44px;flex:1.4;" data-pr-ok="${esc(p.fc)}">Duyệt & Tạo PR</button>`
-                  : `<button class="btn-soft" style="flex:1.2;" data-pr-sync="${esc(p.fc)}">Quét icon</button>`}
+                ${p.ready ? `<button class="btn-primary" style="height:44px;flex:1.4;" data-pr-ok="${esc(p.fc)}">Duyệt & Tạo PR</button>` : `<button class="btn-soft" style="flex:1.2;" data-pr-sync="${esc(p.fc)}">Quét icon</button>`}
                 <button class="btn-ghost" data-pr-main="${esc(p.fc)}">Đã lên main</button>
               </div>
             </div>
           `).join('') : ''}
-          ${(!escs.length && !prs.length) ? `<div class="empty"><div class="empty-t">Hộp thư trống</div><div class="empty-s">Không còn câu hỏi hay PR nào chờ duyệt.</div></div>` : ''}
+          ${(!escs.length && !prs.length) ? `<div class="card empty"><div class="empty-t">Hộp thư trống</div><div class="empty-s">Không còn câu hỏi hay PR nào chờ duyệt.</div></div>` : ''}
         </div>
       `;
-
       $('scrInbox').querySelectorAll('[data-if]').forEach((b) => { b.onclick = () => { st.inboxFilter = b.dataset.if; renderInbox(); }; });
-      $('scrInbox').querySelectorAll('[data-esc-ta]').forEach((ta) => {
-        ta.oninput = () => { st.escDrafts[ta.dataset.escTa] = ta.value; };
-      });
-      $('scrInbox').querySelectorAll('[data-esc-opt]').forEach((b) => {
-        b.onclick = () => {
-          const id = b.dataset.escOpt;
-          st.escDrafts[id] = b.dataset.optVal;
-          const ta = $('escInp-' + id);
-          if (ta) { ta.value = b.dataset.optVal; ta.focus(); }
-        };
-      });
+      $('scrInbox').querySelectorAll('[data-esc-ta]').forEach((ta) => { ta.oninput = () => { st.escDrafts[ta.dataset.escTa] = ta.value; }; });
+      $('scrInbox').querySelectorAll('[data-esc-opt]').forEach((b) => { b.onclick = () => { const id = b.dataset.escOpt; st.escDrafts[id] = b.dataset.optVal; const ta = $('escInp-' + id); if (ta) { ta.value = b.dataset.optVal; ta.focus(); } }; });
       $('scrInbox').querySelectorAll('[data-esc-ok]').forEach((b) => {
         b.onclick = async () => {
-          const id = b.dataset.escOk;
-          const ans = ($('escInp-' + id)?.value || '').trim();
+          const id = b.dataset.escOk, ans = ($('escInp-' + id)?.value || '').trim();
           if (!ans) return toast('Nhập câu trả lời trước nhé');
-          try {
-            await api(`/api/escalations/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status: 'resolved', answer: ans }) });
-            delete st.escDrafts[id];
-            toast('Đã chốt trả lời');
-            await refreshData();
-          } catch (err) { toast(err.message); }
+          try { await api(`/api/escalations/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status: 'resolved', answer: ans }) }); delete st.escDrafts[id]; toast('Đã chốt trả lời'); await refreshData(); }
+          catch (err) { toast(err.message); }
         };
       });
       $('scrInbox').querySelectorAll('[data-esc-ai]').forEach((b) => {
-        b.onclick = () => {
-          const e = st.escalations.find((x) => x.id === b.dataset.escAi);
-          st.room = 'pm'; switchTab('chat');
-          sendChatMessage(`Kiểm tra giúp mình escalation này đã chốt được chưa: ${e?.taskCode || ''} ${e?.title || ''}`, true);
-        };
+        b.onclick = () => { const e = st.escalations.find((x) => x.id === b.dataset.escAi); st.room = 'pm'; switchTab('chat'); sendChatMessage(`Kiểm tra giúp mình escalation này đã chốt được chưa: ${e?.taskCode || ''} ${e?.title || ''}`, true); };
       });
       $('scrInbox').querySelectorAll('[data-pr-ok]').forEach((b) => {
         b.onclick = async () => {
-          const p = prs.find((x) => x.fc === b.dataset.prOk);
-          if (!p) return;
+          const p = prs.find((x) => x.fc === b.dataset.prOk); if (!p) return;
           if (!confirm(`Tạo PR lên main cho ${p.fc} (${p.list.length} task) từ nhánh ${p.branch}?`)) return;
           b.disabled = true; b.textContent = 'Đang tạo PR…';
-          try {
-            const res = await api('/api/git/ensure-pr', {
-              method: 'POST',
-              body: JSON.stringify({ branch: p.branch, base: 'main', featureCode: p.fc, title: `[${p.fc}] ${p.list[0]?.title || p.branch}` })
-            });
-            toast(`Đã tạo PR: ${res?.pr?.url || 'OK'}`);
-            await refreshData();
-          } catch (err) { toast(err.message); b.disabled = false; b.textContent = 'Duyệt & Tạo PR'; }
+          try { const res = await api('/api/git/ensure-pr', { method: 'POST', body: JSON.stringify({ branch: p.branch, base: 'main', featureCode: p.fc, title: `[${p.fc}] ${p.list[0]?.title || p.branch}` }) }); toast(`Đã tạo PR: ${res?.pr?.url || 'OK'}`); await refreshData(); }
+          catch (err) { toast(err.message); b.disabled = false; b.textContent = 'Duyệt & Tạo PR'; }
         };
       });
-      $('scrInbox').querySelectorAll('[data-pr-sync]').forEach((b) => {
-        b.onclick = () => syncIcons(b);
-      });
+      $('scrInbox').querySelectorAll('[data-pr-sync]').forEach((b) => { b.onclick = () => syncIcons(b); });
       $('scrInbox').querySelectorAll('[data-pr-main]').forEach((b) => {
         b.onclick = async () => {
-          const p = prs.find((x) => x.fc === b.dataset.prMain);
-          if (!p) return;
-          try {
-            await api('/api/features/mark-merged', { method: 'POST', body: JSON.stringify({ featureCode: p.fc, taskIds: p.list.map((x) => x.id), merged: true }) });
-            toast(`Đã chuyển ${p.fc} sang Đã lên main`);
-            await refreshData();
-          } catch (err) { toast(err.message); }
+          const p = prs.find((x) => x.fc === b.dataset.prMain); if (!p) return;
+          await api('/api/features/mark-merged', { method: 'POST', body: JSON.stringify({ featureCode: p.fc, taskIds: p.list.map((x) => x.id), merged: true }) });
+          toast(`Đã chuyển ${p.fc} sang Đã lên main`); await refreshData();
         };
       });
     }
 
-    /* ---- TAB 5: MORE ---- */
-    function renderMore() {
-      const ra = st.pairing || st.config?.remoteAccess || {};
+    /* ---- TAB 5: FULL SETTINGS PARITY (iOS Grouped Drill-Down) ---- */
+    const icoBox = (svgHtml, bg = 'var(--line-soft)', fg = 'var(--ink-2)') => `<span class="group-ico" style="background:${bg};color:${fg};">${svgHtml}</span>`;
+    const swRow = (id, checked, title, sub = '') => `
+      <div class="group-row">
+        <div style="flex:1;min-width:0;"><div>${esc(title)}</div>${sub ? `<div class="group-row-sub">${esc(sub)}</div>` : ''}</div>
+        <label class="ios-sw"><input type="checkbox" id="${id}" ${checked ? 'checked' : ''} /><span></span></label>
+      </div>`;
+
+    function renderSettings() {
+      if (st.settingsSub === 'ai') return renderSettingsAi();
+      if (st.settingsSub === 'autopilot') return renderSettingsAutopilot();
+      if (st.settingsSub === 'deploy') return renderSettingsDeploy();
+      if (st.settingsSub === 'connections') return renderSettingsConnections();
+      if (st.settingsSub === 'system') return renderSettingsSystem();
+
+      const busyList = ROOMS.filter((r) => isRoomBusy(r.key));
+      const eng = String(st.config?.agentEngine || 'agy').toUpperCase();
+      const at = st.config?.autoToggles || {};
+      const autoOn = ['ba','dev','qa','ops','autoShip'].filter((k) => at[k]).length;
+      const wLive = (st.watchStatus?.watches || []).filter((x) => x.state === 'live').length;
+      const wTotal = (st.watchStatus?.watches || []).length;
+
+      $('scrSettings').innerHTML = `
+        <h1 class="page-title">Cài đặt</h1>
+        <p class="page-sub">Đồng bộ toàn bộ cấu hình & quyền điều khiển với PC</p>
+
+        ${busyList.length ? `
+          <div class="section-kicker" style="color:var(--blue-tx);">AI đang chạy (${busyList.length})</div>
+          <div class="group-list" style="border-color:var(--blue-bd);">
+            ${busyList.map((r) => `<div class="group-row"><div class="group-row-l"><span class="dot" style="background:var(--blue);"></span><span>${r.full}</span></div><button type="button" class="btn-danger" style="height:34px;padding:0 12px;font-size:12.5px;" data-stop-role="${r.key}">Dừng ${r.label}</button></div>`).join('')}
+            <button class="group-row" id="sStopAll" style="color:var(--rose-tx);"><div class="group-row-l">${icoBox(I.stop(15), 'var(--rose-bg)', 'var(--rose-tx)')}<span>Dừng tất cả AI</span></div></button>
+          </div>
+        ` : ''}
+
+        <div class="section-kicker">Cấu hình hệ thống</div>
+        <div class="group-list">
+          <button class="group-row" data-sub="ai">
+            <div class="group-row-l">${icoBox(I.cpu(17), 'var(--primary-soft)', 'var(--primary)')}<div><div>AI Engine, Model & Quota</div><div class="group-row-sub">Chọn CLI, đổi model, xem hạn mức Claude/Gemini</div></div></div>
+            <span class="group-r-val">${esc(eng)}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
+          </button>
+          <button class="group-row" data-sub="autopilot">
+            <div class="group-row-l">${icoBox(I.zap(17), 'var(--amber-bg)', 'var(--amber-tx)')}<div><div>Đội ngũ & Auto-Pilot</div><div class="group-row-sub">6 công tắc tự động PC, luật QA/Push, kênh quét</div></div></div>
+            <span class="group-r-val">${autoOn}/5 Bật</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
+          </button>
+          <button class="group-row" data-sub="deploy">
+            <div class="group-row-l">${icoBox(I.branch(17), 'var(--cyan-bg)', 'var(--cyan-tx)')}<div><div>Git, Preview & Deploy</div><div class="group-row-sub">Workspace, nhánh Feature, Push Develop, Staging</div></div></div>
+            <span class="group-r-val">${esc(st.gitStatus?.branch || 'Repo')}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
+          </button>
+          <button class="group-row" data-sub="connections">
+            <div class="group-row-l">${icoBox(I.link(17), 'var(--teal-bg)', 'var(--teal-tx)')}<div><div>Kết nối, Tài khoản & Nguồn</div><div class="group-row-sub">Discord Watch/Bot, Vault DPAPI, Figma Token, Link</div></div></div>
+            <span class="group-r-val">${wTotal ? `${wLive}/${wTotal} Live` : 'Cấu hình'}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
+          </button>
+          <button class="group-row" data-sub="system">
+            <div class="group-row-l">${icoBox(I.phone(17), 'var(--blue-bg)', 'var(--blue-tx)')}<div><div>Điện thoại (/m), Ngôn ngữ & Cập nhật</div><div class="group-row-sub">Tailscale/LAN, đổi PIN, timeout, cập nhật Desktop</div></div></div>
+            <span class="group-r-val">${st.config?.uiLang === 'en' ? 'EN' : 'VI'}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
+          </button>
+        </div>
+
+        <div class="section-kicker">Thao tác nhanh</div>
+        <div class="group-list">
+          <button class="group-row" id="sActSync"><div class="group-row-l">${icoBox(I.sync(16), 'var(--primary-soft)', 'var(--primary)')}<span>Quét icon Discord (0 token)</span></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
+          <button class="group-row" id="sActDev"><div class="group-row-l">${icoBox(I.tasks(16), 'var(--blue-bg)', 'var(--blue-tx)')}<span>Giao Dev chạy tiếp task mở</span></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
+          <button class="group-row" id="sActLock"><div class="group-row-l">${icoBox(I.logout(16), 'var(--rose-bg)', 'var(--rose-tx)')}<span style="color:var(--rose-tx);">Khóa màn hình (PIN)</span></div></button>
+        </div>
+      `;
+
+      $('scrSettings').querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => { st.settingsSub = b.dataset.sub; renderSettings(); }; });
+      $('scrSettings').querySelectorAll('[data-stop-role]').forEach((b) => { b.onclick = () => stopSingleRole(b.dataset.stopRole); });
+      if ($('sStopAll')) $('sStopAll').onclick = async () => {
+        if (!confirm('Dừng toàn bộ tiến trình AI đang chạy?')) return;
+        await api('/api/agy/stop', { method: 'POST', body: JSON.stringify({ all: true }) });
+        Object.keys(st.running).forEach((k) => { st.running[k] = ''; }); st.liveRoles = {};
+        toast('Đã dừng tất cả AI'); renderSettings();
+      };
+      $('sActSync').onclick = () => syncIcons($('sActSync'));
+      $('sActDev').onclick = () => { st.room = 'dev'; switchTab('chat'); sendChatMessage('Kiểm tra và chạy tiếp các task đang mở', false); };
+      $('sActLock').onclick = async () => { await api('/api/mobile/logout', { method: 'POST' }).catch(() => {}); showPinScreen(); };
+    }
+
+    /* ---- Sub-View 1: AI Engine, Model & Quota ---- */
+    async function renderSettingsAi() {
+      const cfg = st.config || {}, curEng = cfg.agentEngine || 'agy';
+      $('scrSettings').innerHTML = `
+        <div class="sub-head"><button class="sub-back" id="subBack">${I.back(16)} Cài đặt</button><span style="font-size:18px;font-weight:800;">AI Engine, Model & Quota</span></div>
+        <div class="section-kicker">Hạn mức trực tiếp (Quota)</div>
+        <div class="card" style="padding:14px;" id="aiQuotaBox"><div style="font-size:13px;color:var(--muted);">Đang đọc quota…</div></div>
+
+        <div class="section-kicker">Engine & Model mặc định</div>
+        <div class="card" style="padding:14px;">
+          <div class="f-group"><label class="f-label">AI CLI chính</label>
+            <select id="aiEngSel" class="f-select">
+              ${[['agy','Antigravity (agy)'],['cursor','Cursor Agent'],['opencode','OpenCode CLI'],['codex','Codex CLI']].map(([k,lbl]) => `<option value="${k}" ${curEng === k ? 'selected' : ''}>${lbl}</option>`).join('')}
+            </select>
+            <div class="f-hint" id="aiEngAvail">Đang kiểm tra CLI trên PC…</div>
+          </div>
+          <div class="f-group"><label class="f-label">Model mặc định</label><select id="aiModelSel" class="f-select"><option value="">Đang tải model…</option></select></div>
+          <div class="f-group" style="margin-bottom:0;"><label class="f-label">Chế độ thực thi (Mode)</label>
+            <select id="aiModeSel" class="f-select">
+              ${[['auto','Full Auto (tự chạy toàn bộ)'],['accept-edits','Accept Edits'],['plan','Plan Only (chỉ lập kế hoạch)']].map(([k,lbl]) => `<option value="${k}" ${(cfg.defaultMode || 'auto') === k ? 'selected' : ''}>${lbl}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="section-kicker">Tự động chuyển đổi & Đường dẫn</div>
+        <div class="group-list">
+          ${swRow('aiAutoSwitch', cfg.autoSwitchCli !== false, 'Tự chuyển CLI khi hết token', 'Agy ↔ Cursor ↔ OpenCode ↔ Codex')}
+        </div>
+        <details class="card" style="padding:12px 14px;margin-bottom:14px;">
+          <summary style="font-size:13.5px;font-weight:700;cursor:pointer;">Đường dẫn CLI nâng cao (tùy chọn)</summary>
+          <div style="margin-top:12px;">
+            <div class="f-group"><label class="f-label">Antigravity (agy)</label><input id="pAgy" class="f-input" value="${esc(cfg.agyExePath || '')}" placeholder="Để trống = tự dò" /></div>
+            <div class="f-group"><label class="f-label">Cursor Agent</label><input id="pCursor" class="f-input" value="${esc(cfg.cursorAgentPath || '')}" placeholder="Để trống = tự dò" /></div>
+            <div class="f-group"><label class="f-label">OpenCode CLI</label><input id="pOpencode" class="f-input" value="${esc(cfg.opencodeCliPath || '')}" placeholder="Để trống = tự dò" /></div>
+            <div class="f-group" style="margin-bottom:0;"><label class="f-label">Codex CLI</label><input id="pCodex" class="f-input" value="${esc(cfg.codexCliPath || '')}" placeholder="Để trống = tự dò" /></div>
+          </div>
+        </details>
+        <button class="btn-primary" id="btnAiSave">Lưu cấu hình AI</button>
+      `;
+      $('subBack').onclick = () => { st.settingsSub = ''; renderSettings(); };
+
+      const loadQuota = async () => {
+        try {
+          const u = await api('/api/agy/usage'); st.usage = u;
+          const groups = u?.groups || [];
+          $('aiQuotaBox').innerHTML = groups.length ? groups.map((g) => {
+            const pct = Math.max(0, Math.min(100, Math.round(Number(g.remaining ?? 1) * 100)));
+            const col = pct <= 15 ? '#E11D48' : pct <= 35 ? '#D97706' : '#0D9488';
+            return `<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;"><span>${esc(g.name || 'Model')}</span><span class="tabnum" style="color:${col};">${pct}%</span></div><div class="q-bar"><div style="width:${pct}%;background:${col};"></div></div></div>`;
+          }).join('') + `<button type="button" id="btnQRef" class="btn-soft" style="height:36px;width:100%;margin-top:4px;">${I.refresh(14)} Làm mới Quota</button>`
+          : `<div style="font-size:13px;color:var(--muted);">${esc(u?.error || 'Chưa đọc được quota (CLI ngoại tuyến).')}</div><button type="button" id="btnQRef" class="btn-soft" style="height:36px;width:100%;margin-top:8px;">Thử lại</button>`;
+          if ($('btnQRef')) $('btnQRef').onclick = () => loadQuota();
+        } catch (e) { $('aiQuotaBox').innerHTML = `<div style="font-size:13px;color:var(--muted);">Không đọc được quota: ${esc(e.message)}</div>`; }
+      };
+      const loadModelsFor = async (eng) => {
+        const res = await api(`/api/agy/models?engine=${encodeURIComponent(eng)}`).catch(() => ({ models: [] }));
+        st.modelsByEngine[eng] = res;
+        const sel = $('aiModelSel'), cur = st.config?.[modelKeyFor(eng)] || res.defaultModel || '';
+        const items = res.models || [];
+        if (sel) {
+          sel.innerHTML = items.length ? items.map((m) => {
+            const id = typeof m === 'string' ? m : m.id, lbl = typeof m === 'string' ? m : (m.label || m.name || m.id);
+            return `<option value="${esc(id)}" ${id === cur ? 'selected' : ''}>${esc(lbl)}</option>`;
+          }).join('') : `<option value="${esc(cur)}">${esc(cur || '(Dùng mặc định)')}</option>`;
+        }
+      };
+      api('/api/agent/engines').then((info) => {
+        st.engines = info;
+        const updateAvail = () => {
+          const e = $('aiEngSel')?.value || 'agy', d = info?.[e];
+          if ($('aiEngAvail')) $('aiEngAvail').textContent = d?.available ? `Sẵn sàng trên PC${d.version ? ` (${d.version.split('-')[0]})` : ''}` : `Chưa cài hoặc không tìm thấy ${e} trên PC`;
+        };
+        updateAvail();
+        if ($('aiEngSel')) $('aiEngSel').onchange = () => { updateAvail(); loadModelsFor($('aiEngSel').value); };
+      }).catch(() => {});
+      loadQuota();
+      loadModelsFor(curEng);
+
+      $('btnAiSave').onclick = async () => {
+        const eng = $('aiEngSel').value;
+        const payload = {
+          agentEngine: eng,
+          [modelKeyFor(eng)]: $('aiModelSel').value,
+          defaultMode: $('aiModeSel').value,
+          autoSwitchCli: Boolean($('aiAutoSwitch').checked),
+          agyExePath: $('pAgy').value.trim(),
+          cursorAgentPath: $('pCursor').value.trim(),
+          opencodeCliPath: $('pOpencode').value.trim(),
+          codexCliPath: $('pCodex').value.trim()
+        };
+        try {
+          st.config = await api('/api/config', { method: 'POST', body: JSON.stringify(payload) });
+          toast('Đã lưu cài đặt AI (đồng bộ PC)'); renderSettingsAi();
+        } catch (err) { toast(err.message); }
+      };
+    }
+
+    /* ---- Sub-View 2: Auto-Pilot & 6 Live Team Switches ---- */
+    function renderSettingsAutopilot() {
+      const cfg = st.config || {}, ap = cfg.autoPilot || {}, at = cfg.autoToggles || {};
+      const contacts = cfg.contacts || [];
+      const selectedCids = new Set(Array.isArray(ap.scanContactIds) ? ap.scanContactIds : contacts.map((c) => c.id || c.name));
+      $('scrSettings').innerHTML = `
+        <div class="sub-head"><button class="sub-back" id="subBack">${I.back(16)} Cài đặt</button><span style="font-size:18px;font-weight:800;">Đội ngũ & Auto-Pilot</span></div>
+
+        <div class="section-kicker">6 Công tắc tự động live (đồng bộ 2 chiều với PC)</div>
+        <div class="group-list">
+          ${swRow('atBa', Boolean(at.ba), 'Tự quét tin nhắn mới (BA)', 'Tự nhận việc từ Discord Watcher')}
+          ${swRow('atDev', Boolean(at.dev), 'Tự làm task mở (Dev)', 'Tự nhận việc Todo / QA Fail')}
+          ${swRow('atQa', Boolean(at.qa), 'Tự kiểm tra QA', 'Verify các task đang Testing')}
+          ${swRow('atQaDebate', Boolean(at.qaDebate), 'QA ↔ Dev tự đối chất', 'Tối đa 2 vòng trước khi hỏi bạn')}
+          ${swRow('atOps', Boolean(at.ops), 'Tự verify Staging & thả 😇 (Ops)', 'Chốt xong theo khung giờ quy định')}
+          ${swRow('atShip', Boolean(at.autoShip), 'Auto Ship theo lô', 'Gộp batch PASS đẩy lên Staging')}
+        </div>
+
+        <div class="section-kicker">Luật chạy Auto-Pilot A → Z</div>
+        <div class="group-list">
+          ${swRow('apScan', ap.runScan !== false, 'Quét kênh Discord')}
+          ${swRow('apMd', ap.tasksPolicy !== 'skip', 'Đọc MD Spec & Figma')}
+          ${swRow('apCode', ap.runCoding !== false, 'AI tự viết code')}
+          ${swRow('apQa', ap.runQa !== false, 'Tự verify trên Localhost (:3000)')}
+          ${swRow('apVerify', ap.verifyAfterTask !== false, 'Chạy tsc + ESLint sau mỗi task')}
+          ${swRow('apPush', cfg.autoPilotGitPush !== false, 'Tự đẩy nhánh & sync develop')}
+          ${swRow('apConfirmPush', Boolean(ap.confirmBeforePush), 'Hỏi xác nhận trước khi Git Push')}
+          ${swRow('apMainChk', Boolean(cfg.autoShipCheckMain), 'Kiểm tra test-merge-main trước Auto Ship')}
+        </div>
+
+        <div class="card" style="padding:14px;margin-bottom:14px;">
+          <div class="f-group"><label class="f-label">Số task tối đa mỗi lượt Auto-Pilot</label>
+            <select id="apMaxTasks" class="f-select">
+              <option value="0" ${!ap.maxTasks ? 'selected' : ''}>Tất cả task mở</option>
+              <option value="1" ${Number(ap.maxTasks) === 1 ? 'selected' : ''}>1 task / lượt</option>
+              <option value="3" ${Number(ap.maxTasks) === 3 ? 'selected' : ''}>3 task / lượt</option>
+            </select>
+          </div>
+          <div class="f-group"><label class="f-label">Kênh Discord cho phép Auto-Pilot quét (${selectedCids.size}/${contacts.length})</label>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;" id="apContactChips">
+              ${contacts.map((c) => { const id = c.id || c.name; const on = selectedCids.has(id); return `<button type="button" class="f-chip${on ? ' active' : ''}" data-ap-cid="${esc(id)}">${esc(c.name)}</button>`; }).join('') || '<span class="f-hint">Chưa có liên hệ Discord.</span>'}
+            </div>
+          </div>
+          <div class="f-group" style="margin-bottom:0;"><label class="f-label">Lời dặn chung cho AI (tùy chọn)</label><textarea id="apRules" class="f-textarea" placeholder="VD: Luôn giữ nguyên API hiện có, ưu tiên tối giản UI…">${esc(ap.customInstructions || '')}</textarea></div>
+        </div>
+        <button class="btn-primary" id="btnApSave">Lưu cài đặt Auto-Pilot</button>
+      `;
+      $('subBack').onclick = () => { st.settingsSub = ''; renderSettings(); };
+      [['atBa','ba'],['atDev','dev'],['atQa','qa'],['atQaDebate','qaDebate'],['atOps','ops'],['atShip','autoShip']].forEach(([elId, key]) => {
+        $(elId).onchange = async () => {
+          try { st.config = await api('/api/config', { method: 'POST', body: JSON.stringify({ autoToggles: { [key]: $(elId).checked } }) }); toast(`${key.toUpperCase()}: ${$(elId).checked ? 'BẬT' : 'TẮT'}`); }
+          catch (err) { toast(err.message); }
+        };
+      });
+      $('apContactChips').querySelectorAll('[data-ap-cid]').forEach((b) => { b.onclick = () => b.classList.toggle('active'); });
+      $('btnApSave').onclick = async () => {
+        const cids = [...$('apContactChips').querySelectorAll('[data-ap-cid].active')].map((b) => b.dataset.apCid);
+        const nextAp = {
+          ...(st.config?.autoPilot || {}),
+          runScan: $('apScan').checked,
+          tasksPolicy: $('apMd').checked ? 'if_empty_or_changed' : 'skip',
+          runCoding: $('apCode').checked,
+          runQa: $('apQa').checked,
+          verifyAfterTask: $('apVerify').checked,
+          runGitPush: $('apPush').checked,
+          confirmBeforePush: $('apConfirmPush').checked,
+          maxTasks: Number($('apMaxTasks').value || 0),
+          scanContactIds: cids,
+          customInstructions: $('apRules').value.trim()
+        };
+        try {
+          st.config = await api('/api/config', { method: 'POST', body: JSON.stringify({ autoPilot: nextAp, autoPilotGitPush: nextAp.runGitPush, autoShipCheckMain: $('apMainChk').checked }) });
+          toast('Đã lưu Auto-Pilot (đồng bộ PC)');
+        } catch (err) { toast(err.message); }
+      };
+    }
+
+    /* ---- Sub-View 3: Git, Preview & Deploy ---- */
+    function renderSettingsDeploy() {
+      const cfg = st.config || {}, g = st.gitStatus || {};
+      $('scrSettings').innerHTML = `
+        <div class="sub-head"><button class="sub-back" id="subBack">${I.back(16)} Cài đặt</button><span style="font-size:18px;font-weight:800;">Git, Preview & Deploy</span></div>
+
+        <div class="card" style="padding:14px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+            <div><div style="font-size:12px;color:var(--muted);font-weight:700;">Nhánh hiện tại</div><div class="mono" style="font-size:14.5px;font-weight:800;">${esc(g.branch || 'Chưa chọn repo')}</div></div>
+            <span class="stage-badge" style="background:${g.dirty ? 'var(--amber-bg)' : 'var(--teal-bg)'};color:${g.dirty ? 'var(--amber-tx)' : 'var(--teal-tx)'};">${g.dirty ? 'Có file sửa' : 'Clean'}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button type="button" class="btn-soft" id="gBranches">${I.branch(15)} Feature → Nhánh</button>
+            <button type="button" class="btn-soft" id="gCheck">Kiểm tra Git</button>
+            <button type="button" class="btn-ghost" id="gMergeMain">Test Merge Main</button>
+            <button type="button" class="btn-ghost" id="gPushDev">Push & Develop</button>
+            <button type="button" class="btn-ghost" id="gPrevStart">Bật Preview (:3000)</button>
+            <button type="button" class="btn-danger" id="gClearPort">Dọn Port :3000</button>
+          </div>
+          <pre id="gLogBox" class="log-box${st.deployLog ? '' : ' hidden'}">${esc(st.deployLog)}</pre>
+        </div>
+
+        <div class="section-kicker">Cấu hình Workspace & Staging</div>
+        <div class="card" style="padding:14px;margin-bottom:14px;">
+          <div class="f-group"><label class="f-label">Thư mục Git Workspace</label><input id="dRepo" class="f-input mono" style="font-size:13px;" value="${esc(cfg.workspacePath || '')}" /></div>
+          <div class="f-group"><label class="f-label">Localhost Preview URL</label><input id="dLocal" class="f-input" value="${esc(cfg.localhostUrl || 'http://localhost:3000')}" /></div>
+          <div class="f-group"><label class="f-label">Staging Base URL</label><input id="dStage" class="f-input" value="${esc(cfg.stagingBaseUrl || 'https://test-membership.scalably.com')}" /></div>
+          <div class="f-group"><label class="f-label">Kênh #scalably-deployment URL</label><input id="dDepCh" class="f-input" value="${esc(cfg.deployChannelUrl || '')}" /></div>
+          <div class="f-grid2">
+            <div class="f-group"><label class="f-label">Chờ build (phút)</label><input id="dWait" type="number" min="10" max="60" class="f-input" value="${Number(cfg.deployWaitMinutes || 12)}" /></div>
+            <div class="f-group"><label class="f-label">Auto Ship Batch</label><input id="dBatch" type="number" min="1" max="20" class="f-input" value="${Number(cfg.autoShipBatchSize || 3)}" /></div>
+          </div>
+          <div class="f-grid2">
+            <div class="f-group" style="margin-bottom:0;"><label class="f-label">Giờ thả 😇 (Bắt đầu)</label><input id="dOpS" type="time" class="f-input" value="${esc(cfg.opsReactStart || '09:00')}" /></div>
+            <div class="f-group" style="margin-bottom:0;"><label class="f-label">Giờ thả 😇 (Kết thúc)</label><input id="dOpE" type="time" class="f-input" value="${esc(cfg.opsReactEnd || '18:29')}" /></div>
+          </div>
+        </div>
+        <button class="btn-primary" id="btnDepSave">Lưu cấu hình Deploy</button>
+      `;
+      $('subBack').onclick = () => { st.settingsSub = ''; renderSettings(); };
+      const runStreamBtn = async (url, label) => {
+        st.deployLog = `[${label}] Đang chạy...\n`;
+        const box = $('gLogBox'); box.classList.remove('hidden'); box.textContent = st.deployLog;
+        try {
+          const done = await streamSseCall(url, {}, (line) => { st.deployLog += line + '\n'; box.textContent = st.deployLog; box.scrollTop = box.scrollHeight; });
+          st.deployLog += done?.ok === false ? `\nLỗi: ${done.error || 'Thất bại'}` : `\nHoàn tất.`;
+          box.textContent = st.deployLog;
+          refreshData();
+        } catch (err) { st.deployLog += `\nLỗi: ${err.message}`; box.textContent = st.deployLog; }
+      };
+      $('gBranches').onclick = () => openFeatureBranchesSheet();
+      $('gCheck').onclick = () => runStreamBtn('/api/git/check', 'Git Check');
+      $('gMergeMain').onclick = () => runStreamBtn('/api/git/test-merge-main', 'Test Merge Main');
+      $('gPushDev').onclick = () => { if (confirm('Push nhánh hiện tại & sync commit sang develop?')) runStreamBtn('/api/git/push', 'Git Push'); };
+      $('gPrevStart').onclick = async () => { try { await api('/api/preview/start', { method: 'POST', body: '{}' }); toast('Đã bật npm run dev trên PC'); } catch (e) { toast(e.message); } };
+      $('gClearPort').onclick = async () => {
+        if (!confirm('Giải phóng port 3000 đang chạy preview trên PC?')) return;
+        try { const r = await api('/api/preview/clear-port', { method: 'POST', body: JSON.stringify({ port: 3000 }) }); toast(r?.message || 'Đã dọn port 3000'); } catch (e) { toast(e.message); }
+      };
+      $('btnDepSave').onclick = async () => {
+        try {
+          st.config = await api('/api/config', {
+            method: 'POST',
+            body: JSON.stringify({
+              workspacePath: $('dRepo').value.trim(),
+              localhostUrl: $('dLocal').value.trim(),
+              stagingBaseUrl: $('dStage').value.trim(),
+              deployChannelUrl: $('dDepCh').value.trim(),
+              deployWaitMinutes: Math.max(10, Math.min(60, Number($('dWait').value || 12))),
+              autoShipBatchSize: Math.max(1, Math.min(20, Number($('dBatch').value || 3))),
+              opsReactStart: $('dOpS').value || '09:00',
+              opsReactEnd: $('dOpE').value || '18:29'
+            })
+          });
+          toast('Đã lưu Git & Deploy');
+        } catch (err) { toast(err.message); }
+      };
+    }
+
+    /* ---- Sub-View 4: Connections, Vault DPAPI, Figma Token, Contacts/MD/Figma Links ---- */
+    async function renderSettingsConnections() {
+      $('scrSettings').innerHTML = `
+        <div class="sub-head"><button class="sub-back" id="subBack">${I.back(16)} Cài đặt</button><span style="font-size:18px;font-weight:800;">Kết nối & Nguồn dữ liệu</span></div>
+        <div id="connContent"><div class="card empty">Đang tải trạng thái kết nối…</div></div>
+      `;
+      $('subBack').onclick = () => { st.settingsSub = ''; renderSettings(); };
+
+      const [watch, bot, vault] = await Promise.all([
+        api('/api/discord/watch').catch(() => ({ supported: false, enabled: false, watches: [] })),
+        api('/api/discord/bot/status').catch(() => ({ enabled: false, hasToken: false })),
+        api('/api/accounts/vault').catch(() => ({ supported: false, md: {}, staging: {}, figma: {}, keepAlive: {} }))
+      ]);
+      st.watchStatus = watch; st.botStatus = bot; st.vaultStatus = vault;
+      if (st.settingsSub !== 'connections') return;
+
+      const cfg = st.config || {}, ka = vault?.keepAlive || {};
+      const contacts = cfg.contacts || [], mdLinks = cfg.mdLinks || [], figmaLinks = cfg.figmaLinks || [];
+      $('connContent').innerHTML = `
+        <div class="section-kicker">Discord Watcher & Bot</div>
+        <div class="group-list">
+          ${swRow('cWatchToggle', Boolean(watch?.enabled), 'Discord Watcher realtime', watch?.supported ? `${(watch?.watches || []).filter((x) => x.state === 'live').length}/${(watch?.watches || []).length} kênh đang mở` : 'Chỉ chạy trên Desktop (.exe)')}
+          ${(watch?.watches || []).map((w) => `<div class="group-row" style="min-height:40px;padding:8px 15px;"><span style="font-size:13px;">${esc(w.name || w.key)}</span><span class="stage-badge" style="font-size:11px;padding:2px 8px;background:${w.state === 'live' ? 'var(--teal-bg)' : 'var(--line-soft)'};color:${w.state === 'live' ? 'var(--teal-tx)' : 'var(--muted)'};">${esc((w.state || 'idle').toUpperCase())}</span></div>`).join('')}
+        </div>
+        <div class="card" style="padding:14px;margin-bottom:14px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;"><strong>Discord Bot Gateway</strong><label class="ios-sw"><input type="checkbox" id="cBotToggle" ${bot?.enabled ? 'checked' : ''} /><span></span></label></div>
+          <input id="cBotToken" type="password" class="f-input" placeholder="${bot?.hasToken ? 'Đã lưu Bot Token (nhập mới để đổi)' : 'Dán Bot Token nếu dùng Bot…'}" />
+          <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn-soft" id="btnBotSave" style="flex:1;">Lưu Bot Token</button>${bot?.hasToken ? `<button type="button" class="btn-danger" id="btnBotClr" style="height:42px;">Xóa</button>` : ''}</div>
+        </div>
+
+        <div class="section-kicker">Tài khoản tự động & Figma Token (DPAPI Vault)</div>
+        <div class="card" style="padding:14px;margin-bottom:14px;">
+          <div class="f-group"><label class="f-label">Figma Token (Personal Access Read-only)</label>
+            <div style="display:flex;gap:6px;"><input id="vFigma" type="password" class="f-input" placeholder="${vault?.figma?.configured ? `Đã lưu (${esc(vault.figma.tokenHint)})` : 'figd_...'}" /><button type="button" class="btn-soft" id="btnVFg">Lưu</button>${vault?.figma?.configured ? `<button type="button" class="btn-danger" id="btnVFgClr" style="height:42px;">Xóa</button>` : ''}</div>
+          </div>
+          <div class="f-group"><label class="f-label">MD Tools ${vault?.md?.configured ? `(${esc(vault.md.email)})` : ''}</label>
+            <div class="f-grid2"><input id="vMdE" class="f-input" placeholder="Email MD" value="${esc(vault?.md?.email || '')}" /><input id="vMdP" type="password" class="f-input" placeholder="${vault?.md?.configured ? '••••••••' : 'Mật khẩu'}" /></div>
+            <div style="display:flex;gap:8px;margin-top:6px;"><button type="button" class="btn-soft" id="btnVMd" style="flex:1;">Lưu MD</button>${vault?.md?.configured ? `<button type="button" class="btn-danger" id="btnVMdClr" style="height:42px;">Xóa</button>` : ''}</div>
+          </div>
+          <div class="f-group"><label class="f-label">Staging ${vault?.staging?.configured ? `(${esc(vault.staging.email)})` : ''}</label>
+            <div class="f-grid2"><input id="vStgE" class="f-input" placeholder="Email Staging" value="${esc(vault?.staging?.email || '')}" /><input id="vStgP" type="password" class="f-input" placeholder="${vault?.staging?.configured ? '••••••••' : 'Mật khẩu'}" /></div>
+            <div style="display:flex;gap:8px;margin-top:6px;"><button type="button" class="btn-soft" id="btnVStg" style="flex:1;">Lưu Staging</button>${vault?.staging?.configured ? `<button type="button" class="btn-danger" id="btnVStgClr" style="height:42px;">Xóa</button>` : ''}</div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:10px;border-top:1px dashed var(--line);">
+            <span style="font-size:13px;font-weight:600;">Giữ phiên Discord (Keep-Alive)</span>
+            <div style="display:flex;align-items:center;gap:8px;"><button type="button" class="btn-ghost" id="btnKaPing" style="height:34px;padding:0 10px;font-size:12px;">Ping</button><label class="ios-sw"><input type="checkbox" id="cKaToggle" ${ka.enabled ? 'checked' : ''} /><span></span></label></div>
+          </div>
+        </div>
+
+        <div class="section-head"><span class="section-kicker" style="margin:0;">Liên hệ Discord (${contacts.length})</span><button class="section-link" data-add-item="contact">${I.plus(14)} Thêm</button></div>
+        <div class="group-list">${contacts.map((c) => `<button class="group-row" data-edit-kind="contact" data-edit-id="${esc(c.id)}"><div style="min-width:0;flex:1;"><div>${esc(c.name)}</div><div class="group-row-sub">${esc(c.role || c.url)}</div></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>`).join('') || '<div class="empty">Chưa có liên hệ.</div>'}</div>
+
+        <div class="section-head"><span class="section-kicker" style="margin:0;">MD Specs (${mdLinks.length})</span><button class="section-link" data-add-item="md">${I.plus(14)} Thêm</button></div>
+        <div class="group-list">${mdLinks.map((m) => `<button class="group-row" data-edit-kind="md" data-edit-id="${esc(m.id)}"><div style="min-width:0;flex:1;"><div>${esc(m.title)}</div><div class="group-row-sub">${esc(m.subtitle || m.url)}</div></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>`).join('') || '<div class="empty">Chưa có MD Spec.</div>'}</div>
+
+        <div class="section-head"><span class="section-kicker" style="margin:0;">Figma Links (${figmaLinks.length})</span><button class="section-link" data-add-item="figma">${I.plus(14)} Thêm</button></div>
+        <div class="group-list">${figmaLinks.map((f) => `<button class="group-row" data-edit-kind="figma" data-edit-id="${esc(f.id)}"><div style="min-width:0;flex:1;"><div>${esc(f.title)}</div><div class="group-row-sub">${esc(f.subtitle || f.url)}</div></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>`).join('') || '<div class="empty">Chưa có Figma Link.</div>'}</div>
+      `;
+
+      $('cWatchToggle').onchange = async () => { try { await api('/api/discord/watch', { method: 'POST', body: JSON.stringify({ enabled: $('cWatchToggle').checked }) }); toast('Đã cập nhật Discord Watcher'); renderSettingsConnections(); } catch (e) { toast(e.message); $('cWatchToggle').checked = !$('cWatchToggle').checked; } };
+      $('cBotToggle').onchange = async () => { try { await api('/api/discord/bot', { method: 'POST', body: JSON.stringify({ enabled: $('cBotToggle').checked }) }); toast('Đã cập nhật Bot'); } catch (e) { toast(e.message); } };
+      $('btnBotSave').onclick = async () => { try { await api('/api/discord/bot', { method: 'POST', body: JSON.stringify({ enabled: $('cBotToggle').checked, token: $('cBotToken').value.trim() }) }); toast('Đã lưu Bot Token'); renderSettingsConnections(); } catch (e) { toast(e.message); } };
+      if ($('btnBotClr')) $('btnBotClr').onclick = async () => { await api('/api/discord/bot', { method: 'POST', body: JSON.stringify({ clearToken: true }) }); toast('Đã xóa Bot Token'); renderSettingsConnections(); };
+      const saveVault = async (p) => { try { await api('/api/accounts/vault', { method: 'POST', body: JSON.stringify(p) }); toast('Đã cập nhật Vault'); renderSettingsConnections(); } catch (e) { toast(e.message); } };
+      $('btnVFg').onclick = () => saveVault({ service: 'figma', token: $('vFigma').value.trim() });
+      if ($('btnVFgClr')) $('btnVFgClr').onclick = () => saveVault({ service: 'figma', clear: true });
+      $('btnVMd').onclick = () => saveVault({ service: 'md', email: $('vMdE').value.trim(), password: $('vMdP').value });
+      if ($('btnVMdClr')) $('btnVMdClr').onclick = () => saveVault({ service: 'md', clear: true });
+      $('btnVStg').onclick = () => saveVault({ service: 'staging', email: $('vStgE').value.trim(), password: $('vStgP').value });
+      if ($('btnVStgClr')) $('btnVStgClr').onclick = () => saveVault({ service: 'staging', clear: true });
+      $('cKaToggle').onchange = async () => { try { await api('/api/accounts/keepalive', { method: 'POST', body: JSON.stringify({ action: 'toggle', enabled: $('cKaToggle').checked }) }); toast('Đã cập nhật Keep-Alive'); } catch (e) { toast(e.message); } };
+      $('btnKaPing').onclick = async () => { try { await api('/api/accounts/keepalive', { method: 'POST', body: JSON.stringify({ action: 'ping' }) }); toast('Đã ping Discord'); } catch (e) { toast(e.message); } };
+
+      const openSourceItemSheet = (kind, existing = null) => {
+        const isC = kind === 'contact', listKey = isC ? 'contacts' : kind === 'md' ? 'mdLinks' : 'figmaLinks';
+        openSheet(
+          `${existing ? 'Sửa' : 'Thêm'} ${isC ? 'Liên hệ Discord' : kind === 'md' ? 'MD Spec' : 'Figma'}`,
+          isC ? `<div class="f-group"><label class="f-label">Tên</label><input id="siName" class="f-input" value="${esc(existing?.name || '')}" /></div><div class="f-group"><label class="f-label">Vai trò</label><input id="siRole" class="f-input" value="${esc(existing?.role || '')}" /></div><div class="f-group"><label class="f-label">Discord URL</label><input id="siUrl" class="f-input" value="${esc(existing?.url || 'https://discord.com/channels/@me/')}" /></div>`
+              : `<div class="f-group"><label class="f-label">Tiêu đề</label><input id="siTitle" class="f-input" value="${esc(existing?.title || '')}" /></div><div class="f-group"><label class="f-label">Mô tả ngắn</label><input id="siSub" class="f-input" value="${esc(existing?.subtitle || '')}" /></div><div class="f-group"><label class="f-label">URL</label><input id="siUrl" class="f-input" value="${esc(existing?.url || '')}" /></div>`,
+          `<button class="btn-primary" id="siSave" style="flex:1.4;">Lưu</button>${existing ? `<button class="btn-danger" id="siDel" style="flex:0.8;">Xóa</button>` : ''}`
+        );
+        $('siSave').onclick = async () => {
+          const list = [...(st.config?.[listKey] || [])];
+          const item = isC
+            ? { ...(existing || {}), id: existing?.id || `c_${Date.now()}`, name: $('siName').value.trim(), role: $('siRole').value.trim(), url: $('siUrl').value.trim() }
+            : { ...(existing || {}), id: existing?.id || `r_${Date.now()}`, title: $('siTitle').value.trim(), subtitle: $('siSub').value.trim(), url: $('siUrl').value.trim() };
+          const idx = list.findIndex((x) => x.id === item.id);
+          if (idx >= 0) list[idx] = item; else list.push(item);
+          st.config = await api('/api/config', { method: 'POST', body: JSON.stringify({ [listKey]: list }) });
+          toast('Đã lưu'); closeSheet(); renderSettingsConnections();
+        };
+        if ($('siDel')) $('siDel').onclick = async () => {
+          if (!confirm('Xóa mục này?')) return;
+          const list = (st.config?.[listKey] || []).filter((x) => x.id !== existing.id);
+          st.config = await api('/api/config', { method: 'POST', body: JSON.stringify({ [listKey]: list }) });
+          toast('Đã xóa'); closeSheet(); renderSettingsConnections();
+        };
+      };
+      $('connContent').querySelectorAll('[data-add-item]').forEach((b) => { b.onclick = () => openSourceItemSheet(b.dataset.addItem, null); });
+      $('connContent').querySelectorAll('[data-edit-kind]').forEach((b) => {
+        b.onclick = () => {
+          const k = b.dataset.editKind, lk = k === 'contact' ? 'contacts' : k === 'md' ? 'mdLinks' : 'figmaLinks';
+          openSourceItemSheet(k, (st.config?.[lk] || []).find((x) => x.id === b.dataset.editId));
+        };
+      });
+    }
+
+    /* ---- Sub-View 5: System, Language, Mobile (/m) PIN & URLs, App Update, Knowledge ---- */
+    async function renderSettingsSystem() {
+      const cfg = st.config || {}, ra = st.pairing || cfg.remoteAccess || {};
       const entries = [
         ...(Array.isArray(ra.tailscaleUrls) ? ra.tailscaleUrls.map((x) => ({ tag: 'Tailscale · 4G/5G', url: typeof x === 'string' ? x : x.url, col: '#1D4ED8' })) : []),
         ...(Array.isArray(ra.lanUrls) ? ra.lanUrls.map((x) => ({ tag: 'Wi-Fi LAN', url: typeof x === 'string' ? x : x.url, col: '#0F766E' })) : [])
       ].filter((e) => e.url);
-      const ico = (svg, bg = 'var(--line-soft)', fg = 'var(--ink-2)') => `<span class="group-ico" style="background:${bg};color:${fg};"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg></span>`;
-      $('scrMore').innerHTML = `
-        <h1 class="page-title">Thêm</h1>
-        <p class="page-sub">Kết nối & thao tác nhanh</p>
-        <div class="group-list" style="margin-top:14px;">
-          <div class="group-row">
-            <div class="group-row-l">${ico('<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>', 'var(--teal-bg)', 'var(--teal-tx)')}<span>Kết nối hiện tại</span></div>
-            <span class="mono" style="font-size:12px;color:var(--teal-tx);">${esc(location.host)}</span>
+
+      $('scrSettings').innerHTML = `
+        <div class="sub-head"><button class="sub-back" id="subBack">${I.back(16)} Cài đặt</button><span style="font-size:18px;font-weight:800;">Hệ thống & Điện thoại</span></div>
+
+        <div class="section-kicker">Giao diện & Định danh (đồng bộ PC)</div>
+        <div class="card" style="padding:14px;margin-bottom:14px;">
+          <div class="f-group"><label class="f-label">Ngôn ngữ giao diện</label>
+            <select id="sysLang" class="f-select"><option value="vi" ${cfg.uiLang !== 'en' ? 'selected' : ''}>Tiếng Việt</option><option value="en" ${cfg.uiLang === 'en' ? 'selected' : ''}>English</option></select>
           </div>
-          ${entries.map((e) => `<button class="group-row" data-copy="${esc(e.url)}"><div style="min-width:0;flex:1;"><div style="font-size:11.5px;font-weight:700;color:${e.col};">${esc(e.tag)}</div><div class="mono" style="font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.url)}</div></div><span style="color:var(--primary);font-size:13px;font-weight:700;flex-shrink:0;">Copy</span></button>`).join('')}
+          <div class="f-group"><label class="f-label">Tên định danh trên Discord</label><input id="sysId" class="f-input" value="${esc(cfg.myIdentity || 'Kien, Kiên')}" /></div>
+          <div class="f-grid2" style="margin-bottom:12px;">
+            <div class="f-group" style="margin-bottom:0;"><label class="f-label">Timeout AI (phút)</label><input id="sysTout" type="number" min="1" max="240" class="f-input" value="${Number(cfg.agentTimeoutMinutes ?? 30)}" /></div>
+            <div class="f-group" style="margin-bottom:0;"><label class="f-label">Scan Cache (phút)</label><input id="sysCool" type="number" min="0" max="240" class="f-input" value="${Number(cfg.fastScanCooldownMinutes ?? 10)}" /></div>
+          </div>
+          <button type="button" class="btn-primary" id="btnSysSave">Lưu cấu hình chung</button>
         </div>
 
+        <div class="section-kicker">Điều khiển từ điện thoại (/m)</div>
         <div class="group-list">
-          <button class="group-row" id="mActSync"><div class="group-row-l">${ico('<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/>', 'var(--primary-soft)', 'var(--primary)')}<span>Quét icon Discord</span></div><span style="color:var(--hint);">›</span></button>
-          <button class="group-row" id="mActDev"><div class="group-row-l">${ico('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>', 'var(--blue-bg)', 'var(--blue-tx)')}<span>Giao Dev chạy task mở</span></div><span style="color:var(--hint);">›</span></button>
-          <button class="group-row" id="mActQa"><div class="group-row-l">${ico('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', 'var(--cyan-bg)', 'var(--cyan-tx)')}<span>Giao QA kiểm tra task Testing</span></div><span style="color:var(--hint);">›</span></button>
-          <button class="group-row" id="mActStop" style="color:var(--rose-tx);"><div class="group-row-l">${ico('<rect x="6" y="6" width="12" height="12" rx="2"/>', 'var(--rose-bg)', 'var(--rose-tx)')}<span>Dừng tất cả AI</span></div><span style="font-size:12px;">■</span></button>
+          ${swRow('sysRaEnabled', Boolean(ra.enabled), 'Cho phép truy cập từ đt (LAN / Tailscale)')}
+          <div class="group-row"><div class="group-row-l">${icoBox(I.wifi(17), 'var(--teal-bg)', 'var(--teal-tx)')}<span>Kết nối hiện tại</span></div><span class="mono" style="font-size:12px;color:var(--teal-tx);">${esc(location.host)}</span></div>
+          ${entries.map((e) => `<button class="group-row" data-copy="${esc(e.url)}"><div style="min-width:0;flex:1;"><div style="font-size:11.5px;font-weight:700;color:${e.col};">${esc(e.tag)}</div><div class="mono" style="font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.url)}</div></div><span style="color:var(--primary);font-size:13px;font-weight:700;">Copy</span></button>`).join('')}
+          <button class="group-row" id="sysChgPin"><div class="group-row-l">${icoBox(I.lock(16), 'var(--amber-bg)', 'var(--amber-tx)')}<span>Đổi mã PIN</span></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
         </div>
 
+        <div class="section-kicker">Bộ nhớ AI & Cập nhật SCALVIS PC</div>
         <div class="group-list">
-          <button class="group-row" id="mActPin"><div class="group-row-l">${ico('<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', 'var(--amber-bg)', 'var(--amber-tx)')}<span>Đổi mã PIN</span></div><span style="color:var(--hint);">›</span></button>
-          <button class="group-row" id="mActLock"><div class="group-row-l">${ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>')}<span>Khóa màn hình (PIN)</span></div><span style="color:var(--hint);">›</span></button>
+          <button class="group-row" id="sysClrKnow"><div class="group-row-l">${icoBox(I.trash(16))}<span>Xóa cache Bộ nhớ MD/Figma (<span id="sysKnowCnt">…</span>)</span></div></button>
+          <div class="group-row"><div style="min-width:0;flex:1;"><div>Phiên bản SCALVIS Desktop</div><div class="group-row-sub" id="sysUpdTxt">Đang kiểm tra…</div></div><button type="button" class="btn-soft" id="btnSysUpdate" style="height:34px;padding:0 12px;font-size:12px;">Cập nhật</button></div>
         </div>
 
         <div class="card" style="padding:14px;font-size:13px;color:var(--muted);">
@@ -1715,28 +2061,33 @@
           • Android (Chrome): bấm <strong>⋮</strong> → <strong>Cài đặt ứng dụng</strong>
         </div>
       `;
-      if (!st.pairing) {
-        api('/api/mobile/pairing').then((p) => { st.pairing = p; if (st.tab === 'more') renderMore(); }).catch(() => {});
-      }
-      $('scrMore').querySelectorAll('[data-copy]').forEach((b) => {
-        b.onclick = async () => {
-          const ok = await copyText(b.dataset.copy);
-          toast(ok ? 'Đã copy ' + b.dataset.copy : 'Không copy được — hãy giữ để sao chép');
-        };
-      });
-      $('mActSync').onclick = () => syncIcons($('mActSync'));
-      $('mActDev').onclick = () => { st.room = 'dev'; switchTab('chat'); sendChatMessage('Kiểm tra và chạy tiếp các task đang mở', false); };
-      $('mActQa').onclick = () => { st.room = 'qa'; switchTab('chat'); sendChatMessage('Kiểm tra các task đang Testing', false); };
-      $('mActStop').onclick = async () => {
-        if (!confirm('Dừng toàn bộ tiến trình AI đang chạy?')) return;
+      $('subBack').onclick = () => { st.settingsSub = ''; renderSettings(); };
+      api('/api/mobile/pairing').then((p) => { st.pairing = p; }).catch(() => {});
+      api('/api/knowledge').then((k) => { const n = Object.keys(k?.resources || {}).length; if ($('sysKnowCnt')) $('sysKnowCnt').textContent = String(n); }).catch(() => {});
+      api('/api/app/source-update-status').then((u) => {
+        if ($('sysUpdTxt')) $('sysUpdTxt').textContent = u?.hasUpdate ? `Có code mới: ${(u.changedFiles || []).slice(0, 3).join(', ')}` : 'Đang chạy bản mới nhất';
+      }).catch(() => {});
+
+      $('btnSysSave').onclick = async () => {
         try {
-          await api('/api/agy/stop', { method: 'POST', body: JSON.stringify({}) });
-          Object.keys(st.running).forEach((k) => { st.running[k] = ''; });
-          toast('Đã gửi lệnh dừng tất cả');
-          renderCurrent();
+          st.config = await api('/api/config', {
+            method: 'POST',
+            body: JSON.stringify({
+              uiLang: $('sysLang').value,
+              myIdentity: $('sysId').value.trim(),
+              agentTimeoutMinutes: Math.max(1, Math.min(240, Number($('sysTout').value || 30))),
+              fastScanCooldownMinutes: Math.max(0, Number($('sysCool').value || 10))
+            })
+          });
+          toast('Đã lưu cấu hình chung (đồng bộ PC)');
         } catch (err) { toast(err.message); }
       };
-      $('mActPin').onclick = () => {
+      $('sysRaEnabled').onchange = async () => {
+        try { const r = await api('/api/mobile/setup', { method: 'POST', body: JSON.stringify({ enabled: $('sysRaEnabled').checked }) }); st.pairing = r; toast('Đã cập nhật trạng thái truy cập'); }
+        catch (err) { toast(err.message); }
+      };
+      $('scrSettings').querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { const ok = await copyText(b.dataset.copy); toast(ok ? 'Đã copy ' + b.dataset.copy : 'Giữ để sao chép'); }; });
+      $('sysChgPin').onclick = () => {
         openSheet(
           'Đổi mã PIN',
           `<div style="font-size:13.5px;color:var(--muted);margin-bottom:10px;">Nhập mã PIN mới (4–8 chữ số). Các phiên đăng nhập cũ sẽ cần nhập lại.</div>
@@ -1748,20 +2099,26 @@
           if (!/^\d{4,8}$/.test(np)) return toast('PIN phải gồm 4–8 chữ số');
           try {
             await api('/api/mobile/setup', { method: 'POST', body: JSON.stringify({ pin: np }) });
-            closeSheet();
-            toast('Đã đổi PIN thành công');
-            await api('/api/mobile/logout', { method: 'POST' }).catch(() => {});
-            showPinScreen();
+            closeSheet(); toast('Đã đổi PIN thành công');
+            await api('/api/mobile/logout', { method: 'POST' }).catch(() => {}); showPinScreen();
           } catch (err) { toast(err.message); }
         };
       };
-      $('mActLock').onclick = async () => {
-        await api('/api/mobile/logout', { method: 'POST' }).catch(() => {});
-        showPinScreen();
+      $('sysClrKnow').onclick = async () => {
+        if (!confirm('Xóa toàn bộ cache kiến thức MD/Figma đã lưu?')) return;
+        await api('/api/knowledge/clear', { method: 'POST', body: '{}' });
+        toast('Đã xóa cache Bộ nhớ AI'); renderSettingsSystem();
+      };
+      $('btnSysUpdate').onclick = async () => {
+        if (!confirm('Build lại & khởi động lại SCALVIS trên PC ngay bây giờ?')) return;
+        $('btnSysUpdate').disabled = true; $('btnSysUpdate').textContent = 'Đang build…';
+        try {
+          const d = await streamSseCall('/api/app/self-build', { installAndRestart: true });
+          toast(d?.ok ? 'Build xong! SCALVIS PC đang cài lại…' : `Lỗi: ${d?.error || 'Thất bại'}`);
+        } catch (err) { toast(err.message); $('btnSysUpdate').disabled = false; $('btnSysUpdate').textContent = 'Cập nhật'; }
       };
     }
 
-    /* ---- Keyboard / Viewport Handling (iOS Safari PWA) ---- */
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
         const kbOpen = window.innerHeight - window.visualViewport.height > 140;
@@ -1769,39 +2126,42 @@
         $('composerDock').classList.toggle('kb-open', kbOpen && st.tab === 'chat');
       });
     }
-
-    $('btnRefreshTop').onclick = async () => {
-      const btn = $('btnRefreshTop');
-      btn.style.opacity = '0.6';
-      await refreshData();
-      btn.style.opacity = '';
-      toast('Đã cập nhật');
-    };
+    $('btnRefreshTop').onclick = async () => { $('btnRefreshTop').style.opacity = '0.6'; await refreshData(); $('btnRefreshTop').style.opacity = ''; toast('Đã cập nhật'); };
     $('btnRetryConn').onclick = refreshData;
 
-    /* ---- Boot ---- */
     async function bootstrapApp() {
+      hydrateStaticIcons();
       await refreshData();
+      api('/api/agents/live').then((d) => { if (d?.roles) { st.liveRoles = d.roles; renderCurrent(); } }).catch(() => {});
+      api('/api/mobile/pairing').then((p) => { st.pairing = p; }).catch(() => {});
+      api('/api/discord/watch').then((w) => { st.watchStatus = w; }).catch(() => {});
+      if (window._smEs) { try { window._smEs.close(); } catch { } }
+      try {
+        const es = new EventSource('/api/sync/events');
+        window._smEs = es;
+        let syncTimer = null;
+        const debRefresh = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => refreshData(true), 220); };
+        es.addEventListener('agent_state', (e) => { try { const d = JSON.parse(e.data); if (d?.roles) { st.liveRoles = d.roles; renderCurrent(true); } } catch { } });
+        es.addEventListener('tasks', debRefresh);
+        es.addEventListener('escalations', debRefresh);
+        es.addEventListener('config', debRefresh);
+        es.addEventListener('chat_history', (e) => { try { const d = JSON.parse(e.data); if (d?.role && d.origin === 'desktop') loadRoomHistory(d.role, true); } catch { } });
+      } catch { }
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
         navigator.serviceWorker.register('/m/sw.js').catch(() => {});
       }
       clearInterval(window._smPoll);
-      window._smPoll = setInterval(() => { if (document.visibilityState === 'visible') refreshData(); }, 15000);
+      window._smPoll = setInterval(() => { if (document.visibilityState === 'visible') refreshData(true); }, 30000);
     }
 
     (async () => {
+      hydrateStaticIcons();
       try {
         const status = await api('/api/mobile/status');
         st.remote = status || {};
-        if (status.needsPin) {
-          showPinScreen();
-        } else {
-          $('app').classList.remove('hidden');
-          await bootstrapApp();
-        }
-      } catch {
-        showPinScreen();
-      }
+        if (status.needsPin) showPinScreen();
+        else { $('app').classList.remove('hidden'); await bootstrapApp(); }
+      } catch { showPinScreen(); }
     })();
   </script>
 </body>

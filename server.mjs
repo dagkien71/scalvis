@@ -65,15 +65,77 @@ let actualBaseUrl = `http://${PUBLIC_HOST}:${DEFAULT_PORT}`
 let activePort = DEFAULT_PORT
 
 const activeProcesses = new Map()
+const activeProcessRoles = new Map() // runId -> role ('pm'|'ba'|'dev'|'qa'|'ops')
 const stoppedRunIds = new Set()
-const activeRoleRuns = new Map() // role ('dev'|'ba'|'qa'|'ops') -> Set<runId>
+const activeRoleRuns = new Map() // role ('pm'|'dev'|'ba'|'qa'|'ops') -> Set<runId>
 const pendingInterAgentByRole = new Map() // role -> Array<() => Promise<void>>
+const syncSubscribers = new Set()
+const SYNC_ROLES = ['pm', 'ba', 'dev', 'qa', 'ops']
+
+function getLiveAgentsSnapshot() {
+  const roles = {}
+  for (const r of SYNC_ROLES) {
+    const ids = [...(activeRoleRuns.get(r) || [])]
+    roles[r] = { busy: ids.length > 0, runIds: ids }
+  }
+  return { roles, updatedAt: new Date().toISOString() }
+}
+
+function broadcastSync(event, data = {}) {
+  if (!syncSubscribers.size) return
+  for (const send of [...syncSubscribers]) {
+    try { send(event, data) } catch { syncSubscribers.delete(send) }
+  }
+}
+
+function roleHistoryFilePath(role) {
+  const key = String(role || 'dev').toLowerCase()
+  const name = key === 'pm' ? 'pm-chat-history.json'
+    : key === 'ba' ? 'ba-chat-history.json'
+      : key === 'ops' ? 'ops-chat-history.json'
+        : key === 'qa' ? 'qa-chat-history.json'
+          : 'chat-history.json'
+  return path.join(activeDataDir, name)
+}
+
+function escHtmlSync(str) {
+  return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+
+function appendMobileTurnToHistory(role, { userText = '', assistantText = '', label = '', ok = true, error = '', conversationId = '' } = {}) {
+  const key = String(role || 'dev').toLowerCase()
+  const file = roleHistoryFilePath(key)
+  let prev = { html: '', conversationId: '', chips: [] }
+  try { prev = { ...prev, ...JSON.parse(fs.readFileSync(file, 'utf8')) } } catch { }
+  const roleLabel = label || `SCALVIS ${key.toUpperCase()}`
+  const parts = []
+  if (userText) {
+    parts.push(`<div class="msg-card msg-user" data-origin="mobile"><div class="msg-head"><span>Bạn (Mobile)</span></div><div class="msg-body">${escHtmlSync(userText).replace(/\n/g, '<br/>')}</div></div>`)
+  }
+  if (assistantText || !ok) {
+    const bodyText = assistantText || (error ? `Lỗi: ${error}` : 'Đã dừng / không có phản hồi.')
+    parts.push(`<div class="msg-card ai" data-origin="mobile"><div class="msg-head"><span>${escHtmlSync(roleLabel)}</span></div><div class="msg-body">${escHtmlSync(bodyText).replace(/\n/g, '<br/>')}</div></div>`)
+  }
+  if (!parts.length) return
+  const nextHtml = trimStoredHistoryHtml(`${prev.html || ''}\n${parts.join('\n')}`)
+  const savedAt = new Date().toISOString()
+  const payload = {
+    ...prev,
+    html: nextHtml,
+    ...(key === 'dev' ? {} : { conversationId: conversationId || prev.conversationId || '' }),
+    savedAt
+  }
+  writeJsonAtomic(file, payload)
+  broadcastSync('chat_history', { role: key, origin: 'mobile', savedAt })
+}
 
 function markRoleRunStart(role, runId) {
   const key = String(role || 'dev').toLowerCase()
+  activeProcessRoles.set(runId, key)
   let set = activeRoleRuns.get(key)
   if (!set) { set = new Set(); activeRoleRuns.set(key, set) }
   set.add(runId)
+  broadcastSync('agent_state', getLiveAgentsSnapshot())
 }
 
 function isRoleBusy(role) {
@@ -83,11 +145,13 @@ function isRoleBusy(role) {
 
 function markRoleRunEnd(role, runId) {
   const key = String(role || 'dev').toLowerCase()
+  activeProcessRoles.delete(runId)
   const set = activeRoleRuns.get(key)
   if (set) {
     set.delete(runId)
     if (!set.size) activeRoleRuns.delete(key)
   }
+  broadcastSync('agent_state', getLiveAgentsSnapshot())
   drainPendingInterAgent(key)
 }
 
@@ -1326,6 +1390,7 @@ function writeTasksStore(nextStore) {
     tasks: (nextStore.tasks || []).map((t, idx) => attachScreenshotMeta(t, idx, shotsDir, cfg))
   }
   writeJsonAtomic(getTasksFilePath(), normalized)
+  broadcastSync('tasks', { updatedAt: normalized.updatedAt, count: normalized.tasks.length })
   return normalized
 }
 
@@ -1849,6 +1914,7 @@ function readConfig() {
 
 function writeConfig(next) {
   writeJsonAtomic(activeConfigPath, next)
+  broadcastSync('config', { updatedAt: new Date().toISOString() })
   return next
 }
 
@@ -4268,6 +4334,8 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
   if (switchedEngine) {
     send('log', { stream: 'stderr', text: `⚡ [Auto-Switch CLI] Đã tự chuyển sang ${switchedEngine.toUpperCase()} (${model}) do CLI trước hết token.` })
   }
+  const isMobileOrigin = String(body.source || '').toLowerCase() === 'mobile'
+  const mobileDisplayPrompt = String(body.displayPrompt || prompt).trim()
   const timeoutMs = getAgentTimeoutMs(activeConfig)
   let activeConversationId = conversationId
   let retriedFallback = false
@@ -4352,6 +4420,18 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
         }
       }
       if (eng === 'cursor') invalidateCursorUsage()
+      if (isMobileOrigin) {
+        try {
+          appendMobileTurnToHistory(role, {
+            userText: mobileDisplayPrompt,
+            assistantText: String(fullResponseText || '').trim(),
+            label: String(body.label || `SCALVIS ${role.toUpperCase()}`),
+            ok: code === 0 && !quota && !clientClosed,
+            error: streamError || (quota ? 'Hết quota' : (timedOut ? 'Timeout' : '')),
+            conversationId: newConversationId || activeConversationId || ''
+          })
+        } catch { }
+      }
       markRoleRunEnd(role, runId)
       if (!clientClosed) {
         send('done', {
@@ -5580,6 +5660,7 @@ const server = http.createServer(async (req, res) => {
       const writeEsc = (data) => {
         const next = { items: Array.isArray(data?.items) ? data.items : [], updatedAt: new Date().toISOString() }
         writeJsonAtomic(file, next)
+        broadcastSync('escalations', { updatedAt: next.updatedAt, count: next.items.length })
         return next
       }
       if (req.method === 'GET' && pathname === '/api/escalations') {
@@ -5693,7 +5774,9 @@ const server = http.createServer(async (req, res) => {
           title: String(c?.title || '').slice(0, 300),
           prompt: String(c?.prompt || '').slice(0, 2000)
         })).filter((c) => c.label && c.prompt)
-        writeJsonAtomic(file, { html, chips, savedAt: new Date().toISOString() })
+        const savedAt = new Date().toISOString()
+        writeJsonAtomic(file, { html, chips, savedAt })
+        broadcastSync('chat_history', { role: 'dev', origin: 'desktop', savedAt })
         return sendJson(res, 200, { ok: true })
       }
       if (req.method === 'DELETE') {
@@ -5723,12 +5806,15 @@ const server = http.createServer(async (req, res) => {
           const prev = JSON.parse(fs.readFileSync(file, 'utf8'))
           if (nextConvId && prev?.session?.conversationId === nextConvId) existingSession = prev.session
         } catch { }
+        const savedAt = new Date().toISOString()
+        const roleKey = pathname === '/api/pm/history' ? 'pm' : pathname === '/api/ba/history' ? 'ba' : pathname === '/api/ops/history' ? 'ops' : 'qa'
         writeJsonAtomic(file, {
           html,
           conversationId: nextConvId,
           session: existingSession,
-          savedAt: new Date().toISOString()
+          savedAt
         })
+        broadcastSync('chat_history', { role: roleKey, origin: 'desktop', savedAt })
         return sendJson(res, 200, { ok: true })
       }
       if (req.method === 'DELETE') {
@@ -5867,6 +5953,15 @@ const server = http.createServer(async (req, res) => {
         body.agentTimeoutMinutes = Number.isFinite(mins) ? Math.max(1, Math.min(240, Math.round(mins))) : DEFAULT_AGENT_TIMEOUT_MIN
       }
       if (body.updateDistDir !== undefined) body.updateDistDir = String(body.updateDistDir || '').trim()
+      if (body.uiLang !== undefined) body.uiLang = body.uiLang === 'en' ? 'en' : 'vi'
+      if (body.autoToggles && typeof body.autoToggles === 'object' && !Array.isArray(body.autoToggles)) {
+        const prevAt = (readConfig().autoToggles && typeof readConfig().autoToggles === 'object') ? readConfig().autoToggles : {}
+        const nextAt = { ...prevAt }
+        for (const k of ['ba', 'dev', 'qa', 'qaDebate', 'ops', 'autoShip']) {
+          if (body.autoToggles[k] !== undefined) nextAt[k] = Boolean(body.autoToggles[k])
+        }
+        body.autoToggles = nextAt
+      }
       const current = readConfig()
       // The renderer only ever sees a masked discordBot object; the token is managed via /api/discord/bot.
       const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot, discordWatch: current.discordWatch, remoteAccess: current.remoteAccess })
@@ -7445,7 +7540,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/agy/models') {
       const config = readConfig()
       const cwd = config.workspacePath && fs.existsSync(config.workspacePath) ? config.workspacePath : os.homedir()
-      const engine = normalizeEngine(config.agentEngine)
+      const engine = normalizeEngine(reqUrl.searchParams.get('engine') || config.agentEngine)
       if (engine === 'cursor') {
         const ca = resolveCursorAgent(config.cursorAgentPath)
         if (!ca) return sendJson(res, 200, { engine, models: [], defaultModel: defaultModelFor(config), error: resolveAgentLauncher(config).error })
@@ -7597,25 +7692,70 @@ const server = http.createServer(async (req, res) => {
       return await handleInterAgentMessage(req, res)
     }
 
+    if (req.method === 'GET' && pathname === '/api/agents/live') {
+      return sendJson(res, 200, { ok: true, ...getLiveAgentsSnapshot() })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/sync/events') {
+      const send = initSse(res)
+      send('agent_state', getLiveAgentsSnapshot())
+      syncSubscribers.add(send)
+      const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n') }, 20000)
+      res.on('close', () => {
+        clearInterval(ping)
+        syncSubscribers.delete(send)
+      })
+      return
+    }
+
     if (req.method === 'POST' && pathname === '/api/agy/stop') {
       const body = await readBody(req)
       const runId = String(body.runId || '').trim()
+      const role = String(body.role || '').trim().toLowerCase()
+      const stopAll = Boolean(body.all)
       if (runId) {
         markRunStopped(runId)
+        const roleOfRun = activeProcessRoles.get(runId)
         if (activeProcesses.has(runId)) {
           killProcessTree(activeProcesses.get(runId))
           activeProcesses.delete(runId)
-          return sendJson(res, 200, { stopped: true, runId, killedProcess: true })
+          if (roleOfRun) markRoleRunEnd(roleOfRun, runId)
+          return sendJson(res, 200, { stopped: true, runId, role: roleOfRun || '', killedProcess: true })
         }
+        if (roleOfRun) markRoleRunEnd(roleOfRun, runId)
+        return sendJson(res, 200, { stopped: true, runId, role: roleOfRun || '', killedProcess: false })
+      }
+      if (role && SYNC_ROLES.includes(role) && !stopAll) {
+        const targetIds = new Set([...(activeRoleRuns.get(role) || [])])
+        for (const [id] of activeProcesses.entries()) {
+          if (activeProcessRoles.get(id) === role) targetIds.add(id)
+        }
+        let killed = 0
+        for (const id of targetIds) {
+          markRunStopped(id)
+          if (activeProcesses.has(id)) {
+            killProcessTree(activeProcesses.get(id))
+            activeProcesses.delete(id)
+            killed++
+          }
+          markRoleRunEnd(role, id)
+        }
+        broadcastSync('agent_state', getLiveAgentsSnapshot())
+        return sendJson(res, 200, { stopped: true, role, killedProcesses: killed })
       }
       let killed = 0
       for (const [id, proc] of activeProcesses.entries()) {
         markRunStopped(id)
+        const r = activeProcessRoles.get(id)
         killProcessTree(proc)
         activeProcesses.delete(id)
+        if (r) markRoleRunEnd(r, id)
         killed++
       }
-      return sendJson(res, 200, { stopped: true, runId, killedProcesses: killed })
+      for (const r of SYNC_ROLES) activeRoleRuns.delete(r)
+      activeProcessRoles.clear()
+      broadcastSync('agent_state', getLiveAgentsSnapshot())
+      return sendJson(res, 200, { stopped: true, all: true, killedProcesses: killed })
     }
 
     // Static files
