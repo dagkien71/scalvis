@@ -595,6 +595,33 @@ const DISCORD_IMAGES_FN = `(li) => {
   return out.slice(0, 6);
 }`
 
+const DISCORD_REACTIONS_FN = `(li) => {
+  const out = [];
+  const items = li.querySelectorAll('[class*="reactions"] [class*="reaction_"], [class*="reactions"] [role="button"], [class*="reactions"] button');
+  const seenEmoji = new Set();
+  for (const el of items) {
+    if (el.closest('[class*="reactionBtn"], [aria-label*="Add Reaction" i]')) continue;
+    const btn = el.matches('button, [role="button"]') ? el : el.querySelector('button, [role="button"]');
+    const aria = String(btn?.getAttribute('aria-label') || el.getAttribute('aria-label') || '');
+    const img = el.querySelector('img[alt]');
+    let emoji = String(img?.getAttribute('alt') || '').trim();
+    if (!emoji) {
+      const mAria = aria.match(/^([^\\s,]+)/);
+      if (mAria && !/^(add|remove|more|reaction)/i.test(mAria[1])) emoji = mAria[1];
+    }
+    emoji = emoji.replace(/^:+|:+$/g, '');
+    if (!emoji || seenEmoji.has(emoji)) continue;
+    const countText = el.querySelector('[class*="reactionCount"]')?.textContent?.trim() || '';
+    const ariaCount = aria.match(/(\\d+)\\s+reaction/i)?.[1] || '';
+    const count = Math.max(1, parseInt(countText || ariaCount || '1', 10) || 1);
+    const cls = String(el.className || '') + ' ' + String(btn?.className || '');
+    const me = /reactionMe/.test(cls) || btn?.getAttribute('aria-pressed') === 'true';
+    seenEmoji.add(emoji);
+    out.push({ emoji, count, me });
+  }
+  return out;
+}`
+
 function readDiscord(input, limitArg = 25) {
   const isObj = typeof input === 'object' && input
   const url = isObj ? String(input.url || 'https://discord.com/channels/@me') : String(input || 'https://discord.com/channels/@me')
@@ -630,6 +657,7 @@ function readDiscord(input, limitArg = 25) {
         win,
         `(() => {
           const discordImages = ${DISCORD_IMAGES_FN};
+          const readReactions = ${DISCORD_REACTIONS_FN};
           const href = location.href;
           const hasLoginForm = !!document.querySelector('input[name="email"], input[name="password"]');
           if (href.includes('/login') || (hasLoginForm && !document.querySelector('li[id^="chat-messages-"]'))) {
@@ -639,6 +667,7 @@ function readDiscord(input, limitArg = 25) {
           if (!nodes.length) return { ready: false, url: href, hasLogin: hasLoginForm };
           const pathParts = href.split('?')[0].split('/').filter(Boolean);
           const chIdx = pathParts.indexOf('channels');
+          const channelId = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? String(pathParts[chIdx + 2] || '') : '';
           const baseChanUrl = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? ('https://discord.com/channels/' + pathParts[chIdx + 1] + '/' + pathParts[chIdx + 2]) : '';
           const msgs = nodes.map((li) => {
             const rawId = (li.id || li.getAttribute('data-list-item-id') || '').replace(/^chat-messages-/, '');
@@ -662,7 +691,8 @@ function readDiscord(input, limitArg = 25) {
             const replyToId = /^[0-9]{15,22}$/.test(replyIdPart) ? replyIdPart : '';
             const replyToUrl = (replyToId && baseChanUrl) ? (baseChanUrl + '/' + replyToId) : '';
             return {
-              id: rawId, author, time, text: content, images: discordImages(li),
+              id: rawId, channelId, author, time, text: content, images: discordImages(li),
+              reactions: readReactions(li),
               mentioned: /mentioned/.test(li.className) || !!li.querySelector('[class*="mentioned"]'),
               replyTo,
               ...(replyToText ? { replyToText: replyToText.slice(0, 220) } : {}),
@@ -1227,32 +1257,7 @@ const WATCH_SCRIPT = `(() => {
   const chIdx = pathParts.indexOf('channels');
   const channelId = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? String(pathParts[chIdx + 2] || '') : '';
   const baseChanUrl = (chIdx >= 0 && pathParts.length >= chIdx + 3) ? ('https://discord.com/channels/' + pathParts[chIdx + 1] + '/' + pathParts[chIdx + 2]) : '';
-  const readReactions = (li) => {
-    const out = [];
-    const items = li.querySelectorAll('[class*="reactions"] [class*="reaction_"], [class*="reactions"] [role="button"], [class*="reactions"] button');
-    const seenEmoji = new Set();
-    for (const el of items) {
-      if (el.closest('[class*="reactionBtn"], [aria-label*="Add Reaction" i]')) continue;
-      const btn = el.matches('button, [role="button"]') ? el : el.querySelector('button, [role="button"]');
-      const aria = String(btn?.getAttribute('aria-label') || el.getAttribute('aria-label') || '');
-      const img = el.querySelector('img[alt]');
-      let emoji = String(img?.getAttribute('alt') || '').trim();
-      if (!emoji) {
-        const mAria = aria.match(/^([^\s,]+)/);
-        if (mAria && !/^(add|remove|more|reaction)/i.test(mAria[1])) emoji = mAria[1];
-      }
-      emoji = emoji.replace(/^:+|:+$/g, '');
-      if (!emoji || seenEmoji.has(emoji)) continue;
-      const countText = el.querySelector('[class*="reactionCount"]')?.textContent?.trim() || '';
-      const ariaCount = aria.match(/(\d+)\s+reaction/i)?.[1] || '';
-      const count = Math.max(1, parseInt(countText || ariaCount || '1', 10) || 1);
-      const cls = String(el.className || '') + ' ' + String(btn?.className || '');
-      const me = /reactionMe/.test(cls) || btn?.getAttribute('aria-pressed') === 'true';
-      seenEmoji.add(emoji);
-      out.push({ emoji, count, me });
-    }
-    return out;
-  };
+  const readReactions = ${DISCORD_REACTIONS_FN};
   const msgs = nodes.slice(-50).map((li) => {
     const timeEl = li.querySelector('time');
     const ownContentEl = [...li.querySelectorAll('[id^="message-content-"]')].find((el) => !el.closest('[id^="message-reply-context-"]') && !el.closest('[id^="message-accessories-"]'));

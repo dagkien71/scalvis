@@ -29,10 +29,14 @@ function extractFn(src, signature) {
 }
 
 // 1. Test the REAL readReactions() DOM parser from electron-headless.cjs against realistic Discord Web DOM shapes
-test('SMOKE 1: WATCH_SCRIPT readReactions() parses Unicode, custom emoji, aria-label counts, reactionMe, and ignores Add Reaction button', () => {
+test('SMOKE 1: DISCORD_REACTIONS_FN parses Unicode, custom emoji, aria-label counts, reactionMe, ignores Add Reaction, and is shared by readDiscord + WATCH_SCRIPT', () => {
   const headlessSrc = fs.readFileSync(path.resolve('electron-headless.cjs'), 'utf8')
-  const m = headlessSrc.match(/const readReactions = \(li\) => \{[\s\S]*?\n  \};/)
-  assert.ok(m, 'readReactions must exist inside WATCH_SCRIPT')
+  const m = headlessSrc.match(/const DISCORD_REACTIONS_FN = `([\s\S]*?)`/)
+  assert.ok(m, 'DISCORD_REACTIONS_FN must exist in electron-headless.cjs')
+  // Ensure BOTH readDiscord and WATCH_SCRIPT use the shared helper
+  assert.equal((headlessSrc.match(/const readReactions = \$\{DISCORD_REACTIONS_FN\};/g) || []).length, 2, 'Both readDiscord and WATCH_SCRIPT must reuse DISCORD_REACTIONS_FN')
+  // Evaluate the template literal body the exact same way Electron injects it into Chromium!
+  const fnSource = vm.runInNewContext('`' + m[1] + '`')
 
   // Minimal DOM mock mimicking Discord Web reaction chips + Add Reaction button
   const makeEl = ({ className = '', ariaLabel = '', ariaPressed = null, alt = '', countText = '', isAddBtn = false, isBtn = true } = {}) => {
@@ -63,10 +67,10 @@ test('SMOKE 1: WATCH_SCRIPT readReactions() parses Unicode, custom emoji, aria-l
       makeEl({ className: 'reaction_abc', ariaLabel: '✅, 1 reaction, press to react', alt: '✅', countText: '1', ariaPressed: 'false' }),
       // Rework 🔄 reaction with count 2 and user also pressed it
       makeEl({ className: 'reaction_abc reactionMe_xyz', ariaLabel: '🔄, 2 reactions, press to unreact', alt: '🔄', countText: '2', ariaPressed: 'true' }),
-      // Custom emoji with :innocent: alt and no reactionCount element (count parsed from aria-label)
+      // Custom emoji with :innocent: alt and no reactionCount element (count parsed from aria-label \d+\s+reaction!)
       makeEl({ className: 'reaction_abc', ariaLabel: 'innocent, 3 reactions', alt: ':innocent:', countText: '' }),
-      // Fallback emoji parsed purely from aria-label (no img)
-      makeEl({ className: 'reaction_abc', ariaLabel: '❤️, 1 reaction', alt: '', countText: '1' }),
+      // Fallback emoji parsed purely from aria-label (no img, contains "s" to catch \s vs s escaping bug!)
+      makeEl({ className: 'reaction_abc', ariaLabel: 'yes_check, 1 reaction', alt: '', countText: '1' }),
       // Duplicate ✅ node (must be deduplicated)
       makeEl({ className: 'reaction_abc', ariaLabel: '✅, 1 reaction', alt: '✅', countText: '1' }),
       // Add Reaction toolbar button (MUST be ignored!)
@@ -75,15 +79,15 @@ test('SMOKE 1: WATCH_SCRIPT readReactions() parses Unicode, custom emoji, aria-l
   }
 
   const ctx = { fakeLi }
-  vm.runInNewContext(`${m[0]}; result = readReactions(fakeLi);`, ctx)
+  vm.runInNewContext(`const readReactions = ${fnSource}; result = readReactions(fakeLi);`, ctx)
   const parsed = JSON.parse(JSON.stringify(ctx.result))
   assert.deepEqual(parsed, [
     { emoji: '✅', count: 1, me: false },
     { emoji: '🔄', count: 2, me: true },
     { emoji: 'innocent', count: 3, me: false },
-    { emoji: '❤️', count: 1, me: false }
+    { emoji: 'yes_check', count: 1, me: false }
   ])
-  assert.deepEqual(parsed.map((r) => classifyReactionEmoji(r.emoji)), ['check', 'rework', 'dev_done', 'ack'])
+  assert.deepEqual(parsed.map((r) => classifyReactionEmoji(r.emoji)), ['check', 'rework', 'dev_done', 'other'])
 })
 
 // 2. Test buildBaPrompt() token reduction on a realistic 63-task board (60 done + 3 open)

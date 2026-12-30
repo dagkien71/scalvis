@@ -7845,6 +7845,60 @@
       color: #BE185D;
       border-color: #FBCFE8;
     }
+    .user-queue-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      margin-bottom: 6px;
+      border-radius: 9px;
+      background: #F8FAFC;
+      border: 1px dashed #CBD5E1;
+      font-size: 11.5px;
+      color: #475569;
+    }
+    .user-queue-bar.has-items {
+      display: flex;
+    }
+    .user-queue-label {
+      font-weight: 700;
+      color: #3730A3;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .user-queue-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 240px;
+      padding: 2px 6px 2px 8px;
+      border-radius: 99px;
+      background: #EEF2FF;
+      border: 1px solid #C7D2FE;
+      color: #1E293B;
+      font-size: 11px;
+    }
+    .user-queue-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .user-queue-chip button {
+      border: 0;
+      background: transparent;
+      color: #64748B;
+      cursor: pointer;
+      padding: 0 2px;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .user-queue-chip button:hover {
+      color: #BE123C;
+    }
     .msg-card .msg-body .md-quote {
       margin: 10px 0;
       padding: 6px 12px;
@@ -9728,7 +9782,7 @@
               <!-- Feature Selector Dropdown (Option B) -->
               <div class="tb-pop-wrap">
                 <button type="button" class="tb-feature-btn" id="btnFeatureDropdown" title="Chọn Feature, đổi nhánh hoặc xóa Feature đã merge main">
-                  <span id="featureDropBtnLabel">📋 Tất cả (0)</span>
+                  <span id="featureDropBtnLabel">Tất cả (0)</span>
                   <span style="opacity:0.7;">▾</span>
                 </button>
                 <div class="tb-dropdown-pop" id="featureDropdownPopover">
@@ -10373,7 +10427,29 @@
       slack: '<svg width="10" height="10" viewBox="0 0 24 24" fill="#4A154B"><path d="M5.04 15.17a2.52 2.52 0 1 1-2.52-2.52h2.52v2.52Zm1.27 0a2.52 2.52 0 1 1 5.04 0v6.31a2.52 2.52 0 1 1-5.04 0v-6.31ZM8.83 5.04a2.52 2.52 0 1 1 2.52-2.52v2.52H8.83Zm0 1.27a2.52 2.52 0 1 1 0 5.04H2.52a2.52 2.52 0 1 1 0-5.04h6.31Zm10.13 2.52a2.52 2.52 0 1 1 2.52 2.52h-2.52V8.83Zm-1.27 0a2.52 2.52 0 1 1-5.04 0V2.52a2.52 2.52 0 1 1 5.04 0v6.31Zm-2.52 10.13a2.52 2.52 0 1 1-2.52 2.52v-2.52h2.52Zm0-1.27a2.52 2.52 0 1 1 0-5.04h6.31a2.52 2.52 0 1 1 0 5.04h-6.31Z"/></svg>',
       line: '<svg width="10" height="10" viewBox="0 0 24 24" fill="#06C755"><path d="M12 2C6.48 2 2 5.79 2 10.45c0 4.18 3.7 7.68 8.7 8.34.34.07.8.22.92.51.1.26.07.67.03.93l-.15.89c-.05.27-.21 1.04.91.57 1.12-.47 6.06-3.57 8.27-6.11C21.58 14.43 22 12.53 22 10.45 22 5.79 17.52 2 12 2Z"/></svg>',
       notion: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#111827"><path d="M4.46 4.21c.73.59 1.01.55 2.39.46l13.02-.78c.28 0 .05-.28-.05-.33l-2.16-1.56c-.64-.46-1.51-.96-3.17-.83L2.21 2.09c-.46.04-.55.28-.37.46l2.62 1.66Zm.78 3.22v13.79c0 .74.37 1.01 1.19.97l14.31-.83c.83-.05.92-.55.92-1.15V6.56c0-.6-.23-.92-.73-.87l-14.96.87c-.55.05-.73.37-.73.87Zm14.13.73c.09.42 0 .83-.42.88l-.69.14v10.19c-.6.32-1.15.51-1.61.51-.73 0-.92-.23-1.47-.92l-4.5-7.07v6.84l1.43.32s0 .83-1.15.83l-3.17.18c-.09-.18 0-.64.32-.73l.83-.23V9.91l-1.15-.09c-.09-.42.14-1.01.78-1.06l3.4-.23 4.68 7.16V9.36l-1.2-.14c-.09-.51.28-.87.74-.92l3.18-.14Z"/></svg>',
-      web: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
+      web: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+      // Unified Lucide UI icon set (100% offline SVG, consistent stroke & sizing across Windows + macOS)
+      checkCircle: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>',
+      refreshCw: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/></svg>',
+      clock: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>',
+      alertTriangle: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+      gitBranch: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>',
+      wrench: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+      rocket: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>',
+      shield: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+      clipboard: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/></svg>',
+      messageSquare: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      pin: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 1 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+      barChart: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+      lock: '<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+      moon: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+      star: '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+      zap: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+      x: '<svg class="ui-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
+    }
+    const uiIcon = (name, size = 13) => {
+      const svg = ICONS[name] || ICONS.spark
+      return svg.replace(/width="\d+"/, `width="${size}"`).replace(/height="\d+"/, `height="${size}"`).replace('<svg ', '<svg class="ui-ico" ')
     }
 
     function detectPlatform(url, fallback = 'web') {
@@ -10496,6 +10572,25 @@
       if (changedStep && !/\s$/.test(fullText) && !/^[\s.,!?;:)\]]/.test(d)) {
         return `${fullText}\n\n${d}`
       }
+      return fullText + d
+    }
+
+    // Keeps only the latest agent_response step in the visible chat bubble.
+    // Earlier pre-tool status narrations ("I will check...", "Calling BA...") move cleanly into think.log().
+    function applyAgentStepDelta(fullText, delta, lastStepRef, stepIndex, think) {
+      const d = String(delta || '')
+      if (!d) return fullText
+      const prevStep = lastStepRef.step
+      const changedStep = stepIndex !== undefined && prevStep !== null && stepIndex !== prevStep
+      if (changedStep) {
+        const prev = String(fullText || '').trim()
+        if (prev && think && typeof think.log === 'function') {
+          think.log(prev.slice(0, 220))
+        }
+        lastStepRef.step = stepIndex
+        return d
+      }
+      if (stepIndex !== undefined) lastStepRef.step = stepIndex
       return fullText + d
     }
 
@@ -10858,7 +10953,8 @@
       const qaFailed = tasks.filter((t) => t.status === 'in_progress' && t.qaVerdict === 'fail')
       if (qaFailed.length) {
         addChip({
-          label: `🔧 Sửa ${qaFailed.length} lỗi QA báo`,
+          icon: 'wrench',
+          label: `Sửa ${qaFailed.length} lỗi QA báo`,
           title: `Mấy lỗi QA báo sửa giúp tôi (${qaFailed.map((t) => t.code).slice(0, 4).join(', ')})`,
           prompt: `Kiểm tra và sửa ngay ${qaFailed.length} task QA vừa báo FAIL (${qaFailed.map((t) => t.code).join(', ')}), xong chạy tsc và chuyển sang Testing.`
         })
@@ -10868,7 +10964,8 @@
       const pendingCount = tasks.filter((t) => t.status === 'todo' || t.status === 'in_progress').length
       if (nextTask) {
         addChip({
-          label: `▶ Làm tiếp ${nextTask.code} (${pendingCount})`,
+          icon: 'play',
+          label: `Làm tiếp ${nextTask.code} (${pendingCount})`,
           title: nextTask.title,
           run: () => pickAndStartTask(nextTask)
         })
@@ -10877,7 +10974,8 @@
       const changed = (state.git?.files || []).length
       if (changed > 0) {
         addChip({
-          label: `🚀 Đẩy code + cherry-pick develop (${changed} file)`,
+          icon: 'rocket',
+          label: `Đẩy code + cherry-pick develop (${changed} file)`,
           title: 'Commit, push nhánh hiện tại và cherry-pick sang develop',
           run: () => reviewAndPush({ cherryPickDevelop: true, requireConfirm: false })
         })
@@ -10888,7 +10986,8 @@
       for (const h of habits.slice(0, 2)) {
         const short = h.prompt.length > 34 ? `${h.prompt.slice(0, 32).trim()}…` : h.prompt
         addChip({
-          label: `★ ${short}`,
+          icon: 'star',
+          label: short,
           title: `Thói quen của bạn (${h.hits} lần): ${h.prompt}`,
           prompt: h.prompt,
           isHabit: true
@@ -10897,18 +10996,21 @@
 
       // 3. Real daily shortcuts matching user's exact Discord/Task workflow
       addChip({
-        label: '💬 Đọc tin Chị Vân & Anh Tâm pick task',
+        icon: 'messageSquare',
+        label: 'Đọc tin Chị Vân & Anh Tâm pick task',
         title: 'Đọc tin nhắn mới từ Chị Vân và Anh Tâm rồi pick task sang tab Tasks',
         prompt: 'Đọc tin nhắn mới nhất của Chị Vân và Anh Tâm trên Discord, có task nào liên quan tới tôi thì pick sang tab Tasks (kèm link Discord và ảnh nếu có).'
       })
       addChip({
-        label: '📌 Kiểm tra #scalably-dev3 pick task',
+        icon: 'pin',
+        label: 'Kiểm tra #scalably-dev3 pick task',
         title: 'Quét kênh #scalably-dev3 xem có task hoặc cập nhật spec nào liên quan tới mình không',
         prompt: 'Đọc tin nhắn gần đây ở #scalably-dev3 xem có task hoặc cập nhật spec nào liên quan tới tôi không, nếu có thì pick qua tab Tasks.'
       })
       if (!changed) {
         addChip({
-          label: '📊 Tóm tắt tiến độ & lỗi hiện tại',
+          icon: 'barChart',
+          label: 'Tóm tắt tiến độ & lỗi hiện tại',
           title: 'Xem nhanh task nào chưa xong, QA báo lỗi gì, nhánh hiện tại sạch chưa',
           prompt: 'Tóm tắt ngắn gọn tình trạng hiện tại: còn task nào chưa xong, QA đang báo lỗi gì, và git status có sạch không?'
         })
@@ -10925,7 +11027,7 @@
         const b = document.createElement('button')
         b.type = 'button'
         b.className = `quick-chip${c.isHabit ? ' dyn' : ''}`
-        b.textContent = c.label
+        b.innerHTML = `${c.icon ? uiIcon(c.icon, 12) + ' ' : ''}${escapeHtml(c.label)}`
         b.title = c.title || c.prompt || ''
         b.onclick = () => {
           if (state.runningRunId) return
@@ -10976,7 +11078,7 @@
             if (kicker) kicker.textContent = 'Bị gián đoạn'
             if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
-          normalizeLegacyThinkPanels(inner)
+          normalizeLegacyThinkPanels(inner, { clearActive: true })
           inner.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
           inner.querySelectorAll('.think-note-actions, .continue-note').forEach((el) => el.remove())
           scrollChatToBottom($('streamBox'))
@@ -11465,8 +11567,9 @@
       return n >= 1000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : String(n)
     }
 
-    function normalizeLegacyThinkPanels(container) {
+    function normalizeLegacyThinkPanels(container, opts = {}) {
       if (!container) return
+      const clearActive = Boolean(opts.clearActive)
       const isEn = getUiLang() === 'en'
       const map = {
         'NEURAL REASONING': isEn ? 'Processing…' : 'Đang xử lý…',
@@ -11512,6 +11615,17 @@
         }
       })
       container.querySelectorAll('.think-panel').forEach((p) => {
+        // Clear zombie spinners saved when the app closed/restarted mid-run (never actually running in parallel)
+        if (clearActive && p.classList.contains('active')) {
+          p.classList.remove('active')
+          p.classList.add('err', 'interrupted')
+          const zk = p.querySelector('.think-kicker')
+          if (zk) zk.textContent = isEn ? 'Interrupted' : 'Bị gián đoạn'
+          const zn = p.querySelector('.think-now')
+          if (zn) zn.textContent = isEn ? 'Stopped when app restarted' : 'Đã ngắt do khởi động lại app'
+          const st = p.closest('.msg-card')?.querySelector('.msg-status')
+          if (st && /RUN|LIVE|ACTIVE/i.test(st.textContent || '')) st.textContent = 'INTERRUPTED'
+        }
         const k = p.querySelector('.think-kicker')
         if (k) {
           const t = k.textContent.trim().toUpperCase()
@@ -11751,13 +11865,13 @@
                 aiMsg.statusEl.textContent = su.step_type === 'agent_response' ? 'STREAM' : su.step_type.toUpperCase()
               }
               if (su.text_delta) {
-                fullText = appendStreamDelta(fullText, su.text_delta, devStepRef, su.step_index)
+                fullText = applyAgentStepDelta(fullText, su.text_delta, devStepRef, su.step_index, think)
                 aiMsg.bodyEl.innerHTML = formatMarkdown(fullText)
                 $('streamBox').scrollTop = $('streamBox').scrollHeight
               }
             } else if (ev.event === 'result' && ev.result) {
               finalResult = ev.result
-              if (ev.result.response && ev.result.response.length > fullText.length) {
+              if (ev.result.response && !fullText.trim()) {
                 fullText = ev.result.response
                 aiMsg.bodyEl.innerHTML = formatMarkdown(fullText)
               } else if (!fullText && ev.result.denied_actions?.length) {
@@ -11821,6 +11935,7 @@
         loadTasksStore()
         loadEscalations()
         refreshQuota(true, runEngine)
+        drainNextUserMessage('dev')
       }
       return state.lastRunOk
     }
@@ -12422,10 +12537,10 @@
             const srcInfo = await apiJson('/api/app/source-update-status').catch(() => null)
             if (srcInfo?.hasUpdate) {
               updateInfoEl.style.color = '#0369A1'
-              updateInfoEl.textContent = `✨ Đã có bản mới (${(srcInfo.changedFiles || []).join(', ')})`
+              updateInfoEl.innerHTML = `${ICONS.spark} Đã có bản mới (${escapeHtml((srcInfo.changedFiles || []).join(', '))})`
             } else {
               updateInfoEl.style.color = '#047857'
-              updateInfoEl.textContent = '✅ Đang chạy bản mới nhất.'
+              updateInfoEl.innerHTML = `${ICONS.checkCircle} Đang chạy bản mới nhất.`
             }
           } catch (err) {
             updateInfoEl.textContent = `Lỗi kiểm tra: ${err.message}`
@@ -12460,21 +12575,21 @@
                 if (d?.ok) {
                   if (updateInfoEl) {
                     updateInfoEl.style.color = '#047857'
-                    updateInfoEl.textContent = d.installing
-                      ? '✅ Build xong! App sẽ tự đóng, cài đặt và mở lại sau vài giây...'
-                      : `✅ Đã build xong: ${d.setupExe}`
+                    updateInfoEl.innerHTML = d.installing
+                      ? `${ICONS.checkCircle} Build xong! App sẽ tự đóng, cài đặt và mở lại sau vài giây...`
+                      : `${ICONS.checkCircle} Đã build xong: ${escapeHtml(d.setupExe)}`
                   }
                   if ($('btnHeaderNewBuild')) $('btnHeaderNewBuild').style.display = 'none'
                 } else {
                   if (updateInfoEl) {
                     updateInfoEl.style.color = '#BE123C'
-                    updateInfoEl.textContent = `⚠️ Build thất bại: ${d?.error || 'unknown'}`
+                    updateInfoEl.innerHTML = `${ICONS.alertTriangle} Build thất bại: ${escapeHtml(d?.error || 'unknown')}`
                   }
                 }
               }
             })
           } catch (err) {
-            if (updateInfoEl) { updateInfoEl.style.color = '#BE123C'; updateInfoEl.textContent = `⚠️ Lỗi build: ${err.message}` }
+            if (updateInfoEl) { updateInfoEl.style.color = '#BE123C'; updateInfoEl.innerHTML = `${ICONS.alertTriangle} Lỗi build: ${escapeHtml(err.message)}` }
           } finally {
             if (b1) b1.disabled = false
             if (b2) b2.disabled = false
@@ -13729,14 +13844,14 @@
       const totalOpen = tasks.filter((t) => t.status !== 'done').length
       const fBtnLbl = $('featureDropBtnLabel')
       if (fBtnLbl) {
-        if (selFeat) fBtnLbl.textContent = `🌿 ${selFeat.featureCode} (${selFeat.open}/${selFeat.total})`
+        if (selFeat) fBtnLbl.innerHTML = `${ICONS.gitBranch} ${escapeHtml(selFeat.featureCode)} (${selFeat.open}/${selFeat.total})`
         else if (state.taskFeatureFilter === '__unassigned__') fBtnLbl.textContent = `Khác (${unassignedOpen}/${unassignedTotal})`
-        else fBtnLbl.textContent = `${tr('Tất cả', 'All')} (${totalOpen}/${tasks.length})`
+        else fBtnLbl.innerHTML = `${ICONS.clipboard} ${tr('Tất cả', 'All')} (${totalOpen}/${tasks.length})`
       }
       const brTag = $('selectedFeatureBranchTag')
       if (brTag) {
         if (selFeat?.branchName) {
-          brTag.textContent = `🌿 ${selFeat.branchName}`
+          brTag.innerHTML = `${ICONS.gitBranch} ${escapeHtml(selFeat.branchName)}`
           brTag.style.display = 'inline-block'
         } else {
           brTag.style.display = 'none'
@@ -13756,139 +13871,21 @@
                 <span>${f.open === 0 ? '✓' : '●'} ${escapeHtml(f.featureCode)}</span>
                 <span style="font-weight:600;font-size:11px;color:${f.open ? '#4F46E5' : '#15803D'};">(${f.open}/${f.total})</span>
               </div>
-              <div style="font-family:monospace;font-size:11px;color:#64748B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🌿 ${escapeHtml(f.branchName)}</div>
+              <div style="font-family:monospace;font-size:11px;color:#64748B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:4px;">${ICONS.gitBranch} ${escapeHtml(f.branchName)}</div>
             </div>
             <div style="display:flex;gap:4px;flex-shrink:0;">
-              <button type="button" class="btn-xs" data-edit-feat="${escapeHtml(f.featureCode)}" data-edit-br="${escapeHtml(f.branchName)}" title="Đổi nhánh Git">✎</button>
-              <button type="button" class="btn-xs btn-danger" data-del-feat="${escapeHtml(f.featureCode)}" data-del-total="${f.total}" title="Xóa toàn bộ Feature này sau khi merge vào main">🗑</button>
+              <button type="button" class="btn-xs" data-edit-feat="${escapeHtml(f.featureCode)}" data-edit-br="${escapeHtml(f.branchName)}" title="Đổi nhánh Git">${uiIcon('edit', 12)}</button>
+              <button type="button" class="btn-xs btn-danger" data-del-feat="${escapeHtml(f.featureCode)}" data-del-total="${f.total}" title="Xóa toàn bộ Feature này sau khi merge vào main">${uiIcon('trash', 12)}</button>
             </div>
           </div>`
         dropList.innerHTML = [
-          !q ? `<div class="tb-drop-row ${state.taskFeatureFilter === 'all' ? 'active' : ''}" data-pick-feature="all"><strong>📋 Tất cả task</strong><span style="font-size:11px;color:#64748B;">${totalOpen} mở / ${tasks.length}</span></div>` : '',
+          !q ? `<div class="tb-drop-row ${state.taskFeatureFilter === 'all' ? 'active' : ''}" data-pick-feature="all"><strong style="display:inline-flex;align-items:center;gap:5px;">${ICONS.clipboard} Tất cả task</strong><span style="font-size:11px;color:#64748B;">${totalOpen} mở / ${tasks.length}</span></div>` : '',
           activeList.length ? `<div style="font-size:10.5px;font-weight:700;color:#64748B;padding:4px 4px 0;text-transform:uppercase;">Đang làm (${activeList.length})</div>` : '',
           ...activeList.map(renderRow),
           doneList.length ? `<div style="font-size:10.5px;font-weight:700;color:#15803D;padding:6px 4px 0;border-top:1px solid #F1F5F9;text-transform:uppercase;">Đã xong · Sẵn sàng xóa (${doneList.length})</div>` : '',
           ...doneList.map(renderRow),
           unassignedTotal && !q ? `<div class="tb-drop-row ${state.taskFeatureFilter === '__unassigned__' ? 'active' : ''}" data-pick-feature="__unassigned__"><span>Khác (chưa gắn Feature)</span><span style="font-size:11px;color:#64748B;">${unassignedOpen}/${unassignedTotal}</span></div>` : ''
         ].filter(Boolean).join('')
-
-        dropList.querySelectorAll('[data-pick-feature]').forEach((row) => {
-          row.onclick = (e) => {
-            if (e.target.closest('button')) return
-            state.taskFeatureFilter = row.dataset.pickFeature || 'all'
-            $('featureDropdownPopover')?.classList.remove('open')
-            renderTasksBoard()
-          }
-        })
-        dropList.querySelectorAll('[data-edit-feat]').forEach((btn) => {
-          btn.onclick = (e) => {
-            e.stopPropagation()
-            $('featureDropdownPopover')?.classList.remove('open')
-            openFeatureBranchesModal(btn.dataset.editFeat || '', btn.dataset.editBr || '')
-          }
-        })
-        dropList.querySelectorAll('[data-del-feat]').forEach((btn) => {
-          btn.onclick = async (e) => {
-            e.stopPropagation()
-            await deleteFeatureGroup(btn.dataset.delFeat || '', Number(btn.dataset.delTotal || 0))
-          }
-        })
-      }
-
-      const chipsEl = $('activeFilterChips')
-      if (chipsEl) {
-        const statusNames = { todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
-        const chips = []
-        if (state.taskFilter !== 'all') {
-          chips.push(`<span class="tb-chip">${escapeHtml(statusNames[state.taskFilter] || state.taskFilter)} <button type="button" data-clear-filter="status">✕</button></span>`)
-        }
-        if (state.taskCategoryFilter !== 'all') {
-          chips.push(`<span class="tb-chip">${escapeHtml(state.taskCategoryFilter)} <button type="button" data-clear-filter="cat">✕</button></span>`)
-        }
-        chipsEl.innerHTML = chips.join('')
-        chipsEl.querySelectorAll('[data-clear-filter]').forEach((b) => {
-          b.onclick = () => {
-            if (b.dataset.clearFilter === 'status') state.taskFilter = 'all'
-            if (b.dataset.clearFilter === 'cat') state.taskCategoryFilter = 'all'
-            renderTasksBoard()
-          }
-        })
-      }
-
-      const searchQ = String(state.taskSearchQuery || '').trim().toLowerCase()
-      const searchMatch = (t) => !searchQ || `${t.code} ${t.title} ${t.description || ''} ${t.featureCode || ''} ${t.branchName || ''}`.toLowerCase().includes(searchQ)
-
-      const featureMatch = (t) => {
-        if (state.taskFeatureFilter === 'all') return true
-        const fc = String(t.featureCode || '').trim().toUpperCase()
-        if (state.taskFeatureFilter === '__unassigned__') return !fc
-        return fc === state.taskFeatureFilter
-      }
-
-      const filtered = tasks
-        .filter((t) =>
-          (state.taskFilter === 'all' || t.status === state.taskFilter) &&
-          catMatch(t, state.taskCategoryFilter) &&
-          featureMatch(t) &&
-          searchMatch(t)
-        )
-        .sort((a, b) => {
-          const da = a.status === 'done' ? 1 : 0
-          const db = b.status === 'done' ? 1 : 0
-          if (da !== db) return da - db
-          return (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999)
-        })
-
-      renderTaskStack(tasks)
-      const container = $('tasksContainer')
-      if (!filtered.length) {
-        container.innerHTML = `
-          <div class="empty-state" style="padding:48px 16px;">
-            <img src="/icons/icon-128.png" width="52" height="52" alt="Tasks" />
-            <div class="empty-title" style="font-size:16px;">${tasks.length ? 'No tasks match this filter' : 'Break Down MD Spec + Figma'}</div>
-            <div class="empty-sub" style="max-width:460px;">
-              ${tasks.length
-            ? 'Switch filter above to view your remaining tasks.'
-            : 'Pick an MD Spec and Figma link above, then click <strong>Break Down + Figma</strong> to split tasks and capture screenshots per task, or click <strong>Quick Split .md</strong> for a local file.'}
-            </div>
-          </div>
-        `
-        return
-      }
-
-      const viewMode = state.taskViewMode || (() => { try { return localStorage.getItem('scalvis_task_view') || 'grid' } catch { return 'grid' } })()
-      state.taskViewMode = viewMode
-      document.querySelectorAll('#taskViewToggle [data-tview]').forEach((b) => {
-        b.classList.toggle('active', b.dataset.tview === viewMode)
-      })
-
-      const grid = document.createElement('div')
-      grid.className = viewMode === 'list' ? 'tasks-list-view' : 'tasks-grid is-compact'
-      const statusLabel = { todo: 'Todo', in_progress: 'Active', testing: 'Testing', blocked: 'Blocked', staging_verified: 'Staging OK', done: 'Done' }
-      const nextStatus = { todo: 'in_progress', in_progress: 'testing', testing: 'done', blocked: 'todo', staging_verified: 'done', done: 'todo' }
-
-      for (const t of filtered) {
-        const card = document.createElement('div')
-        if (!state.expandedTaskIds) state.expandedTaskIds = new Set()
-        const isExpanded = state.expandedTaskIds.has(t.id)
-        card.className = viewMode === 'list'
-          ? `task-list-item ${isExpanded ? 'is-expanded' : ''}`
-          : `task-card ${t.status === 'in_progress' ? 'is-active' : ''} ${t.status === 'done' ? 'is-done' : ''}`
-        card.dataset.taskId = t.id
-
-        const pct = Number(t.progress ?? (t.status === 'done' ? 100 : t.status === 'staging_verified' ? 95 : t.status === 'testing' ? 85 : t.status === 'in_progress' ? 45 : 0))
-        const catCls = (() => {
-          const c = String(t.category || '').toLowerCase()
-          if (c === 'new design') return 'cat-new-design'
-          if (c === 'bug ui') return 'cat-bug-ui'
-          if (c === 'bug logic') return 'cat-bug-logic'
-          if (c === 'bug api') return 'cat-bug-api'
-          return ''
-        })()
-        const qaVerdictHtml = t.qaVerdict
-          ? `<span class="task-verdict-chip ${t.qaVerdict === 'pass' ? 'pass' : 'fail'}">${t.qaVerdict === 'pass' ? '✓ QA PASS' : '✕ QA FAIL'}</span>`
-          : ''
-        const haloSvg = '<svg class="ui-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="4.2" rx="6.5" ry="2" stroke="#38BDF8" stroke-width="2"/><circle cx="12" cy="14" r="7.5" fill="#FDE68A" stroke="#D97706" stroke-width="1.6"/><circle cx="9.5" cy="12.8" r="1" fill="#92400E"/><circle cx="14.5" cy="12.8" r="1" fill="#92400E"/><path d="M9.2 16.2c.8 1.1 1.8 1.6 2.8 1.6s2-.5 2.8-1.6" stroke="#92400E" stroke-width="1.6" stroke-linecap="round"/></svg>'
         const branchSvg = '<svg class="ui-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>'
         const reactHtml = t.discordReacted
           ? `<button type="button" class="task-react-chip is-btn is-reacted" data-act="ops-check-discord" style="padding:2px 6px;" title="${tr('Kêu AI Ops vào link Discord kiểm tra lại đã thả icon chưa & kiểm tra thay đổi trên môi trường test', 'Ask AI Ops to check Discord react & verify changes on Staging')}">${haloSvg}</button>`
@@ -13896,14 +13893,14 @@
             ? `<button type="button" class="task-react-chip is-btn" data-act="ops-check-discord" style="padding:2px 7px;" title="${tr('Kêu AI Ops vào link Discord kiểm tra thả icon chưa & kiểm tra thay đổi đã lên môi trường test chưa', 'Ask AI Ops to check Discord react & verify changes on Staging')}">${haloSvg}</button>`
             : '')
         const testerChipHtml = t.testerApproved
-          ? `<button type="button" class="task-tester-chip is-approved" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân đã thả ✅ xác nhận xong · bấm để quét lại Discord', 'Tester reacted ✅ approved · click to re-sync Discord'))}">✅ ${tr('Đã check', 'Checked')}</button>`
+          ? `<button type="button" class="task-tester-chip is-approved" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân đã thả ✅ xác nhận xong · bấm để quét lại Discord', 'Tester reacted ✅ approved · click to re-sync Discord'))}">${ICONS.checkCircle} ${tr('Đã check', 'Checked')}</button>`
           : t.testerStatus === 'rework'
-            ? `<button type="button" class="task-tester-chip is-rework" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân thả 🔄 yêu cầu làm lại · bấm để quét lại Discord', 'Tester reacted 🔄 rework · click to re-sync Discord'))}">🔄 ${tr('Làm lại', 'Rework')}</button>`
+            ? `<button type="button" class="task-tester-chip is-rework" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân thả 🔄 yêu cầu làm lại · bấm để quét lại Discord', 'Tester reacted 🔄 rework · click to re-sync Discord'))}">${ICONS.refreshCw} ${tr('Làm lại', 'Rework')}</button>`
             : (t.discordReacted
-              ? `<button type="button" class="task-tester-chip is-waiting" data-act="sync-tester-check" title="${tr('Đã thả 😇, đang chờ chị Vân thả ✅ · bấm để quét icon Discord', 'Dev reacted 😇, waiting for tester ✅ · click to sync Discord')}">⏳ ${tr('Chờ ✅', 'Wait ✅')}</button>`
+              ? `<button type="button" class="task-tester-chip is-waiting" data-act="sync-tester-check" title="${tr('Đã thả 😇, đang chờ chị Vân thả ✅ · bấm để quét icon Discord', 'Dev reacted 😇, waiting for tester ✅ · click to sync Discord')}">${ICONS.clock} ${tr('Chờ duyệt', 'Waiting')}</button>`
               : '')
         const primaryBtnHtml = t.status === 'testing'
-          ? `<button type="button" class="btn-ai-send btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="qa-verify">✓ QA Verify</button>`
+          ? `<button type="button" class="btn-ai-send btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="qa-verify">${ICONS.check} QA Verify</button>`
           : `<button type="button" class="${t.status === 'done' ? 'btn-soft-brand' : 'btn-primary'} btn-xs" style="${viewMode === 'list' ? '' : 'flex:1;'}height:31px;" data-act="pick">${ICONS.play} ${t.status === 'in_progress' ? tr('Tiếp tục', 'Continue') : t.status === 'done' ? tr('Chạy lại', 'Re-run') : tr('Bắt đầu', 'Start')}</button>`
 
         if (viewMode === 'list') {
@@ -14130,18 +14127,18 @@
           <div style="min-width:0;">
             <strong>${escapeHtml(fc)}</strong>
             <span style="color:${nOpen ? '#475569' : '#15803D'};font-size:11px;font-weight:600;">(${nOpen ? `${nOpen}/${total} mở` : `✓ xong ${total}/${total}`})</span>
-            <div style="font-family:monospace;font-size:11.5px;color:#3730A3;">🌿 ${escapeHtml(br)}</div>
+            <div style="font-family:monospace;font-size:11.5px;color:#3730A3;display:flex;align-items:center;gap:4px;">${ICONS.gitBranch} ${escapeHtml(br)}</div>
           </div>
           <div style="display:flex;gap:5px;flex-shrink:0;">
             <button type="button" class="btn-xs" data-pick-fc="${escapeHtml(fc)}" data-pick-br="${escapeHtml(br)}">Sửa</button>
-            <button type="button" class="btn-xs btn-danger" data-del-fc="${escapeHtml(fc)}" data-del-cnt="${total}" title="Xóa toàn bộ Feature này sau khi merge vào main">🗑 Xóa</button>
+            <button type="button" class="btn-xs btn-danger" data-del-fc="${escapeHtml(fc)}" data-del-cnt="${total}" title="Xóa toàn bộ Feature này sau khi merge vào main">${uiIcon('trash', 12)} Xóa</button>
           </div>
         </div>`
       }).join('')
       openModal(
         'Quản lý Feature → Nhánh Git',
         `
-          <div style="font-size:12px;color:#475569;margin-bottom:8px;">Mỗi Feature khóa cứng 1 nhánh Git. Feature nào đã merge xong vào <code>main</code> bạn bấm <strong>🗑 Xóa</strong> để dọn sạch toàn bộ task của Feature đó.</div>
+          <div style="font-size:12px;color:#475569;margin-bottom:8px;">Mỗi Feature khóa cứng 1 nhánh Git. Feature nào đã merge xong vào <code>main</code> bạn bấm <strong>Xóa</strong> để dọn sạch toàn bộ task của Feature đó.</div>
           <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-bottom:10px;">
             <div class="field"><label>Mã Feature</label><input id="fbCode" type="text" value="${escapeHtml(prefillCode)}" placeholder="VD: FEAT-004-01" /></div>
             <div class="field"><label>Tên nhánh Git (tách từ main)</label><input id="fbBranch" type="text" value="${escapeHtml(prefillBranch)}" placeholder="VD: feat/feat-004-01" /></div>
@@ -14581,7 +14578,7 @@
       const opsEnd = $('opsReactEnd')?.value || state.config?.opsReactEnd || '18:29'
       const quiet = typeof isOpsQuietHoursNow === 'function' && isOpsQuietHoursNow()
       if ($('hqOpsWinChip')) {
-        $('hqOpsWinChip').textContent = quiet ? `🌙 ${opsStart}–${opsEnd}` : `😇 ${opsStart}–${opsEnd}`
+        $('hqOpsWinChip').innerHTML = `${quiet ? ICONS.moon : ICONS.checkCircle} ${escapeHtml(opsStart)}–${escapeHtml(opsEnd)}`
         $('hqOpsWinChip').style.color = quiet ? '#C2410C' : '#047857'
         $('hqOpsWinChip').style.background = quiet ? '#FFF7ED' : '#ECFDF5'
         $('hqOpsWinChip').style.borderColor = quiet ? '#FDBA74' : '#A7F3D0'
@@ -14802,6 +14799,7 @@
         state.baWatchTimers = {}
       }
       if (state.baPendingContacts?.clear) state.baPendingContacts.clear()
+      clearAllUserMessageQueues()
       if (state.autopilot?.running && typeof stopAutopilot === 'function') {
         try { stopAutopilot() } catch { }
       }
@@ -15225,7 +15223,7 @@
             if (k) k.textContent = 'Bị gián đoạn'
             if (n) n.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
-          normalizeLegacyThinkPanels(box)
+          normalizeLegacyThinkPanels(box, { clearActive: true })
           box.scrollTop = box.scrollHeight
         }
       } catch { }
@@ -15294,10 +15292,10 @@
             if (ev.conversation_id) state.baConversationId = ev.conversation_id
             think.onEvent(ev)
             if (ev.event === 'step_update' && ev.step_update?.text_delta) {
-              fullText = appendStreamDelta(fullText, ev.step_update.text_delta, baStepRef, ev.step_update.step_index)
+              fullText = applyAgentStepDelta(fullText, ev.step_update.text_delta, baStepRef, ev.step_update.step_index, think)
               baMsg.bodyEl.innerHTML = formatMarkdown(fullText)
               $('baStreamBox').scrollTop = $('baStreamBox').scrollHeight
-            } else if (ev.event === 'result' && ev.result?.response && ev.result.response.length > fullText.length) {
+            } else if (ev.event === 'result' && ev.result?.response && !fullText.trim()) {
               fullText = ev.result.response
               baMsg.bodyEl.innerHTML = formatMarkdown(fullText)
             }
@@ -15328,6 +15326,8 @@
           const nextId = state.baPendingContacts.values().next().value
           state.baPendingContacts.delete(nextId)
           triggerBaForDiscordContact(nextId)
+        } else {
+          drainNextUserMessage('ba')
         }
       }
       return okOut
@@ -15465,7 +15465,7 @@
         if (box && h.html && h.html.trim()) {
           if (empty) empty.style.display = 'none'
           box.insertAdjacentHTML('beforeend', h.html)
-          normalizeLegacyThinkPanels(box)
+          normalizeLegacyThinkPanels(box, { clearActive: true })
           scrollChatToBottom(box)
         }
       } catch { }
@@ -15526,10 +15526,10 @@
             if (ev.conversation_id) state.pmConversationId = ev.conversation_id
             think.onEvent(ev)
             if (ev.event === 'step_update' && ev.step_update?.text_delta) {
-              fullText = appendStreamDelta(fullText, ev.step_update.text_delta, pmStepRef, ev.step_update.step_index)
+              fullText = applyAgentStepDelta(fullText, ev.step_update.text_delta, pmStepRef, ev.step_update.step_index, think)
               pmMsg.bodyEl.innerHTML = formatMarkdown(fullText)
               $('pmStreamBox').scrollTop = $('pmStreamBox').scrollHeight
-            } else if (ev.event === 'result' && ev.result?.response && ev.result.response.length > fullText.length) {
+            } else if (ev.event === 'result' && ev.result?.response && !fullText.trim()) {
               fullText = ev.result.response
               pmMsg.bodyEl.innerHTML = formatMarkdown(fullText)
             }
@@ -15557,6 +15557,7 @@
         savePmChatNow()
         await loadTasksStore()
         await loadEscalations()
+        drainNextUserMessage('pm')
       }
       return okOut
     }
@@ -15585,19 +15586,23 @@
       const val = composePromptWithImages('pmPromptInput', $('pmPromptInput')?.value || '')
       if (val.trim()) {
         $('pmPromptInput').value = ''
-        runPmPrompt(val, 'SCALVIS PM')
+        submitOrQueueUserMessage('pm', val)
       }
     })
     $('pmPromptInput')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
-        $('btnPmSend')?.click()
+        const val = composePromptWithImages('pmPromptInput', $('pmPromptInput')?.value || '')
+        if (val.trim()) {
+          $('pmPromptInput').value = ''
+          submitOrQueueUserMessage('pm', val)
+        }
       }
     })
     document.querySelectorAll('.pm-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         const p = btn.getAttribute('data-pm-prompt') || ''
-        if (p) runPmPrompt(p, 'SCALVIS PM')
+        if (p) submitOrQueueUserMessage('pm', p)
       })
     })
 
@@ -15605,13 +15610,17 @@
       const val = composePromptWithImages('baPromptInput', $('baPromptInput')?.value || '')
       if (val.trim()) {
         $('baPromptInput').value = ''
-        runBaPrompt(val, 'SCALVIS BA')
+        submitOrQueueUserMessage('ba', val)
       }
     }
     $('baPromptInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
-        $('btnBaSend').click()
+        const val = composePromptWithImages('baPromptInput', $('baPromptInput')?.value || '')
+        if (val.trim()) {
+          $('baPromptInput').value = ''
+          submitOrQueueUserMessage('ba', val)
+        }
       }
     })
 
@@ -15696,7 +15705,7 @@
             if (kicker) kicker.textContent = 'Bị gián đoạn'
             if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
           })
-          normalizeLegacyThinkPanels(box)
+          normalizeLegacyThinkPanels(box, { clearActive: true })
           box.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
           box.scrollTop = box.scrollHeight
         }
@@ -15741,10 +15750,10 @@
             if (ev.conversation_id && typeof onConversationId === 'function') onConversationId(ev.conversation_id)
             think.onEvent(ev)
             if (ev.event === 'step_update' && ev.step_update?.text_delta) {
-              fullText = appendStreamDelta(fullText, ev.step_update.text_delta, qaStepRef, ev.step_update.step_index)
+              fullText = applyAgentStepDelta(fullText, ev.step_update.text_delta, qaStepRef, ev.step_update.step_index, think)
               qaMsg.bodyEl.innerHTML = formatMarkdown(fullText)
               $('qaStreamBox').scrollTop = $('qaStreamBox').scrollHeight
-            } else if (ev.event === 'result' && ev.result?.response && ev.result.response.length > fullText.length) {
+            } else if (ev.event === 'result' && ev.result?.response && !fullText.trim()) {
               fullText = ev.result.response
               qaMsg.bodyEl.innerHTML = formatMarkdown(fullText)
             }
@@ -15771,6 +15780,7 @@
         saveQaChatNow()
         await loadTasksStore()
         await loadEscalations()
+        drainNextUserMessage('qa')
       }
       return { ok: okOut, text: fullText }
     }
@@ -15978,7 +15988,7 @@
             if (k) k.textContent = 'Bị gián đoạn'
             if (n) n.textContent = 'Bị ngắt khi đóng hoặc cập nhật app.'
           })
-          normalizeLegacyThinkPanels(box)
+          normalizeLegacyThinkPanels(box, { clearActive: true })
           box.querySelectorAll('.msg-status').forEach((s) => { if (s.textContent.trim() === 'RUN') s.textContent = 'STOP' })
           scrollChatToBottom(box)
         }
@@ -16046,10 +16056,10 @@
             if (ev.conversation_id) state.opsConversationId = ev.conversation_id
             think.onEvent(ev)
             if (ev.event === 'step_update' && ev.step_update?.text_delta) {
-              fullText = appendStreamDelta(fullText, ev.step_update.text_delta, opsStepRef, ev.step_update.step_index)
+              fullText = applyAgentStepDelta(fullText, ev.step_update.text_delta, opsStepRef, ev.step_update.step_index, think)
               opsMsg.bodyEl.innerHTML = formatMarkdown(fullText)
               $('opsStreamBox').scrollTop = $('opsStreamBox').scrollHeight
-            } else if (ev.event === 'result' && ev.result?.response && ev.result.response.length > fullText.length) {
+            } else if (ev.event === 'result' && ev.result?.response && !fullText.trim()) {
               fullText = ev.result.response
               opsMsg.bodyEl.innerHTML = formatMarkdown(fullText)
             }
@@ -16078,6 +16088,7 @@
         saveOpsChatNow()
         await loadTasksStore()
         await loadEscalations()
+        drainNextUserMessage('ops')
       }
       return { ok: okOut, text: fullText }
     }
@@ -16176,10 +16187,17 @@
       const txt = composePromptWithImages('opsPromptInput', inp?.value?.trim() || '')
       if (!txt) return
       inp.value = ''
-      runOpsPrompt(txt, 'SCALVIS OPS')
+      submitOrQueueUserMessage('ops', txt)
     })
     $('opsPromptInput')?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('btnOpsSend')?.click() }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        const inp = $('opsPromptInput')
+        const txt = composePromptWithImages('opsPromptInput', inp?.value?.trim() || '')
+        if (!txt) return
+        inp.value = ''
+        submitOrQueueUserMessage('ops', txt)
+      }
     })
     $('btnOpsVerifyAll')?.addEventListener('click', () => verifyAllStagingWithOps())
     $('btnOpsStop')?.addEventListener('click', () => { if (state.opsRunningRunId) stopActiveAgent(state.opsRunningRunId) })
@@ -16419,13 +16437,17 @@
       const val = composePromptWithImages('qaPromptInput', $('qaPromptInput')?.value || '')
       if (val.trim()) {
         $('qaPromptInput').value = ''
-        runQaPrompt(val, 'SCALVIS QA')
+        submitOrQueueUserMessage('qa', val)
       }
     }
     $('qaPromptInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
-        $('btnQaSend').click()
+        const val = composePromptWithImages('qaPromptInput', $('qaPromptInput')?.value || '')
+        if (val.trim()) {
+          $('qaPromptInput').value = ''
+          submitOrQueueUserMessage('qa', val)
+        }
       }
     })
 
@@ -16956,12 +16978,96 @@
       }
     }
 
+    /* ---- Universal User Message Queue for ALL 5 Agent Rooms (Dev, PM, BA, QA, Ops) ---- */
+    const USER_QUEUE_ROOM_META = {
+      dev: { inputId: 'promptInput', isBusy: () => Boolean(state.runningRunId), run: (t) => { recordUserHabit(t); return runAgyPrompt(t) } },
+      pm: { inputId: 'pmPromptInput', isBusy: () => Boolean(state.pmRunningRunId), run: (t) => runPmPrompt(t, 'SCALVIS PM') },
+      ba: { inputId: 'baPromptInput', isBusy: () => Boolean(state.baRunningRunId), run: (t) => runBaPrompt(t, 'SCALVIS BA') },
+      qa: { inputId: 'qaPromptInput', isBusy: () => Boolean(state.qaRunningRunId), run: (t) => runQaPrompt(t, 'SCALVIS QA') },
+      ops: { inputId: 'opsPromptInput', isBusy: () => Boolean(state.opsRunningRunId), run: (t) => runOpsPrompt(t, 'SCALVIS OPS') }
+    }
+    const userMessageQueues = { dev: [], pm: [], ba: [], qa: [], ops: [] }
+
+    function ensureUserQueueBar(room) {
+      const meta = USER_QUEUE_ROOM_META[room]
+      const inp = meta ? $(meta.inputId) : null
+      if (!inp) return null
+      const host = inp.closest('.prompt-row') || inp.parentElement
+      if (!host || !host.parentElement) return null
+      let bar = host.parentElement.querySelector(`.user-queue-bar[data-qroom="${room}"]`)
+      if (!bar) {
+        bar = document.createElement('div')
+        bar.className = 'user-queue-bar'
+        bar.dataset.qroom = room
+        host.parentElement.insertBefore(bar, host)
+      }
+      return bar
+    }
+
+    function renderUserMessageQueue(room) {
+      const bar = ensureUserQueueBar(room)
+      if (!bar) return
+      const q = userMessageQueues[room] || []
+      bar.classList.toggle('has-items', q.length > 0)
+      if (!q.length) {
+        bar.innerHTML = ''
+        return
+      }
+      const chips = q.map((item, idx) => {
+        const preview = item.text.replace(/\s+/g, ' ').trim().slice(0, 42)
+        return `<span class="user-queue-chip" title="${escapeHtml(item.text)}"><span>${escapeHtml(preview)}${item.text.length > 42 ? '…' : ''}</span><button type="button" data-qdel="${idx}" title="Hủy tin chờ">×</button></span>`
+      }).join('')
+      bar.innerHTML = `<span class="user-queue-label">${ICONS.clock} ${tr(`Chờ gửi (${q.length}):`, `Queued (${q.length}):`)}</span>${chips}`
+      bar.querySelectorAll('[data-qdel]').forEach((btn) => {
+        btn.onclick = () => {
+          const i = Number(btn.dataset.qdel)
+          if (Number.isInteger(i) && i >= 0) {
+            userMessageQueues[room].splice(i, 1)
+            renderUserMessageQueue(room)
+          }
+        }
+      })
+    }
+
+    function submitOrQueueUserMessage(room, rawText) {
+      const meta = USER_QUEUE_ROOM_META[room]
+      const text = String(rawText || '').trim()
+      if (!meta || !text) return false
+      if (!meta.isBusy()) {
+        meta.run(text)
+        return true
+      }
+      const q = userMessageQueues[room]
+      if (q.length >= 20) q.shift()
+      q.push({ id: `uq_${Date.now()}_${q.length}`, text })
+      renderUserMessageQueue(room)
+      return true
+    }
+
+    function drainNextUserMessage(room) {
+      const meta = USER_QUEUE_ROOM_META[room]
+      const q = userMessageQueues[room]
+      if (!meta || !q || !q.length) return
+      setTimeout(() => {
+        if (meta.isBusy() || !q.length) return
+        const next = q.shift()
+        renderUserMessageQueue(room)
+        if (next?.text) meta.run(next.text)
+      }, 80)
+    }
+
+    function clearAllUserMessageQueues() {
+      for (const r of Object.keys(userMessageQueues)) {
+        userMessageQueues[r] = []
+        renderUserMessageQueue(r)
+      }
+    }
+
     $('btnSendPrompt').onclick = () => {
       const val = composePromptWithImages('promptInput', $('promptInput').value.trim())
       if (!val) return
       $('promptInput').value = ''
-      recordUserHabit(val)
-      runAgyPrompt(val)
+      submitOrQueueUserMessage('dev', val)
     }
 
     /* ---- Universal Paste / Attach Image for ALL Chat Inputs ---- */
@@ -17146,7 +17252,10 @@
     $('promptInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
-        $('btnSendPrompt').click()
+        const val = composePromptWithImages('promptInput', $('promptInput').value.trim())
+        if (!val) return
+        $('promptInput').value = ''
+        submitOrQueueUserMessage('dev', val)
       }
     })
 
@@ -17612,7 +17721,7 @@
         return `
           <div class="conn-card wide ${anyConfigured ? 'ok' : ''}">
             <div class="conn-card-head">
-              <span class="conn-icon" style="background:linear-gradient(135deg,#059669,#0EA5E9)">🔐</span>
+              <span class="conn-icon" style="background:linear-gradient(135deg,#059669,#0EA5E9);color:#fff;">${ICONS.lock}</span>
               <div style="min-width:0;">
                 <div class="conn-name">Tự động đăng nhập &amp; Token (safeStorage)</div>
                 <div class="conn-desc">Mã hóa bằng Windows DPAPI. Tự đăng nhập lại MD/Staging khi hết phiên &amp; chụp Figma 2x qua API.</div>
@@ -18980,11 +19089,11 @@
           <div class="pm-tray-head">
             <div class="pm-tray-head-left">
               <span class="pm-approval-dot" style="${readyOnlyCount > 0 ? 'background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,0.16);' : ''}"></span>
-              <span class="pm-tray-title">${tr(`${readyOnlyCount}/${cards.length} Feature đủ ✅ sẵn sàng tạo PR`, `${readyOnlyCount}/${cards.length} Features ✅ ready for PR`)}</span>
+              <span class="pm-tray-title">${tr(`${readyOnlyCount}/${cards.length} Feature đủ duyệt sẵn sàng tạo PR`, `${readyOnlyCount}/${cards.length} Features approved & ready for PR`)}</span>
               ${pills}
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-              <button type="button" class="pm-tray-sync-btn" data-pr-sync-all title="${tr('Quét lại icon ✅ / 🔄 từ Discord cho toàn bộ task', 'Sync ✅ / 🔄 reactions from Discord')}">🔄 ${tr('Quét ✅', 'Sync ✅')}</button>
+              <button type="button" class="pm-tray-sync-btn" data-pr-sync-all title="${tr('Quét lại icon ✅ / 🔄 từ Discord cho toàn bộ task', 'Sync ✅ / 🔄 reactions from Discord')}">${ICONS.refreshCw} ${tr('Quét icon', 'Sync')}</button>
               <button type="button" class="pm-tray-toggle">${state.pmPrTrayCollapsed ? tr(`Mở (${cards.length}) ▾`, `Show (${cards.length}) ▾`) : tr('Thu gọn ▴', 'Collapse ▴')}</button>
             </div>
           </div>
@@ -19003,10 +19112,10 @@
           const row = document.createElement('div')
           row.className = 'pm-tray-row'
           if (item.type === 'pr') {
-            const chipsHtml = item.list.map((t) => `<span class="pm-approval-chip">${t.testerApproved ? '✅' : '⏳'} ${escapeHtml(t.code || '')} ${escapeHtml(t.title)}</span>`).join('')
+            const chipsHtml = item.list.map((t) => `<span class="pm-approval-chip">${t.testerApproved ? ICONS.checkCircle : ICONS.clock} ${escapeHtml(t.code || '')} ${escapeHtml(t.title)}</span>`).join('')
             const badgeHtml = item.allTesterChecked
-              ? `<span class="pm-tray-row-cnt is-ready">✅ ${item.checkedCount}/${item.list.length} ${tr('Đã check', 'Checked')}</span>`
-              : `<span class="pm-tray-row-cnt is-wait">⏳ ${tr('Chờ ✅', 'Wait ✅')} (${item.checkedCount}/${item.list.length})</span>`
+              ? `<span class="pm-tray-row-cnt is-ready">${ICONS.checkCircle} ${item.checkedCount}/${item.list.length} ${tr('Đã check', 'Checked')}</span>`
+              : `<span class="pm-tray-row-cnt is-wait">${ICONS.clock} ${tr('Chờ duyệt', 'Waiting')} (${item.checkedCount}/${item.list.length})</span>`
             row.innerHTML = `
               <div class="pm-tray-row-main">
                 <div class="pm-tray-row-info" title="${tr('Bấm để xem danh sách task trong PR', 'Click to view tasks in PR')}">
@@ -19019,7 +19128,7 @@
                 <div class="pm-approval-actions" style="margin:0;">
                   ${item.allTesterChecked
                     ? `<button type="button" class="pm-approval-btn-primary" style="height:30px;padding:0 12px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
-                    : `<button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ cho tất cả task trước khi tạo PR', 'Requires tester ✅ on all tasks before creating PR')}">🔄 ${tr('Quét ✅', 'Sync ✅')}</button>`}
+                    : `<button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ cho tất cả task trước khi tạo PR', 'Requires tester ✅ on all tasks before creating PR')}">${ICONS.refreshCw} ${tr('Quét icon', 'Sync')}</button>`}
                   <button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
                 </div>
               </div>
@@ -19085,7 +19194,7 @@
             <div class="pm-approval-actions">
               ${item.allTesterChecked
                 ? `<button type="button" class="pm-approval-btn-primary" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
-                : `<button type="button" class="pm-approval-btn-ghost" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ trước khi tạo PR lên main', 'Requires tester ✅ on all tasks first')}">⏳ ${tr(`Chờ ✅ (${item.checkedCount}/${item.list.length}) · Quét lại`, `Wait ✅ (${item.checkedCount}/${item.list.length}) · Sync`)}</button>`}
+                : `<button type="button" class="pm-approval-btn-ghost" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ trước khi tạo PR lên main', 'Requires tester ✅ on all tasks first')}">${ICONS.clock} ${tr(`Chờ duyệt (${item.checkedCount}/${item.list.length}) · Quét lại`, `Waiting (${item.checkedCount}/${item.list.length}) · Sync`)}</button>`}
               <button type="button" class="pm-approval-btn-ghost" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
             </div>
           `
