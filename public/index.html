@@ -441,6 +441,7 @@
 
     .tasks-pane {
       flex: 1;
+      min-width: 0;
       min-height: 0;
       display: none;
       flex-direction: column;
@@ -1008,8 +1009,10 @@
 
     .tasks-scroll {
       flex: 1;
+      min-width: 0;
       min-height: 0;
       overflow-y: auto;
+      overflow-x: hidden;
       padding: 14px 16px 20px;
     }
 
@@ -3618,6 +3621,7 @@
       flex-direction: column;
       min-height: 0;
       min-width: 0;
+      overflow: hidden;
     }
 
     .stage-bar {
@@ -8653,12 +8657,20 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
       background: transparent;
       border: 0;
       border-radius: 0;
       overflow: visible;
+      container-type: inline-size;
+      container-name: taskslist;
     }
     .feat-group-card {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
       background: #FFFFFF;
       border: 1px solid #E2E8F0;
       border-radius: 12px;
@@ -8826,12 +8838,33 @@
     }
     .task-list-row {
       display: grid;
-      grid-template-columns: 112px minmax(0, 1fr) 150px 92px auto;
+      grid-template-columns: 138px minmax(0, 1fr) 156px 94px 298px;
       align-items: center;
       gap: 12px;
       padding: 11px 16px;
+      min-width: 0;
+      box-sizing: border-box;
       border-bottom: 1px solid #F1F5F9;
       transition: background 0.12s ease;
+    }
+    .task-list-row > * { min-width: 0; }
+    .task-list-stage-col {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .task-list-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      min-width: 0;
+    }
+    .task-list-actions .btn-xs,
+    .task-list-actions .icon-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .task-list-row:last-child { border-bottom: none; }
     .task-list-row:hover { background: #F8FAFC; }
@@ -8850,7 +8883,7 @@
     .task-list-row .btn-primary,
     .task-list-row .btn-ai-send,
     .task-list-row .btn-soft-brand {
-      min-width: 108px;
+      min-width: 98px;
       justify-content: center;
     }
     .tasks-grid.is-compact .task-card-head {
@@ -9145,15 +9178,59 @@
       color: #64748B;
     }
     .task-list-branch {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
       font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
       color: #475569;
-      white-space: nowrap;
+    }
+    .task-list-branch-txt {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    @media (max-width: 960px) {
-      .task-list-row { grid-template-columns: 96px minmax(0, 1fr) auto; }
+    .task-list-prog {
+      min-width: 0;
+      width: 100%;
+    }
+    @container taskslist (max-width: 899px) {
+      .task-list-row {
+        grid-template-columns: 134px minmax(0, 1fr) 84px 292px;
+        gap: 10px;
+        padding: 10px 14px;
+      }
+      .task-list-branch { display: none; }
+      .task-list-row .btn-primary,
+      .task-list-row .btn-ai-send,
+      .task-list-row .btn-soft-brand {
+        min-width: 92px;
+      }
+    }
+    @container taskslist (max-width: 699px) {
+      .task-list-row {
+        grid-template-columns: 132px minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 10px 12px;
+      }
+      .task-list-branch, .task-list-prog { display: none; }
+      .task-list-actions .btn-discord-txt { display: none; }
+    }
+    @container taskslist (max-width: 539px) {
+      .task-list-row {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 10px 12px;
+      }
+      .task-list-actions { justify-content: flex-end; flex-wrap: wrap; }
+      .feat-group-track { display: none; }
+    }
+    @media (max-width: 680px) {
+      .task-list-row { grid-template-columns: 1fr; }
       .task-list-branch, .task-list-prog { display: none; }
     }
     .btn-pm-send, .btn-ba-send, .btn-qa-send, .btn-ops-send {
@@ -9654,14 +9731,6 @@
       .titlebar #btnCmdPalette { flex: 0 0 34px !important; width: 34px !important; padding: 0 !important; justify-content: center !important; }
       .titlebar #btnCmdPalette > span { display: none !important; }
       .titlebar #aiStatePill .state-text { display: none !important; }
-      .task-list-row {
-        grid-template-columns: 106px minmax(0, 1fr) 78px auto !important;
-        gap: 8px !important;
-        padding: 10px 12px !important;
-      }
-      .task-list-branch {
-        display: none !important;
-      }
       .inspector {
         position: fixed !important;
         top: 48px !important;
@@ -9716,14 +9785,6 @@
       .tasks-filter-tabs .filter-pill {
         flex-shrink: 0;
         white-space: nowrap;
-      }
-      .task-list-row {
-        grid-template-columns: 106px minmax(0, 1fr) 76px auto !important;
-        gap: 8px !important;
-        padding: 10px 12px !important;
-      }
-      .task-list-branch {
-        display: none !important;
       }
       .feat-group-head {
         flex-wrap: wrap !important;
@@ -15066,7 +15127,7 @@
             : (t.qaVerdict === 'fail' ? `<span class="task-meta-quiet" style="color:#BE123C;font-weight:700;">· QA FAIL</span>` : '')
           card.innerHTML = `
             <div class="task-list-row ${t.status === 'in_progress' ? 'is-active' : ''} ${t.mergedToMain ? 'is-done' : ''}" data-act="toggle-expand">
-              <div style="display:flex;align-items:center;gap:6px;">
+              <div class="task-list-stage-col">
                 <span class="task-list-chevron" aria-hidden="true">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                 </span>
@@ -15081,13 +15142,13 @@
                   ${!t.mergedToMain && reactHtml ? reactHtml : ''}
                 </div>
               </div>
-              <div class="task-list-branch" title="${escapeHtml(t.branchName || '')}">${t.branchName ? `${branchSvg} ${escapeHtml(t.branchName)}` : '—'}</div>
+              <div class="task-list-branch" title="${escapeHtml(t.branchName || '')}">${t.branchName ? `${branchSvg}<span class="task-list-branch-txt">${escapeHtml(t.branchName)}</span>` : '<span class="task-list-branch-txt">—</span>'}</div>
               <div class="task-list-prog task-progress-row" style="margin:0;">
                 <div class="task-progress-track"><div class="task-progress-fill" style="width:${pct}%;background:${stage.dot};"></div></div>
                 <span class="task-progress-pct">${pct}%</span>
               </div>
-              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-                ${t.discordUrl ? `<button type="button" class="btn-xs" data-act="open-discord" style="height:28px;padding:0 8px;color:#4F46E5;border-color:#C7D2FE;background:#EEF2FF;" title="Mở thẳng tới tin nhắn gốc trên Discord">${ICONS.discordLg} Discord ↗</button>` : ''}
+              <div class="task-list-actions">
+                ${t.discordUrl ? `<button type="button" class="btn-xs" data-act="open-discord" style="height:28px;padding:0 9px;color:#4F46E5;border-color:#C7D2FE;background:#EEF2FF;gap:5px;" title="Mở thẳng tới tin nhắn gốc trên Discord">${ICONS.discordLg}<span class="btn-discord-txt">Discord</span></button>` : ''}
                 ${primaryBtnHtml}
                 <button type="button" class="icon-btn" data-act="toggle-done" title="Đánh dấu Done">${ICONS.check}</button>
                 <button type="button" class="icon-btn" data-act="edit" title="Sửa task">${ICONS.edit}</button>
