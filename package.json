@@ -34,6 +34,8 @@
       "agent-cli.mjs",
       "discord-media.mjs",
       "chat-memory.mjs",
+      "lessons-learned.mjs",
+      "workflow-guards.mjs",
       "discord-bot.mjs",
       "public/**/*",
       "assets/scalably-hub.ico",

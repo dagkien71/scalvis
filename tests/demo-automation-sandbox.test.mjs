@@ -264,24 +264,24 @@ test('DEMO SANDBOX E2E: Happy path across QA precheck, 1-Feature-1-PR, Auto-Ship
     git(sb.repoDir, ['add', 'src/math.cjs'])
     git(sb.repoDir, ['commit', '--allow-empty', '-m', 'feat(demo-001): fix math add'])
 
-    // 1 Feature = 1 PR
-    const pr1 = await fetch(`${sb.scalvisUrl}/api/git/ensure-pr`, {
+    // Server-side PR Gate: refuses PR while task is still testing & unapproved
+    const blockedPr = await fetch(`${sb.scalvisUrl}/api/git/ensure-pr`, {
       method: 'POST',
       headers: sb.headers,
       body: JSON.stringify({ branch: 'feat/demo-001', base: 'main', title: 'DEMO-001: Fix math add' })
-    }).then((r) => r.json())
-    assert.equal(pr1.ok, true)
-    assert.equal(pr1.created, true)
-    assert.equal(pr1.pr.number, 1)
+    })
+    assert.equal(blockedPr.status, 409)
+    const blockedPrJson = await blockedPr.json()
+    assert.equal(blockedPrJson.blockedByTesterGate, true)
 
-    const pr2 = await fetch(`${sb.scalvisUrl}/api/git/ensure-pr`, {
+    // Sync feat/demo-001 commit onto origin/develop before staging watch-and-notify
+    const cherryRaw = await fetch(`${sb.scalvisUrl}/api/git/cherry-pick-develop`, {
       method: 'POST',
       headers: sb.headers,
-      body: JSON.stringify({ branch: 'feat/demo-001', base: 'main', title: 'DEMO-001: Fix math add' })
-    }).then((r) => r.json())
-    assert.equal(pr2.ok, true)
-    assert.equal(pr2.reused, true)
-    assert.equal(sb.openPrs.length, 1)
+      body: '{}'
+    }).then((r) => r.text())
+    const cherryDone = parseSseEvents(cherryRaw).find((e) => e.event === 'done')?.data
+    assert.equal(cherryDone?.ok, true)
 
     // Auto-Ship
     await fetch(`${sb.scalvisUrl}/api/tasks/${taskId}`, {
@@ -311,6 +311,31 @@ test('DEMO SANDBOX E2E: Happy path across QA precheck, 1-Feature-1-PR, Auto-Ship
     assert.equal(sb.getWebhookHits(), 1)
     assert.equal(sb.reactedUrls.length, 1)
     assert.equal(sb.reactedUrls[0].emoji, '😇')
+
+    // Tester ✅ approves -> now 1 Feature = 1 PR passes server gate cleanly
+    await fetch(`${sb.scalvisUrl}/api/tasks/${taskId}`, {
+      method: 'PATCH',
+      headers: sb.headers,
+      body: JSON.stringify({ testerApproved: true, testerStatus: 'approved', status: 'done' })
+    })
+
+    const pr1 = await fetch(`${sb.scalvisUrl}/api/git/ensure-pr`, {
+      method: 'POST',
+      headers: sb.headers,
+      body: JSON.stringify({ branch: 'feat/demo-001', base: 'main', title: 'DEMO-001: Fix math add' })
+    }).then((r) => r.json())
+    assert.equal(pr1.ok, true)
+    assert.equal(pr1.created, true)
+    assert.equal(pr1.pr.number, 1)
+
+    const pr2 = await fetch(`${sb.scalvisUrl}/api/git/ensure-pr`, {
+      method: 'POST',
+      headers: sb.headers,
+      body: JSON.stringify({ branch: 'feat/demo-001', base: 'main', title: 'DEMO-001: Fix math add' })
+    }).then((r) => r.json())
+    assert.equal(pr2.ok, true)
+    assert.equal(pr2.reused, true)
+    assert.equal(sb.openPrs.length, 1)
 
     const finalTask = await fetch(`${sb.scalvisUrl}/api/tasks/DEMO-01`, { headers: sb.headers }).then((r) => r.json())
     assert.equal(finalTask.task.status, 'done')

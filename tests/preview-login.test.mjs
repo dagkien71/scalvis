@@ -26,7 +26,7 @@ test.before(async () => {
     req.on('end', () => {
       const body = JSON.parse(raw || '{}')
       loginCalls.push(body)
-      if (body.password !== 'Scablyapp123@') {
+      if (body.password !== 'ci-mock-preview-pass-01') {
         res.writeHead(401, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify({ message: 'Invalid credentials' }))
         return
@@ -41,6 +41,7 @@ test.before(async () => {
   })
   await new Promise((resolve) => fakeApi.listen(0, '127.0.0.1', resolve))
   process.env.SCALVIS_MEMBERSHIP_API = `http://127.0.0.1:${fakeApi.address().port}`
+  process.env.SCALVIS_PREVIEW_TEST_PASSWORD = 'ci-mock-preview-pass-01'
 
   const started = await startServer({ port: 0, userDataDir: path.join(root, 'userdata') })
   server = started.server
@@ -53,6 +54,7 @@ test.after(async () => {
   server?.close()
   await new Promise((resolve) => fakeApi?.close(resolve))
   delete process.env.SCALVIS_MEMBERSHIP_API
+  delete process.env.SCALVIS_PREVIEW_TEST_PASSWORD
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
 })
 
@@ -100,7 +102,7 @@ test('preview test login sets host-scoped auth cookies via the membership API', 
   assert.equal(loginCalls.length, before + 1)
   assert.deepEqual(loginCalls.at(-1), {
     email: 'tebat50304@clubemp.com',
-    password: 'Scablyapp123@'
+    password: 'ci-mock-preview-pass-01'
   })
   const cookies = headers.getSetCookie()
   assert.ok(cookies.some((c) => c.startsWith('dev-token=access-tebat50304@clubemp.com;') && /Path=\//i.test(c) && /SameSite=Lax/i.test(c)))

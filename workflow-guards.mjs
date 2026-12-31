@@ -1,0 +1,68 @@
+// Network loopback identity, tester allowlist, and PR/deploy verification guards.
+
+export function normalizeTesterList(raw) {
+  if (Array.isArray(raw)) {
+    return [...new Set(raw.map((s) => String(s || '').trim()).filter(Boolean))]
+  }
+  return [...new Set(String(raw || '').split(/[,;\r\n]+/).map((s) => s.trim()).filter(Boolean))]
+}
+
+export function isSocketLoopback(req) {
+  const addr = String(req?.socket?.remoteAddress || '').trim().toLowerCase()
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1'
+}
+
+export function isLocalLoopbackRequest(req, isLocalHostFn) {
+  if (!isSocketLoopback(req)) return false
+  if (req?.headers?.['x-forwarded-for'] || req?.headers?.forwarded) return false
+  return Boolean(isLocalHostFn(req?.headers?.host))
+}
+
+export function isAuthorizedTesterReaction(ev, config) {
+  const ids = normalizeTesterList(config?.testerUserIds).map((s) => s.toLowerCase())
+  const names = normalizeTesterList(config?.testerNames).map((s) => s.toLowerCase().normalize('NFC').replace(/^@/, ''))
+  if (!ids.length && !names.length) return true
+
+  const uid = String(ev?.userId || '').trim().toLowerCase()
+  const member = String(ev?.memberName || '').trim().toLowerCase().normalize('NFC').replace(/^@/, '')
+  if (uid && ids.includes(uid)) return true
+  if (member && names.some((n) => member === n || member.includes(n))) return true
+  return false
+}
+
+export function checkEnsurePrGate({ branch, featureCode = '', tasks = [], normalizeFeatureCodeFn = (s) => String(s || '').trim().toUpperCase(), force = false } = {}) {
+  if (force) return { ok: true, bypassed: true }
+  const fc = normalizeFeatureCodeFn(featureCode)
+  const br = String(branch || '').trim()
+  const matching = (Array.isArray(tasks) ? tasks : []).filter((t) => {
+    if (!t || t.mergedToMain) return false
+    const byBranch = Boolean(br && t.branchName && t.branchName === br)
+    const byFc = Boolean(fc && normalizeFeatureCodeFn(t.featureCode || '') === fc)
+    return byBranch || byFc
+  })
+  if (!matching.length) return { ok: true, noMatchingTasks: true }
+
+  const rework = matching.filter((t) => t.testerStatus === 'rework')
+  if (rework.length) {
+    const codes = rework.map((t) => t.code || t.id)
+    return {
+      ok: false,
+      reason: 'tester_rework',
+      blockedCodes: codes,
+      error: `Từ chối tạo PR: còn task bị tester thả 🔄 yêu cầu làm lại (${codes.join(', ')}).`
+    }
+  }
+
+  const unapproved = matching.filter((t) => !t.testerApproved || t.status !== 'done')
+  if (unapproved.length) {
+    const codes = unapproved.map((t) => t.code || t.id)
+    return {
+      ok: false,
+      reason: 'missing_tester_approval',
+      blockedCodes: codes,
+      error: `Từ chối tạo PR: chỉ giao diện hoặc API không đủ — còn task trên nhánh "${br}" chưa Done & chưa được tester thả ✅ (${codes.join(', ')}).`
+    }
+  }
+
+  return { ok: true, approvedCount: matching.length }
+}

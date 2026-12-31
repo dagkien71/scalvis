@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mjs'
 import { parseCursorUsage, checkCursorQuota, parseOpencodeUsage } from './engine-quota.mjs'
 import { parseIdentity, annotateMessagesForMe, identityRule, appendTurns, formatTranscript, canResume } from './chat-memory.mjs'
+import { recordLesson, deleteLesson, selectRelevantLessons, formatLessonsBlock, readLessonsStore } from './lessons-learned.mjs'
+import { normalizeTesterList, isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate } from './workflow-guards.mjs'
 import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
 import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator, resolveOpencodeCli, buildOpencodeArgs, buildOpencodeEnv, parseOpencodeModels, curateOpencodeModels, createOpencodeTranslator, resolveCodexCli, buildCodexArgs, parseCodexModels, createCodexTranslator } from './agent-cli.mjs'
 import {
@@ -39,10 +41,18 @@ const MAX_ARGV_PROMPT_CHARS = 26000
 const DEFAULT_AGENT_TIMEOUT_MIN = 30
 const SENSITIVE_FILE_RE = /(^|[\\/])(\.env(\.(?!example$|sample$|template$)[^\\/]+)?|[^\\/]*\.(pem|key|p12|pfx|keystore|jks)|id_(rsa|ed25519|ecdsa)[^\\/]*|[^\\/]*credentials[^\\/]*\.json|secrets?\.(json|ya?ml|env|txt))$/i
 
-// Local QA accounts for the embedded membership preview. The list lives only
-// in the SCALVIS toolbar; the membership web source keeps no hardcoded test
-// credentials. Login runs server-side here and sets host-scoped auth cookies.
-const PREVIEW_TEST_PASSWORD = 'Scablyapp123@'
+// Local QA accounts for the embedded membership preview. Passwords are supplied at
+// runtime via SCALVIS_PREVIEW_TEST_PASSWORD, workspace .env, or local user config — never hardcoded in source.
+function resolvePreviewTestPassword(config = null) {
+  const env = previewMembershipEnv()
+  return String(
+    process.env.SCALVIS_PREVIEW_TEST_PASSWORD ||
+    config?.previewTestPassword ||
+    env.SCALVIS_PREVIEW_TEST_PASSWORD ||
+    env.PREVIEW_TEST_PASSWORD ||
+    ''
+  ).trim()
+}
 const PREVIEW_TEST_ACCOUNTS = [
   { role: 'CO', email: 'camtu187zz@gmail.com' },
   { role: 'CO', email: 'testvan187@gmail.com' },
@@ -462,9 +472,14 @@ function publicRemoteAccess(cfg) {
   }
 }
 
-function isAllowedHost(hostHeader) {
+function isAllowedHost(hostHeader, req = null) {
   const h = String(hostHeader || '').toLowerCase()
-  if (h === `127.0.0.1:${activePort}` || h === `localhost:${activePort}`) return true
+  if (h === `127.0.0.1:${activePort}` || h === `localhost:${activePort}`) {
+    if (req && (!isSocketLoopback(req) || req.headers?.['x-forwarded-for'] || req.headers?.forwarded)) {
+      return false
+    }
+    return true
+  }
   if (isRemoteAccessEnabled()) {
     const portSuffix = `:${activePort}`
     if (h.endsWith(portSuffix) && isPrivateOrTailscaleHost(h)) return true
@@ -472,10 +487,15 @@ function isAllowedHost(hostHeader) {
   return false
 }
 
-function isAllowedOrigin(origin) {
+function isAllowedOrigin(origin, req = null) {
   if (!origin) return true
   const o = String(origin).toLowerCase()
-  if (o === `http://127.0.0.1:${activePort}` || o === `http://localhost:${activePort}`) return true
+  if (o === `http://127.0.0.1:${activePort}` || o === `http://localhost:${activePort}`) {
+    if (req && (!isSocketLoopback(req) || req.headers?.['x-forwarded-for'] || req.headers?.forwarded)) {
+      return false
+    }
+    return true
+  }
   if (isRemoteAccessEnabled()) {
     try {
       const u = new URL(o)
@@ -971,6 +991,9 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     stagingVerified: Boolean(task?.stagingVerified || task?.status === 'staging_verified'),
     stagingVerifiedAt: String(task?.stagingVerifiedAt || ''),
     opsNotes: String(task?.opsNotes || ''),
+    commitSha: String(task?.commitSha || '').trim(),
+    developCommitSha: String(task?.developCommitSha || '').trim(),
+    deployedAt: String(task?.deployedAt || '').trim(),
     stackOrder: Number.isFinite(Number(task?.stackOrder)) ? Number(task.stackOrder) : idx + 1,
     stackReason: String(task?.stackReason || ''),
     createdAt: task?.createdAt || new Date().toISOString(),
@@ -1183,6 +1206,87 @@ function autoResolveEscalationsForTask(task) {
   }
 }
 
+async function verifyTaskShippedToDevelop(task, config, options = {}) {
+  if (!task || options.skipGitVerify === true) return { ok: true }
+  if (task.stagingVerified || task.status === 'staging_verified') return { ok: true }
+  const repoPath = String(config?.workspacePath || '').trim()
+  if (!repoPath || !fs.existsSync(repoPath)) return { ok: true }
+
+  if (!options._developFetched && typeof options._setDevelopFetched === 'function') {
+    options._setDevelopFetched()
+    await execAsync('git', ['fetch', 'origin', 'develop'], repoPath).catch(() => { })
+  }
+  const hasDev = await execAsync('git', ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/develop'], repoPath)
+  if (hasDev.code !== 0) return { ok: true }
+
+  if (task.commitSha) {
+    const rev = await execAsync('git', ['rev-parse', '--verify', `${task.commitSha}^{commit}`], repoPath)
+    const fullSha = String(rev.stdout || '').trim() || String(task.commitSha).trim()
+    const anc = await execAsync('git', ['merge-base', '--is-ancestor', fullSha, 'refs/remotes/origin/develop'], repoPath)
+    let onDevelop = anc.code === 0
+    if (!onDevelop && task.developCommitSha) {
+      const devAnc = await execAsync('git', ['merge-base', '--is-ancestor', String(task.developCommitSha), 'refs/remotes/origin/develop'], repoPath)
+      onDevelop = devAnc.code === 0
+    }
+    if (!onDevelop) {
+      const ch = await execAsync('git', ['cherry', 'refs/remotes/origin/develop', fullSha], repoPath)
+      const lines = ch.code === 0 ? String(ch.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : []
+      onDevelop = lines.some((l) => l === `- ${fullSha}`) && !lines.some((l) => l === `+ ${fullSha}`)
+    }
+    if (!onDevelop) {
+      return {
+        ok: false,
+        reason: `Commit của ${task.code} (${String(task.commitSha).slice(0, 7)}) chưa nằm trên origin/develop — chưa thể xác nhận Staging / thả 😇.`
+      }
+    }
+  }
+
+  const targetFiles = Array.isArray(task.targetFiles) ? task.targetFiles.map(String).filter(Boolean) : []
+  if (targetFiles.length > 0) {
+    const st = await execAsync('git', ['status', '--porcelain', '--', ...targetFiles], repoPath)
+    const dirtyTargets = String(st.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+    if (dirtyTargets.length > 0) {
+      return {
+        ok: false,
+        reason: `${task.code} vẫn còn file đang sửa dở local (${targetFiles.slice(0, 3).join(', ')}) chưa commit/push lên develop.`
+      }
+    }
+  }
+
+  const br = String(task.branchName || '').trim()
+  if (br && !/^(main|master|develop|HEAD)$/i.test(br)) {
+    const headBr = await execAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], repoPath)
+    if (String(headBr.stdout || '').trim() === br) {
+      const stBr = await execAsync('git', ['status', '--porcelain'], repoPath)
+      const dirtyCode = String(stBr.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/\.txt$/i.test(l))
+      if (dirtyCode.length > 0) {
+        return {
+          ok: false,
+          reason: `Nhánh "${br}" vẫn còn ${dirtyCode.length} thay đổi local chưa commit/push lên origin/develop.`
+        }
+      }
+    }
+    const brRef = await execAsync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${br}`], repoPath)
+    if (brRef.code === 0) {
+      const pending = await listCommitsMissingOnDevelop(repoPath, `refs/heads/${br}`)
+      if (pending.ok && pending.shas.length > 0) {
+        const nonEmptyShas = []
+        for (const s of pending.shas) {
+          const dt = await execAsync('git', ['diff-tree', '--no-commit-id', '--name-only', '-r', s], repoPath)
+          if (String(dt.stdout || '').trim()) nonEmptyShas.push(s)
+        }
+        if (nonEmptyShas.length > 0) {
+          return {
+            ok: false,
+            reason: `Nhánh "${br}" còn ${nonEmptyShas.length} commit (${nonEmptyShas[0].slice(0, 7)}...) chưa cherry-pick lên origin/develop.`
+          }
+        }
+      }
+    }
+  }
+  return { ok: true }
+}
+
 async function handleDeployWatchAndNotify(req, res) {
   const body = await readBody(req)
   const config = readConfig()
@@ -1223,11 +1327,29 @@ async function handleDeployWatchAndNotify(req, res) {
   const baselineBuildId = baselineProbe.buildId || ''
   send('step', { label: `Baseline staging buildId=${baselineBuildId || '(none)'} tại ${stagingBase}` })
 
+  if (!baselineBuildId && !deployUrl && !deployContact) {
+    send('done', {
+      ok: false,
+      error: `Không đọc được buildId ban đầu từ ${stagingBase} và chưa cấu hình #scalably-deployment — dừng ngay để không chờ vô ích.`
+    })
+    res.end()
+    return
+  }
+
   if (triggerImmediately) {
     triggered = true
     send('step', { label: `Gọi trực tiếp webhook trigger build staging (${config.deployTriggerUrl || 'env'})...` })
     const trig = await triggerDeployBuild(config)
     send('step', { label: trig.ok ? `Trigger build thành công (HTTP ${trig.status}). Đang poll buildId mới...` : `Trigger build lỗi: ${trig.error || trig.status}` })
+    if (!trig.ok && !deployUrl && !deployContact) {
+      send('done', {
+        ok: false,
+        triggerFailed: true,
+        error: `Gọi webhook deploy thất bại (${trig.error || trig.status}) — dừng ngay thay vì chờ timeout.`
+      })
+      res.end()
+      return
+    }
   }
 
   const extractSnowflake = (id) => {
@@ -1310,8 +1432,20 @@ async function handleDeployWatchAndNotify(req, res) {
 
   let reactedCount = 0
   const details = []
+  let watchDevelopFetched = false
+  const watchGitOpts = {
+    skipGitVerify: Boolean(body.skipGitVerify),
+    _developFetched: false,
+    _setDevelopFetched: () => { watchDevelopFetched = true; watchGitOpts._developFetched = true }
+  }
   for (const t of targets) {
     if (clientClosed) break
+    const shipCheck = await verifyTaskShippedToDevelop(t, config, watchGitOpts)
+    if (!shipCheck.ok) {
+      details.push({ code: t.code, ok: false, stage: 'git-develop', reason: shipCheck.reason })
+      send('step', { label: `Bỏ qua ${t.code}: ${shipCheck.reason}` })
+      continue
+    }
     const verifyUrl = t.stagingTestUrl || (t.testPath ? `${stagingBase}${t.testPath}` : stagingBase)
     send('step', { label: `Đang kiểm tra ${t.code} trên ${verifyUrl}...` })
     let stagingOk = true
@@ -1410,10 +1544,24 @@ export async function recoverPendingTasks(options = {}) {
   let deferredQuietHours = 0
   let failedCount = 0
   const details = []
+  const recGitOpts = {
+    skipGitVerify: Boolean(options.skipGitVerify),
+    _developFetched: false,
+    _setDevelopFetched: () => { recGitOpts._developFetched = true }
+  }
 
   for (const t of targets) {
     const verifyUrl = t.stagingTestUrl || (t.testPath ? `${stagingBase}${t.testPath}` : stagingBase)
     let isVerified = Boolean(t.stagingVerified || t.status === 'staging_verified')
+
+    if (!isVerified) {
+      const shipCheck = await verifyTaskShippedToDevelop(t, config, recGitOpts)
+      if (!shipCheck.ok) {
+        failedCount++
+        details.push({ code: t.code, ok: false, stage: 'git-develop', reason: shipCheck.reason })
+        continue
+      }
+    }
 
     // Step 1: Verify staging ONLY if not already verified
     if (!isVerified && headlessHooks?.checkLocalhost) {
@@ -2487,11 +2635,15 @@ export function normalizeAlwaysOnConfig(raw) {
 
 function publicConfig(config) {
   const bot = getDiscordBotConfig(config)
+  const { previewTestPassword: _omitPreviewPw, ...rest } = config || {}
   return {
-    ...config,
+    ...rest,
     alwaysOn: normalizeAlwaysOnConfig(config?.alwaysOn),
     discordBot: { enabled: bot.enabled, hasToken: Boolean(bot.token), tokenHint: maskToken(bot.token) },
-    remoteAccess: publicRemoteAccess(config)
+    remoteAccess: publicRemoteAccess(config),
+    testerUserIds: normalizeTesterList(config?.testerUserIds),
+    testerNames: normalizeTesterList(config?.testerNames),
+    hasPreviewTestPassword: Boolean(resolvePreviewTestPassword(config))
   }
 }
 
@@ -2553,6 +2705,10 @@ function startDiscordBot(config) {
 
 function applyDiscordReactionToTasks(ev) {
   if (!ev || !ev.messageId || !ev.kind || ev.kind === 'other') return { updated: 0, tasks: [] }
+  const cfg = readConfig()
+  if (ev.action === 'add' && (ev.kind === 'check' || ev.kind === 'rework') && !isAuthorizedTesterReaction(ev, cfg)) {
+    return { updated: 0, tasks: [], ignoredReason: 'unauthorized-tester' }
+  }
   const store = readTasksStore()
   const nowIso = new Date().toISOString()
   let changed = false
@@ -2589,6 +2745,15 @@ function applyDiscordReactionToTasks(ev) {
           progress: 35,
           updatedAt: nowIso
         }
+        recordLesson(activeDataDir, {
+          featureCode: t.featureCode,
+          category: t.category,
+          sourceRole: 'TESTER',
+          taskCode: t.code,
+          title: t.title,
+          lesson: patch.testerNotes,
+          targetFiles: t.targetFiles
+        })
       } else if (ev.kind === 'dev_done') {
         if (ev.isInitialSync && t.discordReacted) return t
         patch = {
@@ -2758,8 +2923,11 @@ async function syncTasksDiscordReactions(opts = {}) {
     }
     checked++
     const authorLabel = channelNameById.get(String(parsed.channelId)) || ''
+    const testerAllowConfigured = normalizeTesterList(cfg.testerUserIds).length > 0 || normalizeTesterList(cfg.testerNames).length > 0
+    // When tester names allowlist is set on DMs/channels, verify channel contact name matches allowed tester if source is headless/watcher DM
+    const allowedBySync = !testerAllowConfigured || !parsed.isDm || !authorLabel || isAuthorizedTesterReaction({ memberName: authorLabel }, cfg)
     // Precedence matching team workflow: ✅ wins (final check) -> 🔄 rework -> 😇 waiting
-    if (r.hasCheck) {
+    if (r.hasCheck && allowedBySync) {
       approved++
       if (!t.testerApproved || t.testerStatus !== 'approved' || t.status !== 'done') {
         changed = true
@@ -2774,19 +2942,29 @@ async function syncTasksDiscordReactions(opts = {}) {
           updatedAt: nowIso
         })
       }
-    } else if (r.hasRework) {
+    } else if (r.hasRework && allowedBySync) {
       rework++
       if (t.testerStatus !== 'rework' || t.testerApproved || t.status === 'done') {
         changed = true
+        const notes = authorLabel ? `${authorLabel} thả 🔄 yêu cầu làm lại` : 'Tester thả 🔄 yêu cầu làm lại trên Discord'
         byIdPatch.set(t.id, {
           testerApproved: false,
           testerStatus: 'rework',
           testerCheckedAt: nowIso,
-          testerNotes: authorLabel ? `${authorLabel} thả 🔄 yêu cầu làm lại` : 'Tester thả 🔄 yêu cầu làm lại trên Discord',
+          testerNotes: notes,
           qaVerdict: 'fail',
           status: 'todo',
           progress: 35,
           updatedAt: nowIso
+        })
+        recordLesson(activeDataDir, {
+          featureCode: t.featureCode,
+          category: t.category,
+          sourceRole: 'TESTER',
+          taskCode: t.code,
+          title: t.title,
+          lesson: notes,
+          targetFiles: t.targetFiles
         })
       }
     } else if (r.hasDevDone) {
@@ -3209,6 +3387,10 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
       .map((t) => `- ${t.code} [${t.status}] ${t.title}${(t.screenshotAbsolutePaths || []).length ? ` (Images: ${t.screenshotAbsolutePaths.join(', ')})` : ''}`)
       .join('\n')
     : ''
+  const devLessons = selectRelevantLessons(activeDataDir, { queryText: rawPrompt }, 4)
+  const devLessonsBlock = devLessons.length
+    ? `[BÀI HỌC TỪ LỖI QA/TESTER TRƯỚC ĐÓ — TRÁNH LẶP LẠI]\n${wrapUntrusted('scalvis-lessons', formatLessonsBlock(devLessons))}`
+    : ''
 
   return [
     '[SCALVIS — SCALABLY VIRTUAL INTELLIGENCE SYSTEM CONTEXT]',
@@ -3221,6 +3403,7 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
     figmaLinks ? `Figma:\n${figmaLinks}` : '',
     identityRule(identity),
     cacheSummary ? `[SCALVIS MEMORY — ALREADY READ & CACHED, READ THIS FIRST, DO NOT RE-READ OLD CONTENT]\n${cacheSummary}` : '',
+    devLessonsBlock,
     tasksSummary ? `[CURRENT TASKS BOARD]\n${tasksSummary}` : '',
     historyBlock,
     'STRICT GIT BRANCH RULE (CRITICAL): NEVER code or commit directly on `develop` or `main`! For every task/fix, ALWAYS create or checkout a feature branch branched from latest `origin/main` named after the feature/task (e.g. `feat/feat-004-01-...` or `fix/task-40-...`), commit & push on that feature branch, and ONLY sync to `develop` via cherry-pick/PR (NEVER merge to `main` unless the user explicitly asks). Avoid fontWeight > 500; support EN + JA.',
@@ -3948,6 +4131,18 @@ function buildQaPrompt(config, rawPrompt, qaConversationId, targetTaskId = '', p
   const mdLinks = (config.mdLinks || []).map((m) => `- ${m.title}: ${m.url}`).join('\n')
   const figmaLinks = (config.figmaLinks || []).map((f) => `- ${f.title}: ${f.url}`).join('\n')
 
+  const qaTarget = focused || testingTasks[0] || null
+  const qaLessons = selectRelevantLessons(activeDataDir, {
+    featureCode: qaTarget?.featureCode,
+    category: qaTarget?.category,
+    title: qaTarget?.title,
+    targetFiles: qaTarget?.targetFiles,
+    queryText: rawPrompt
+  }, 4)
+  const qaLessonsBlock = qaLessons.length
+    ? `[BÀI HỌC TỪ LỖI QA/TESTER TRƯỚC ĐÓ — ĐỐI CHIẾU KỸ]\n${wrapUntrusted('scalvis-lessons', formatLessonsBlock(qaLessons))}`
+    : ''
+
   return [
     qaRules,
     escalationRule('QA'),
@@ -3957,6 +4152,7 @@ function buildQaPrompt(config, rawPrompt, qaConversationId, targetTaskId = '', p
     contacts ? `[DISCORD CONTACTS]\n${contacts}` : '',
     mdLinks ? `[MD TOOLS SPECS]\n${mdLinks}` : '',
     figmaLinks ? `[FIGMA LINKS]\n${figmaLinks}` : '',
+    qaLessonsBlock,
     qaQueueText,
     precheckText,
     `[QA REQUEST]\n${rawPrompt}`
@@ -4115,6 +4311,7 @@ export function buildBaPrompt(config, rawPrompt, baConversationId) {
     'You are SCALVIS BA, a dedicated Business Analyst monitoring Discord channels in an ISOLATED context (zero shared memory with Dev or QA).',
     'STRICT RULES:',
     '1. READ-ONLY & STAY IN LANE: NEVER edit/write workspace code, NEVER inspect `scalably-dev-hub` source files or Discord cache folders, and NEVER run Win32/screenshot hacks. Your ONLY tools are `/api/headless/discord`, `/api/headless/md`, `/api/tasks`, and `/api/escalations`.',
+    UNTRUSTED_RULE,
     '2. NOISE FILTER (CRITICAL):',
     '   - Read ONLY NEW / relevant messages. Respect `readRule` and `identityRule` (in multi-person channels, ignore tasks assigned exclusively to other teammates).',
     '   - If messages are casual chat, greetings, acks ("ok", "dạ", "cảm ơn"), or have NO actionable task/bug/design work -> DO NOT create any task! Simply reply briefly: "Không có task mới (chỉ có tin nhắn trao đổi thường)."',
@@ -4135,6 +4332,7 @@ export function buildBaPrompt(config, rawPrompt, baConversationId) {
   if (baConversationId) {
     return [
       `[SCALVIS BA — RESUMED SESSION · Keep all BA rules, noise filter, reply-chain tracing, autonomous execution & UTF-8 ${isWin ? 'PowerShell' : 'curl'} rules active. API base: ${actualBaseUrl}, Token: ${API_TOKEN}]`,
+      UNTRUSTED_RULE,
       compactTasks ? `[OPEN TASKS (${openTasks.length} open, ${doneCount} done — GET /api/tasks if checking done tasks)]\n${compactTasks}` : `[TASKS: 0 open, ${doneCount} done]`,
       `[BA REQUEST]\n${rawPrompt}`
     ].filter(Boolean).join('\n\n')
@@ -5597,6 +5795,26 @@ async function handleGitPush(req, res) {
       }
     }
 
+    // Stamp commit metadata on matching branch tasks so Ops verify knows the code is committed/cherry-picked
+    try {
+      const store = readTasksStore()
+      const taskIdSet = Array.isArray(body.taskIds) && body.taskIds.length ? new Set(body.taskIds.map(String)) : null
+      let touched = false
+      const nowIso = new Date().toISOString()
+      const nextTasks = (store.tasks || []).map((t) => {
+        const matches = taskIdSet ? taskIdSet.has(String(t.id)) : (t.branchName === currentBranch && (t.status === 'testing' || t.qaVerdict === 'pass') && !t.discordReacted)
+        if (!matches) return t
+        touched = true
+        return {
+          ...t,
+          commitSha,
+          ...(cherry.cherrySha ? { developCommitSha: cherry.cherrySha, deployedAt: nowIso } : {}),
+          updatedAt: nowIso
+        }
+      })
+      if (touched) writeTasksStore({ ...store, tasks: nextTasks })
+    } catch { }
+
     send('done', {
       ok: true,
       branch: currentBranch,
@@ -5797,16 +6015,16 @@ async function handleGitCherryPickDevelop(req, res) {
 
 const server = http.createServer(async (req, res) => {
   try {
-    if (!isAllowedHost(req.headers.host)) {
+    if (!isAllowedHost(req.headers.host, req)) {
       return sendJson(res, 421, { error: 'Host not allowed' })
     }
-    if (!isAllowedOrigin(req.headers.origin)) {
+    if (!isAllowedOrigin(req.headers.origin, req)) {
       return sendJson(res, 403, { error: 'Origin not allowed' })
     }
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host}`)
     const pathname = reqUrl.pathname
 
-    const isLocalHostReq = isLocalIpOrHost(req.headers.host)
+    const isLocalHostReq = isLocalLoopbackRequest(req, isLocalIpOrHost)
     if (pathname.startsWith('/api/')) {
       const isMobilePublic =
         (req.method === 'GET' && pathname === '/api/mobile/status') ||
@@ -6283,15 +6501,31 @@ const server = http.createServer(async (req, res) => {
         }
         body.autoToggles = nextAt
       }
+      if (body.testerUserIds !== undefined) body.testerUserIds = normalizeTesterList(body.testerUserIds)
+      if (body.testerNames !== undefined) body.testerNames = normalizeTesterList(body.testerNames)
       const current = readConfig()
+      const nextPreviewPassword = (typeof body.previewTestPassword === 'string' && body.previewTestPassword.trim())
+        ? body.previewTestPassword.trim()
+        : (current.previewTestPassword || undefined)
       const mergedAlwaysOn = body.alwaysOn !== undefined
         ? normalizeAlwaysOnConfig({ ...normalizeAlwaysOnConfig(current.alwaysOn), ...(body.alwaysOn && typeof body.alwaysOn === 'object' ? body.alwaysOn : {}) })
         : normalizeAlwaysOnConfig(current.alwaysOn)
       // The renderer only ever sees a masked discordBot object; the token is managed via /api/discord/bot.
-      const merged = writeConfig({ ...current, ...body, alwaysOn: mergedAlwaysOn, discordBot: current.discordBot, discordWatch: current.discordWatch, remoteAccess: current.remoteAccess })
+      const mergedObj = {
+        ...current,
+        ...body,
+        alwaysOn: mergedAlwaysOn,
+        discordBot: current.discordBot,
+        discordWatch: current.discordWatch,
+        remoteAccess: current.remoteAccess
+      }
+      if (nextPreviewPassword) mergedObj.previewTestPassword = nextPreviewPassword
+      else delete mergedObj.previewTestPassword
+      const merged = writeConfig(mergedObj)
       if (body.alwaysOn !== undefined && headlessHooks?.applyAlwaysOnSettings) {
         try { headlessHooks.applyAlwaysOnSettings(mergedAlwaysOn) } catch { }
       }
+      rescheduleBackgroundRecovery(merged)
       syncDiscordWatchers(merged)
       return sendJson(res, 200, publicConfig(merged))
     }
@@ -6918,22 +7152,46 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // 3. Trigger staging build webhook & wait for new buildId
+      // 3. Trigger staging build webhook & wait for new buildId (fail fast when probe/trigger fails!)
       const stagingBase = String(body.stagingBaseUrl || config.stagingBaseUrl || 'https://test-membership.scalably.com').replace(/\/$/, '')
       const baselineProbe = await fetchStagingBuildId(stagingBase)
       const baselineBuildId = baselineProbe.buildId || ''
+      if (!baselineProbe.ok || !baselineBuildId) {
+        return sendJson(res, 502, {
+          ok: false,
+          stage: 'deploy-probe',
+          branch,
+          pr,
+          prCreated,
+          cherryPickedCount,
+          cherrySha,
+          triggerOk: false,
+          error: `Không đọc được mã buildId ban đầu từ staging (${stagingBase}) — dừng ngay để không chờ 15 phút vô ích.`
+        })
+      }
       const trig = await triggerDeployBuild(config)
+      if (!trig.ok) {
+        return sendJson(res, 502, {
+          ok: false,
+          stage: 'deploy-trigger',
+          branch,
+          pr,
+          prCreated,
+          cherryPickedCount,
+          cherrySha,
+          triggerOk: false,
+          error: `Lệnh trigger deploy staging thất bại (${trig.error || `HTTP ${trig.status || 'ERR'}`}) — dừng ngay thay vì chờ 15 phút.`
+        })
+      }
       const pollMs = Math.max(50, Number(body.pollIntervalMs || 15000))
       const maxWaitMs = Math.max(3000, Number(body.maxWaitMs || 15 * 60 * 1000))
       const t0 = Date.now()
       let newBuildId = ''
       while ((Date.now() - t0) < maxWaitMs) {
-        if (baselineBuildId) {
-          const probe = await fetchStagingBuildId(stagingBase)
-          if (probe.ok && probe.buildId && probe.buildId !== baselineBuildId) {
-            newBuildId = probe.buildId
-            break
-          }
+        const probe = await fetchStagingBuildId(stagingBase)
+        if (probe.ok && probe.buildId && probe.buildId !== baselineBuildId) {
+          newBuildId = probe.buildId
+          break
         }
         await new Promise((r) => setTimeout(r, pollMs))
       }
@@ -6950,6 +7208,29 @@ const server = http.createServer(async (req, res) => {
           error: 'Đã push PR & cherry-pick develop nhưng hết thời gian chờ staging đổi buildId.'
         })
       }
+
+      // Stamp shipped commit metadata on targeted tasks before verifying/marking Done
+      try {
+        const headShaRes = await execAsync('git', ['rev-parse', 'HEAD'], repoPath)
+        const pushedCommitSha = String(headShaRes.stdout || '').trim()
+        const tStore = readTasksStore()
+        const idSet = Array.isArray(body.taskIds) && body.taskIds.length ? new Set(body.taskIds.map(String)) : null
+        let changed = false
+        const nowIso = new Date().toISOString()
+        const nextTasks = (tStore.tasks || []).map((t) => {
+          const match = idSet ? idSet.has(String(t.id)) : (t.branchName === branch && (t.status === 'testing' || t.qaVerdict === 'pass') && !t.discordReacted)
+          if (!match) return t
+          changed = true
+          return {
+            ...t,
+            commitSha: t.commitSha || pushedCommitSha,
+            developCommitSha: cherrySha || t.developCommitSha || '',
+            deployedAt: nowIso,
+            updatedAt: nowIso
+          }
+        })
+        if (changed) writeTasksStore({ ...tStore, tasks: nextTasks })
+      } catch { }
 
       // 4. Verify live staging + react 😇 + mark Done + auto-resolve escalations
       const recovery = await recoverPendingTasks({
@@ -6969,6 +7250,23 @@ const server = http.createServer(async (req, res) => {
         recovery,
         tokensUsed: 0
       })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/lessons') {
+      return sendJson(res, 200, { ok: true, ...readLessonsStore(activeDataDir) })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/lessons') {
+      const body = await readBody(req)
+      const out = recordLesson(activeDataDir, body || {})
+      return sendJson(res, out.saved ? 200 : 400, out)
+    }
+
+    const lessonMatch = pathname.match(/^\/api\/lessons\/([^/]+)$/)
+    if (req.method === 'DELETE' && lessonMatch) {
+      const id = decodeURIComponent(lessonMatch[1])
+      const out = deleteLesson(activeDataDir, id)
+      return sendJson(res, 200, { ok: true, ...out })
     }
 
     if (req.method === 'GET' && pathname === '/api/decision-inbox') {
@@ -7631,6 +7929,9 @@ const server = http.createServer(async (req, res) => {
           ? { stagingVerified: patch.stagingVerified !== undefined ? Boolean(patch.stagingVerified) : true, stagingVerifiedAt: new Date().toISOString() }
           : {}),
         ...(patch.opsNotes !== undefined ? { opsNotes: String(patch.opsNotes) } : {}),
+        ...(patch.commitSha !== undefined ? { commitSha: String(patch.commitSha).trim() } : {}),
+        ...(patch.developCommitSha !== undefined ? { developCommitSha: String(patch.developCommitSha).trim() } : {}),
+        ...(patch.deployedAt !== undefined ? { deployedAt: String(patch.deployedAt).trim() } : {}),
         ...(!circuitTripped && patch.blockedReason !== undefined ? { blockedReason: String(patch.blockedReason) } : {}),
         ...(patch.startDate !== undefined ? { startDate: String(patch.startDate) } : {}),
         ...(!circuitTripped && patch.status && patch.status !== 'blocked' && patch.blockedReason === undefined ? { blockedReason: '' } : {}),
@@ -7644,6 +7945,17 @@ const server = http.createServer(async (req, res) => {
       }
       const saved = writeTasksStore(store)
       const updatedTask = saved.tasks[idx]
+      if (patch.qaVerdict === 'fail' && patch.qaNotes && updatedTask) {
+        recordLesson(activeDataDir, {
+          featureCode: updatedTask.featureCode,
+          category: updatedTask.category,
+          sourceRole: 'QA',
+          taskCode: updatedTask.code,
+          title: updatedTask.title,
+          lesson: patch.qaNotes,
+          targetFiles: updatedTask.targetFiles
+        })
+      }
       const discordUrlChanged = patch.discordUrl !== undefined && String(patch.discordUrl || '').trim() !== String(current.discordUrl || '').trim()
       if (updatedTask && hasDiscordMessagePermalink(updatedTask.discordUrl) && (discordUrlChanged || !updatedTask.discordShotFile)) {
         scheduleDiscordSnapshotInBackground(updatedTask.id, { force: discordUrlChanged })
@@ -7760,6 +8072,16 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: `Refusing to open PR from protected/detached branch "${branch}"` })
       }
       const base = String(body.base || 'main').trim()
+      const gate = checkEnsurePrGate({
+        branch,
+        featureCode: body.featureCode || '',
+        tasks: readTasksStore().tasks || [],
+        normalizeFeatureCodeFn: normalizeFeatureCode,
+        force: body.force === true
+      })
+      if (!gate.ok) {
+        return sendJson(res, 409, { ok: false, blockedByTesterGate: true, ...gate })
+      }
       const pushRes = await execAsync('git', ['push', '-u', 'origin', branch], repoPath)
       if (pushRes.code !== 0) {
         return sendJson(res, 500, { ok: false, error: `git push failed: ${pushRes.stderr || pushRes.stdout}` })
@@ -7827,11 +8149,18 @@ const server = http.createServer(async (req, res) => {
       if (!account) {
         return sendJson(res, 400, { error: 'Not a preview test account.' })
       }
+      const cfg = readConfig()
+      const password = resolvePreviewTestPassword(cfg)
+      if (!password) {
+        return sendJson(res, 400, {
+          error: 'Chưa cấu hình mật khẩu tài khoản Preview (hãy đặt SCALVIS_PREVIEW_TEST_PASSWORD hoặc nhập trong Settings → Git & Deploy).'
+        })
+      }
       try {
         const upstream = await fetch(`${previewMembershipApiBase()}/auth/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: account.email, password: PREVIEW_TEST_PASSWORD })
+          body: JSON.stringify({ email: account.email, password })
         })
         const payload = await upstream.json().catch(() => ({}))
         const data =
@@ -8241,22 +8570,38 @@ export function stopAllChildren() {
 }
 
 let pendingRecoveryInterval = null
+let pendingRecoveryStartupTimer = null
+let backgroundRecoveryAllowed = false
+
+function isAutoBackgroundRecoveryEnabled(config) {
+  const at = config?.autoToggles || {}
+  return Boolean(at.ops || at.autoShip || config?.opsBackgroundRecovery)
+}
+
+function rescheduleBackgroundRecovery(config) {
+  if (pendingRecoveryStartupTimer) { clearTimeout(pendingRecoveryStartupTimer); pendingRecoveryStartupTimer = null }
+  if (pendingRecoveryInterval) { clearInterval(pendingRecoveryInterval); pendingRecoveryInterval = null }
+  if (!backgroundRecoveryAllowed || !headlessHooks?.checkLocalhost) return
+  if (!isAutoBackgroundRecoveryEnabled(config)) return
+  pendingRecoveryStartupTimer = setTimeout(() => { recoverPendingTasks().catch(() => { }) }, 15000)
+  pendingRecoveryStartupTimer.unref?.()
+  pendingRecoveryInterval = setInterval(() => {
+    const cur = readConfig()
+    if (isAutoBackgroundRecoveryEnabled(cur) && !isDiscordQuietHours(cur)) {
+      recoverPendingTasks().catch(() => { })
+    }
+  }, 15 * 60 * 1000)
+  pendingRecoveryInterval.unref?.()
+}
 
 function startRealtimeDiscord(isEphemeralTest = false) {
-  try { startDiscordBot(readConfig()) } catch { }
+  const cfg = readConfig()
+  try { startDiscordBot(cfg) } catch { }
   // Give the main window a head start before spinning up hidden Discord windows.
   setTimeout(() => { try { syncDiscordWatchers(readConfig()) } catch { } }, 4000).unref?.()
-  // Startup + periodic 0-token recovery for tasks verified/passed before app closed or during quiet hours
-  if (!isEphemeralTest && headlessHooks?.checkLocalhost) {
-    setTimeout(() => { recoverPendingTasks().catch(() => { }) }, 15000).unref?.()
-    if (pendingRecoveryInterval) clearInterval(pendingRecoveryInterval)
-    pendingRecoveryInterval = setInterval(() => {
-      if (!isDiscordQuietHours(readConfig())) {
-        recoverPendingTasks().catch(() => { })
-      }
-    }, 15 * 60 * 1000)
-    pendingRecoveryInterval.unref?.()
-  }
+  // Startup + periodic 0-token recovery ONLY runs when OPS or Auto Ship auto-mode is enabled
+  backgroundRecoveryAllowed = !isEphemeralTest
+  rescheduleBackgroundRecovery(cfg)
 }
 
 export function startServer(options = {}) {

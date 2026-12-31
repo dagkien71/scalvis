@@ -94,11 +94,63 @@ function syncPowerSaveBlocker(enabled) {
   }
 }
 
+function powerCfgBackupPath() {
+  return path.join(app.getPath('userData'), 'always-on-powercfg-backup.json')
+}
+
+function parsePowerCfgAcMinutes(stdout) {
+  const m = String(stdout || '').match(/Current AC Power Setting Index:\s*0x([0-9a-f]+)/i)
+  if (!m) return null
+  const secs = parseInt(m[1], 16)
+  if (!Number.isFinite(secs) || secs < 0) return null
+  return Math.round(secs / 60)
+}
+
+function queryAcTimeoutMinutes(subgroupAlias, settingAlias, cb) {
+  execFile('powercfg.exe', ['/query', 'SCHEME_CURRENT', subgroupAlias, settingAlias], { windowsHide: true }, (err, stdout) => {
+    if (err) return cb(null)
+    cb(parsePowerCfgAcMinutes(stdout))
+  })
+}
+
 function syncWindowsSleepSetting(enabled) {
-  if (process.platform !== 'win32' || !enabled) return
+  if (process.platform !== 'win32') return
+  const backupFile = powerCfgBackupPath()
   try {
-    execFile('powercfg.exe', ['/change', 'standby-timeout-ac', '0'], { windowsHide: true }, () => {})
-    execFile('powercfg.exe', ['/change', 'hibernate-timeout-ac', '0'], { windowsHide: true }, () => {})
+    if (enabled) {
+      if (!fs.existsSync(backupFile)) {
+        queryAcTimeoutMinutes('SUB_SLEEP', 'STANDBYIDLE', (standbyMinutes) => {
+          queryAcTimeoutMinutes('SUB_SLEEP', 'HIBERNATEIDLE', (hibernateMinutes) => {
+            try {
+              if (!fs.existsSync(backupFile) && (standbyMinutes !== null || hibernateMinutes !== null)) {
+                fs.mkdirSync(path.dirname(backupFile), { recursive: true })
+                fs.writeFileSync(backupFile, JSON.stringify({
+                  standbyMinutes: standbyMinutes ?? 15,
+                  hibernateMinutes: hibernateMinutes ?? 0,
+                  savedAt: new Date().toISOString()
+                }, null, 2), 'utf8')
+              }
+            } catch { }
+            execFile('powercfg.exe', ['/change', 'standby-timeout-ac', '0'], { windowsHide: true }, () => {})
+            execFile('powercfg.exe', ['/change', 'hibernate-timeout-ac', '0'], { windowsHide: true }, () => {})
+          })
+        })
+        return
+      }
+      execFile('powercfg.exe', ['/change', 'standby-timeout-ac', '0'], { windowsHide: true }, () => {})
+      execFile('powercfg.exe', ['/change', 'hibernate-timeout-ac', '0'], { windowsHide: true }, () => {})
+      return
+    }
+    if (fs.existsSync(backupFile)) {
+      try {
+        const saved = JSON.parse(fs.readFileSync(backupFile, 'utf8'))
+        const standby = Math.max(0, Number(saved?.standbyMinutes ?? 15))
+        const hibernate = Math.max(0, Number(saved?.hibernateMinutes ?? 0))
+        execFile('powercfg.exe', ['/change', 'standby-timeout-ac', String(standby)], { windowsHide: true }, () => {})
+        execFile('powercfg.exe', ['/change', 'hibernate-timeout-ac', String(hibernate)], { windowsHide: true }, () => {})
+        fs.unlinkSync(backupFile)
+      } catch { }
+    }
   } catch { }
 }
 
@@ -215,6 +267,7 @@ function refreshTrayMenu() {
       label: 'Thoát hẳn SCALVIS',
       click: () => {
         writeManualQuitFlag()
+        try { syncWindowsSleepSetting(false) } catch { }
         isQuitting = true
         shutdown()
       }

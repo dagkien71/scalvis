@@ -11757,6 +11757,9 @@
         const res = await apiJson('/api/agy/last-run')
         state.lastRun = res.lastRun || null
         renderContinueAction(state.lastRun)
+        if (res.lastRun?.status === 'interrupted' && $('chkDevAutoWork')?.checked && typeof scheduleAutoDepartmentWorkers === 'function') {
+          scheduleAutoDepartmentWorkers()
+        }
       } catch { }
     }
 
@@ -12572,6 +12575,7 @@
       const runId = `run_${Date.now()}`
       state.runningRunId = runId
       state.lastRunOk = false
+      state.lastDevRunOutcome = null
       setRunningUi(true)
       $('chatInner').querySelectorAll('.continue-note').forEach((el) => el.remove())
 
@@ -12644,6 +12648,11 @@
           done: (d) => {
             const successStatus = !finalResult || finalResult.status === 'SUCCESS'
             state.lastRunOk = Boolean(d?.ok && successStatus && !finalResult?.denied_actions?.length)
+            state.lastDevRunOutcome = {
+              ok: state.lastRunOk,
+              text: fullText,
+              status: finalResult?.status || (d?.ok ? 'DONE' : 'ERR')
+            }
             if (finalResult) {
               const dur = finalResult.duration_seconds ? `${finalResult.duration_seconds.toFixed(1)}s` : ''
               aiMsg.statusEl.textContent = [finalResult.status, dur].filter(Boolean).join(' · ')
@@ -13137,8 +13146,10 @@
                   <div class="field" style="margin:0;"><label>Channel #scalably-deployment URL</label><input id="sDeployChannel" type="url" value="${escapeHtml(cfg.deployChannelUrl || '')}" placeholder="https://discord.com/channels/..." /></div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div class="field" style="margin:0;"><label>${tr('Chờ trigger build (phút)', 'Build trigger wait (min)')}</label><input id="sDeployWait" type="number" min="10" max="60" value="${Number(cfg.deployWaitMinutes || 12)}" /></div>
-                    <div class="field" style="margin:0;"><label>${tr('Auto Ship (số task PASS)', 'Auto Ship (QA PASS batch)')}</label><input id="sAutoShipBatchSize" type="number" min="1" max="20" value="${Number(cfg.autoShipBatchSize || 3)}" /></div>
+                    <div class="field" style="margin:0;"><label>${tr('Auto Ship (số task PASS)', 'Auto Ship (QA PASS batch)')}</label><input id="sAutoShipBatchSize" type="number" min="1" max="20" value="${Number(cfg.autoShipBatchSize || 1)}" /></div>
                   </div>
+                  <div class="field" style="margin:0;"><label>${tr('Tester được phép duyệt ✅ / 🔄 (tên hoặc Discord ID, cách nhau dấu phẩy)', 'Allowed Testers for ✅ / 🔄 (names or Discord IDs, comma-separated)')}</label><input id="sTesterNames" type="text" value="${escapeHtml((cfg.testerNames || []).join(', '))}" placeholder="Chị Vân, van (để trống = cho phép từ kênh liên hệ)" /></div>
+                  <div class="field" style="margin:0;"><label>${tr('Mật khẩu Quick-Login Staging (lưu local, không đẩy Git)', 'Preview Quick-Login Password (local only)')}</label><input id="sPreviewTestPassword" type="password" value="" placeholder="${cfg.hasPreviewTestPassword ? 'Đã lưu local (nhập để đổi)' : 'Để trống nếu dùng biến môi trường SCALVIS_PREVIEW_TEST_PASSWORD'}" /></div>
                   <div class="field" style="margin:0;"><label>Staging Base URL</label><input id="sStagingBase" type="url" value="${escapeHtml(cfg.stagingBaseUrl || 'https://test-membership.scalably.com')}" /></div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div class="field" style="margin:0;"><label>${tr('Giờ thả icon Discord (Bắt đầu)', 'Discord React Hours (Start)')}</label><input id="sOpsReactStart" type="time" value="${escapeHtml(cfg.opsReactStart || '09:00')}" /></div>
@@ -13211,8 +13222,10 @@
               autoSwitchCli: $('sAutoSwitchCli').checked,
               deployChannelUrl: $('sDeployChannel').value.trim(),
               deployWaitMinutes: Math.max(10, Math.min(60, Number($('sDeployWait').value || 12))),
-            autoShipBatchSize: Math.max(1, Math.min(20, Number($('sAutoShipBatchSize')?.value || 3))),
+              autoShipBatchSize: Math.max(1, Math.min(20, Number($('sAutoShipBatchSize')?.value || 1))),
               autoShipCheckMain: Boolean($('sAutoShipCheckMain')?.checked),
+              testerNames: ($('sTesterNames')?.value || '').trim(),
+              ...((($('sPreviewTestPassword')?.value || '').trim()) ? { previewTestPassword: $('sPreviewTestPassword').value.trim() } : {}),
               stagingBaseUrl: $('sStagingBase').value.trim() || 'https://test-membership.scalably.com',
               opsReactStart: $('sOpsReactStart')?.value || cfg.opsReactStart || '09:00',
               opsReactEnd: $('sOpsReactEnd')?.value || cfg.opsReactEnd || '18:29',
@@ -14126,7 +14139,7 @@
       return parts.filter(Boolean).join('\n\n')
     }
 
-    async function ensureTaskGitBranch(task) {
+    async function ensureTaskGitBranch(task, opts = {}) {
       const targetBr = String(task?.branchName || '').trim()
       if (!targetBr || /^(main|master|develop|HEAD)$/i.test(targetBr)) return { ok: true, skipped: true }
       if (!state.git?.branch) {
@@ -14143,17 +14156,23 @@
         const data = await res.json().catch(() => ({}))
         if (res.status === 409 && data.dirty) {
           const list = (data.dirtyFiles || []).slice(0, 8).map((f) => `• ${f}`).join('\n')
-          alert(tr(
+          const msg = tr(
             `Không thể tự chuyển từ nhánh "${curBr}" sang "${targetBr}" vì đang có ${data.dirtyFiles?.length || ''} file sửa dở chưa commit:\n\n${list}\n\nHãy commit hoặc stash trên nhánh "${curBr}" trước để tránh lẫn code giữa 2 nhánh.`,
             `Cannot switch from "${curBr}" to "${targetBr}" because there are uncommitted changes:\n\n${list}\n\nCommit or stash changes on "${curBr}" first to prevent mixing branches.`
-          ))
-          return { ok: false, dirty: true }
+          )
+          if (!opts.silent) alert(msg)
+          return { ok: false, dirty: true, dirtyFiles: data.dirtyFiles || [], error: msg }
         }
         if (data.ok) {
           await refreshGitStatus()
           return { ok: true, switched: true, branch: data.branch || targetBr }
         }
-      } catch { }
+        if (res.status >= 400 && !data.ok) {
+          return { ok: false, error: data.error || `Không thể chuyển sang nhánh ${targetBr}` }
+        }
+      } catch (err) {
+        if (opts.silent) return { ok: false, error: err?.message || `Lỗi kiểm tra nhánh ${targetBr}` }
+      }
       return { ok: true }
     }
 
@@ -16614,7 +16633,7 @@
     }
 
     function formatIncomingDiscordBatchForBa(msgs) {
-      return (msgs || []).map((m, idx) => {
+      const raw = (msgs || []).map((m, idx) => {
         const lines = [
           `[Tin #${idx + 1}] Người gửi: ${m.author || 'Unknown'}${m.time ? ` (${m.time})` : ''}`,
           m.messageUrl ? `- messageUrl: ${m.messageUrl}` : '',
@@ -16624,6 +16643,8 @@
         ].filter(Boolean)
         return lines.join('\n')
       }).join('\n\n')
+      const safe = raw.replace(/<\/?untrusted_data[^>]*>/gi, '')
+      return `<untrusted_data source="discord-batch">\n${safe}\n</untrusted_data>`
     }
 
     function triggerBaForDiscordContact(contactId, contactName = '', incomingMsgs = null) {
@@ -17826,7 +17847,7 @@
       const readyToShip = tasks.filter((t) => t.status === 'testing' && t.qaVerdict === 'pass' && !t.discordReacted)
       if (!readyToShip.length) return
 
-      const batchSize = Math.max(1, Number(state.config?.autoShipBatchSize || 3))
+      const batchSize = Math.max(1, Number(state.config?.autoShipBatchSize || 1))
       const hasPendingWork = tasks.some((t) =>
         t.status === 'todo' ||
         (t.status === 'in_progress' && t.qaVerdict === 'fail' && (state.autoFixAttempts[t.id] || 0) < 2)
@@ -17871,8 +17892,12 @@
         return
       }
 
-      // Case A: Gom đủ batchSize task 100% PASS cùng nhánh (hoặc hết task đang chờ / force) rồi tự đẩy code
-      if (!force && branchMatchedReady.length < batchSize && hasPendingWork) return
+      // Case A: Gom đủ batchSize task 100% PASS cùng nhánh (nếu còn task todo khác cùng nhánh) hoặc đẩy ngay để nhường nhánh cho Feature tiếp theo
+      const hasSameBranchPending = tasks.some((t) =>
+        (!t.branchName || t.branchName === currentBranch) &&
+        (t.status === 'todo' || (t.status === 'in_progress' && t.qaVerdict === 'fail' && (state.autoFixAttempts[t.id] || 0) < 2))
+      )
+      if (!force && branchMatchedReady.length < batchSize && hasPendingWork && hasSameBranchPending) return
 
       const batchSig = `${currentBranch}:${branchMatchedReady.map((t) => t.id).sort().join(',')}:${changedFiles.length}`
       if (!force && state.lastAutoShipSig === batchSig) return
@@ -17959,12 +17984,14 @@
 
     function scheduleAutoDepartmentWorkers() {
       clearTimeout(autoDeptTimer)
+      state.autoResumeAttempts = state.autoResumeAttempts || {}
       autoDeptTimer = setTimeout(() => {
         const tasks = state.tasksStore?.tasks || []
         if ($('chkDevAutoWork')?.checked && !state.runningRunId && !state.stackAutoRunning && !state.baRunningRunId) {
           const hasWork = tasks.some((t) =>
             t.status === 'todo' ||
-            (t.status === 'in_progress' && t.qaVerdict === 'fail' && (state.autoFixAttempts[t.id] || 0) < 2)
+            (t.status === 'in_progress' && t.qaVerdict === 'fail' && (state.autoFixAttempts[t.id] || 0) < 2) ||
+            (t.status === 'in_progress' && t.qaVerdict !== 'fail' && (state.autoResumeAttempts[t.id] || 0) < 2)
           )
           if (hasWork) {
             runAllTaskStack({ includeQaFailed: true, silentNoQueue: true, keepTab: true })
@@ -18299,6 +18326,7 @@
         if (!opts.silentNoQueue) alert('SCALVIS đang chạy một tác vụ khác. Vui lòng đợi xong hoặc bấm Stop trước.')
         return
       }
+      state.autoResumeAttempts = state.autoResumeAttempts || {}
       const allowedStatuses = opts.includeQaFailed
         ? ['todo', 'in_progress']
         : (opts.onlyTodo ? ['todo'] : ['todo', 'in_progress'])
@@ -18308,6 +18336,9 @@
             if (t.status === 'todo') return true
             if (t.status === 'in_progress' && t.qaVerdict === 'fail') {
               return (state.autoFixAttempts[t.id] || 0) < 2
+            }
+            if (t.status === 'in_progress' && t.qaVerdict !== 'fail') {
+              return (state.autoResumeAttempts[t.id] || 0) < 2
             }
             return false
           }
@@ -18330,13 +18361,21 @@
         for (let i = 0; i < queue.length; i++) {
           if (state.stackAutoStopRequested) break
           const latest = (state.tasksStore?.tasks || []).find((x) => x.id === queue[i].id) || queue[i]
-          if (latest.status === 'testing' || latest.status === 'done') {
+          if (latest.status === 'testing' || latest.status === 'done' || latest.status === 'blocked') {
             completed++
             continue
           }
+          const brCheck = await ensureTaskGitBranch(latest, { silent: Boolean(opts.silentNoQueue) })
+          if (!brCheck.ok) {
+            appendMessage('ai', 'SCALVIS · Auto Stack', `🛡️ **Dừng hàng đợi trước ${latest.code}**: ${brCheck.error || 'Chưa chuyển được sang đúng nhánh tính năng.'}`, true)
+            break
+          }
           updateRunAllButtonsUi(`■ Dừng (${i + 1}/${queue.length} · ${latest.code})`)
+          const wasInterrupted = latest.status === 'in_progress' && latest.qaVerdict !== 'fail'
           if (latest.status === 'in_progress' && latest.qaVerdict === 'fail') {
             state.autoFixAttempts[latest.id] = (state.autoFixAttempts[latest.id] || 0) + 1
+          } else if (wasInterrupted) {
+            state.autoResumeAttempts[latest.id] = (state.autoResumeAttempts[latest.id] || 0) + 1
           }
           if (latest.status === 'todo') {
             try {
@@ -18348,8 +18387,15 @@
             } catch { }
           }
 
+          const preGit = await apiJson('/api/git/status').catch(() => null)
+          const preHead = String(preGit?.recentCommits?.[0]?.hash || '')
+          const preFilesSig = (preGit?.files || []).map((f) => `${f.code}:${f.path}`).sort().join('|')
+          const taskPrompt = wasInterrupted
+            ? `[TIẾP TỤC TASK ĐANG LÀM DỞ (${state.autoResumeAttempts[latest.id]}/2)] Task này từng bị ngắt giữa chừng ở trạng thái \`in_progress\`. Kiểm tra \`git status\` / \`git diff\` xem phần nào đã làm rồi và hoàn tất phần còn lại.\n\n${buildTaskPrompt(latest)}`
+            : buildTaskPrompt(latest)
+
           const ok = await runAgyPrompt(
-            buildTaskPrompt(latest),
+            taskPrompt,
             `Task · ${latest.code} (${i + 1}/${queue.length})`,
             null,
             '',
@@ -18363,14 +18409,29 @@
           }
 
           const after = (state.tasksStore?.tasks || []).find((x) => x.id === latest.id)
+          if (after && after.status === 'blocked') {
+            appendMessage('ai', 'SCALVIS · Auto Stack', `⏸️ **${latest.code}** đang ở trạng thái **Blocked** — chuyển sang bước kiểm tra tiếp theo.`, true)
+            break
+          }
           if (after && (after.status === 'todo' || after.status === 'in_progress')) {
-            try {
-              const r = await apiJson(`/api/tasks/${encodeURIComponent(after.id)}`, {
-                method: 'PATCH',
-                body: JSON.stringify({ status: 'testing' })
-              })
-              if (r.store) { state.tasksStore = r.store; renderTasksBoard() }
-            } catch { }
+            const outcomeText = String(state.lastDevRunOutcome?.text || '')
+            const postGit = await apiJson('/api/git/status').catch(() => null)
+            const postHead = String(postGit?.recentCommits?.[0]?.hash || '')
+            const postFilesSig = (postGit?.files || []).map((f) => `${f.code}:${f.path}`).sort().join('|')
+            const hasCodeDelta = Boolean((postHead && postHead !== preHead) || (postFilesSig && postFilesSig !== preFilesSig))
+            const agentStoppedOrAsked = /(?:^|\n)\s*CHỜ\s*[:：]|cần xác nhận|không thể thực hiện|chưa thể làm|bỏ qua task/i.test(outcomeText)
+            if (hasCodeDelta && !agentStoppedOrAsked && outcomeText.trim().length > 0) {
+              try {
+                const r = await apiJson(`/api/tasks/${encodeURIComponent(after.id)}`, {
+                  method: 'PATCH',
+                  body: JSON.stringify({ status: 'testing' })
+                })
+                if (r.store) { state.tasksStore = r.store; renderTasksBoard() }
+              } catch { }
+            } else {
+              appendMessage('ai', 'SCALVIS · Auto Stack', `⚠️ **${latest.code} chưa tự chuyển sang Testing** (${agentStoppedOrAsked ? 'agent dừng chờ/cảnh báo' : 'chưa ghi nhận thay đổi code mới trên git'}) — giữ nguyên trạng thái \`${after.status}\` để không đẩy sang QA vô ích.`, true)
+              break
+            }
           }
           completed++
         }
