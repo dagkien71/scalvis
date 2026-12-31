@@ -12,7 +12,7 @@ const { startServer, stopAllChildren, buildBaPrompt, recoverPendingTasks } = awa
 const { isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate, checkTaskPatchStateMachine } = await import('../workflow-guards.mjs')
 const { recordLesson, selectRelevantLessons, formatLessonsBlock } = await import('../lessons-learned.mjs')
 const { computeKpiScorecard, formatKpiMarkdown } = await import('../kpi-scorecard.mjs')
-const { classifyBaMessageContext, computeOrchestratorPlan } = await import('../orchestrator.mjs')
+const { classifyBaMessageContext, computeOrchestratorPlan, markDesktopHeartbeat, isDesktopHeartbeatFresh, getDesktopHeartbeatAgeMs, clearDesktopHeartbeat } = await import('../orchestrator.mjs')
 const { fetchMessageReactions } = await import('../discord-bot.mjs')
 
 const active = []
@@ -565,4 +565,117 @@ test('BA Confidence Gate traces reply parents ("sửa giúp chị chỗ này") i
   ])
   assert.match(outBatch, /PHẢI đọc đủ tin gốc \(replyToUrl\)/)
   assert.match(outBatch, /Tin ngắn đứng một mình chưa rõ/)
+})
+
+// ── 9. Headless Backend Auto-Worker Daemon & Desktop Heartbeat Mutex ──
+test('Backend Auto-Worker respects Desktop heartbeat, backendAutoLoop flag, and dispatches priority order in dryRun', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-bg-orch-'))
+
+  // Unit heartbeat TTL behavior
+  clearDesktopHeartbeat(root)
+  assert.equal(isDesktopHeartbeatFresh(root, 100000, 45000), false)
+  markDesktopHeartbeat(root, 100000)
+  assert.equal(getDesktopHeartbeatAgeMs(root, 120000), 20000)
+  assert.equal(isDesktopHeartbeatFresh(root, 120000, 45000), true)
+  assert.equal(isDesktopHeartbeatFresh(root, 160000, 45000), false)
+  clearDesktopHeartbeat(root)
+
+  const srv = await startServer({ port: 0, userDataDir: root })
+  active.push({ server: srv.server, dir: root })
+  const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
+  const tok = rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  const h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': tok }
+
+  // Seed a testing task + todo task and enable dev/qa toggles
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/config', method: 'POST', headers: h,
+    body: { autoToggles: { dev: true, qa: true }, backendAutoLoop: true }
+  })
+  const tDev = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'AUTO-1', title: 'Todo item for headless worker', status: 'todo' }
+  })
+  const tQa = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'AUTO-2', title: 'Testing item ready for QA', status: 'testing' }
+  })
+  assert.equal(tDev.status, 200)
+  assert.equal(tQa.status, 200)
+
+  // With no Desktop heartbeat -> tick dryRun picks QA testing task first (priority 1)
+  const tickNoHb = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/tick', method: 'POST', headers: h,
+    body: { dryRun: true }
+  })
+  assert.equal(tickNoHb.status, 200)
+  assert.equal(tickNoHb.json.action, 'would_dispatch')
+  assert.equal(tickNoHb.json.role, 'qa')
+  assert.equal(tickNoHb.json.taskCode, 'AUTO-2')
+
+  // Desktop renderer sends heartbeat -> non-forced tick defers to Desktop UI
+  const hbRes = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/heartbeat', method: 'POST', headers: h,
+    body: {}
+  })
+  assert.equal(hbRes.status, 200)
+  assert.equal(hbRes.json.desktopActive, true)
+
+  const tickDeferred = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/tick', method: 'POST', headers: h,
+    body: { dryRun: true }
+  })
+  assert.equal(tickDeferred.status, 200)
+  assert.equal(tickDeferred.json.action, 'deferred_to_desktop')
+
+  // Force tick still works even with active heartbeat
+  const tickForced = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/tick', method: 'POST', headers: h,
+    body: { force: true, dryRun: true }
+  })
+  assert.equal(tickForced.status, 200)
+  assert.equal(tickForced.json.action, 'would_dispatch')
+  assert.equal(tickForced.json.role, 'qa')
+
+  // Disabling backendAutoLoop disables non-forced tick
+  clearDesktopHeartbeat(root)
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/config', method: 'POST', headers: h,
+    body: { backendAutoLoop: false }
+  })
+  const tickDisabled = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/tick', method: 'POST', headers: h,
+    body: { dryRun: true }
+  })
+  assert.equal(tickDisabled.status, 200)
+  assert.equal(tickDisabled.json.action, 'disabled')
+})
+
+// ── 10. Desktop + Mobile /m Parity, Valid Inline JS, Voice/Notify & KPI/Lessons UI ──
+test('Desktop & Mobile /m UI pass syntax check and stay synced on batchSize=1, testerNames, auto-ship, KPI, lessons, mic & notify', () => {
+  for (const rel of ['public/index.html', 'public/m/index.html']) {
+    const html = fs.readFileSync(path.join(process.cwd(), rel), 'utf8')
+    const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).filter((s) => s.trim())
+    assert.ok(scripts.length >= 1, `${rel} should have inline script`)
+    scripts.forEach((s, i) => assert.doesNotThrow(() => new vm.Script(s, { filename: `${rel}#${i}` })))
+  }
+
+  const mobHtml = fs.readFileSync(path.join(process.cwd(), 'public', 'm', 'index.html'), 'utf8')
+  assert.doesNotMatch(mobHtml, /autoShipBatchSize\s*\|\|\s*3\b/, 'Mobile autoShipBatchSize default must match Desktop (1, not 3)')
+  assert.match(mobHtml, /autoShipBatchSize\s*\|\|\s*1/)
+  assert.match(mobHtml, /id="dTesterNames"/)
+  assert.match(mobHtml, /id="dPreviewPw"/)
+  assert.match(mobHtml, /id="gAutoShipOneTap"/)
+  assert.match(mobHtml, /\/api\/ops\/auto-ship-pipeline/)
+  assert.match(mobHtml, /function\s+openKpiAndLessonsSheet/)
+  assert.match(mobHtml, /id="btnMic"/)
+  assert.match(mobHtml, /id="sTtsToggle"/)
+  assert.match(mobHtml, /id="sNotifyToggle"/)
+  assert.match(mobHtml, /swRow\('apBackendLoop'/)
+
+  const deskHtml = fs.readFileSync(path.join(process.cwd(), 'public', 'index.html'), 'utf8')
+  assert.match(deskHtml, /function\s+openKpiAndLessonsModal/)
+  assert.match(deskHtml, /id="btnPmKpiLessons"/)
+  assert.match(deskHtml, /id="pmKpiFirstPass"/)
+  assert.match(deskHtml, /sBackendAutoLoop/)
+  assert.match(deskHtml, /\/api\/orchestrator\/heartbeat/)
 })

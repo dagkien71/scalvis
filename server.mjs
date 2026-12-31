@@ -11,7 +11,7 @@ import { parseCursorUsage, checkCursorQuota, parseOpencodeUsage } from './engine
 import { parseIdentity, annotateMessagesForMe, identityRule, appendTurns, formatTranscript, canResume } from './chat-memory.mjs'
 import { recordLesson, deleteLesson, selectRelevantLessons, formatLessonsBlock, readLessonsStore } from './lessons-learned.mjs'
 import { computeKpiScorecard, formatKpiMarkdown } from './kpi-scorecard.mjs'
-import { readOrchestratorState, recordOrchestratorAttempt, resetOrchestratorAttempts, computeOrchestratorPlan, classifyBaMessageContext } from './orchestrator.mjs'
+import { readOrchestratorState, recordOrchestratorAttempt, resetOrchestratorAttempts, computeOrchestratorPlan, classifyBaMessageContext, markDesktopHeartbeat, clearDesktopHeartbeat, getDesktopHeartbeatAgeMs, isDesktopHeartbeatFresh } from './orchestrator.mjs'
 import { normalizeTesterList, isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate, checkTaskPatchStateMachine } from './workflow-guards.mjs'
 import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
 import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator, resolveOpencodeCli, buildOpencodeArgs, buildOpencodeEnv, parseOpencodeModels, curateOpencodeModels, createOpencodeTranslator, resolveCodexCli, buildCodexArgs, parseCodexModels, createCodexTranslator } from './agent-cli.mjs'
@@ -2665,7 +2665,9 @@ function publicConfig(config) {
     remoteAccess: publicRemoteAccess(config),
     testerUserIds: normalizeTesterList(config?.testerUserIds),
     testerNames: normalizeTesterList(config?.testerNames),
-    hasPreviewTestPassword: Boolean(resolvePreviewTestPassword(config))
+    hasPreviewTestPassword: Boolean(resolvePreviewTestPassword(config)),
+    backendAutoLoop: config?.backendAutoLoop !== false,
+    desktopHeartbeatActive: isDesktopHeartbeatFresh(activeDataDir)
   }
 }
 
@@ -3741,6 +3743,254 @@ function interAgentRule(fromRole = 'QA') {
     `- For heavy multi-task implementation orders (e.g. "implement 5 tasks"), update task statuses via PATCH /api/tasks/:id first so the target department queue picks them up cleanly, then send a short summary via /api/agents/message.`,
     `- Whenever the user asks you to tell/handoff/ask PM, Dev, QA, BA, or OPS, call POST /api/agents/message directly instead of asking the user to copy-paste!`
   ].join('\n')
+}
+
+async function executeHeadlessRoleTurn({ role = 'dev', prompt = '', headerLabel = '', taskId = '', allowTools = true } = {}) {
+  const roleKey = ['pm', 'ba', 'dev', 'qa', 'ops'].includes(String(role || '').toLowerCase())
+    ? String(role).toLowerCase()
+    : 'dev'
+  const roleUpper = roleKey.toUpperCase()
+  const rawPrompt = String(prompt || '').trim()
+  if (!rawPrompt) return { ok: false, action: 'invalid', reason: 'prompt is required' }
+  if (isRoleBusy(roleKey)) return { ok: false, action: 'role_busy', role: roleKey, reason: `${roleUpper} đang bận` }
+
+  let cfg = readConfig()
+  const agyExe = resolveAgyExe(cfg.agyExePath)
+  const missing = agentMissingError(cfg, agyExe)
+  if (missing) return { ok: false, action: 'cli_missing', role: roleKey, error: missing }
+
+  const cwd = cfg.workspacePath && fs.existsSync(cfg.workspacePath) ? cfg.workspacePath : os.homedir()
+  let engine = normalizeEngine(cfg.agentEngine)
+  let model = defaultModelFor(cfg)
+  const quotaCheck = preflightModelQuota(cfg, model)
+  if (!quotaCheck.ok) {
+    const fb = cfg.autoSwitchCli !== false ? findFallbackEngine(cfg, engine) : null
+    if (fb) {
+      cfg = writeConfig({ ...cfg, agentEngine: fb.engine })
+      engine = fb.engine
+      model = fb.model
+    } else {
+      return { ok: false, action: 'quota_exhausted', role: roleKey, error: quotaCheck.message }
+    }
+  }
+
+  // Zero-token QA precheck short-circuit before spawning LLM
+  const targetTaskId = String(taskId || '').trim()
+  let qaPrecheckText = ''
+  if (roleKey === 'qa' && targetTaskId) {
+    const pre = await runQaPrecheck(cfg, targetTaskId).catch(() => ({ text: '', failed: false, failureSummary: '' }))
+    qaPrecheckText = pre.text || ''
+    if (pre.failed) {
+      const store = readTasksStore()
+      const idx = (store.tasks || []).findIndex((t) => t.id === targetTaskId)
+      if (idx >= 0) {
+        store.tasks[idx] = {
+          ...store.tasks[idx],
+          status: 'in_progress',
+          qaVerdict: 'fail',
+          qaNotes: `[AUTO-PRECHECK FAIL · 0 tokens]\n${pre.failureSummary}`,
+          updatedAt: new Date().toISOString()
+        }
+        writeTasksStore(store)
+        broadcastSync('tasks', store)
+      }
+      return { ok: false, action: 'short_circuited_precheck', role: 'qa', taskId: targetTaskId, tokensUsed: 0, error: pre.failureSummary }
+    }
+  }
+
+  let convId = ''
+  let effectivePrompt = rawPrompt
+  const historyFile = roleKey === 'dev' ? path.join(activeDataDir, 'chat-history.json') : roleHistoryPath(roleKey)
+  if (roleKey === 'dev') {
+    const tr = readTranscript()
+    convId = tr.session?.conversationId && canResume(tr.session, { conversationId: tr.session.conversationId, engine, model })
+      ? tr.session.conversationId
+      : ''
+    effectivePrompt = buildScalablyPrompt(cfg, rawPrompt, convId, tr.turns)
+  } else {
+    const sess = readRoleSession(roleKey)
+    convId = sess?.conversationId && canResume(sess, { conversationId: sess.conversationId, engine, model })
+      ? sess.conversationId
+      : ''
+    effectivePrompt = roleKey === 'qa'
+      ? buildQaPrompt(cfg, rawPrompt, convId, targetTaskId, qaPrecheckText)
+      : roleKey === 'ops'
+        ? buildOpsPrompt(cfg, rawPrompt, convId, targetTaskId)
+        : roleKey === 'ba'
+          ? buildBaPrompt(cfg, rawPrompt, convId)
+          : buildPmPrompt(cfg, rawPrompt, convId)
+  }
+
+  const runId = `auto_bg_${roleKey}_${Date.now()}`
+  const timeoutMs = getAgentTimeoutMs(cfg)
+  if (roleKey === 'dev') {
+    writeLastRun({
+      runId,
+      label: headerLabel || 'Auto-Worker (Background)',
+      prompt: rawPrompt.slice(0, 20000),
+      model,
+      mode: 'auto',
+      engine,
+      cwd,
+      conversationId: convId,
+      startedAt: new Date().toISOString(),
+      status: 'running'
+    })
+  }
+
+  markRoleRunStart(roleKey, runId)
+  let aiRes
+  try {
+    aiRes = await runAgyTextPrompt({
+      agyExe,
+      cwd,
+      prompt: effectivePrompt,
+      model,
+      conversationId: convId,
+      runId,
+      allowTools,
+      timeoutMs
+    })
+  } finally {
+    markRoleRunEnd(roleKey, runId)
+  }
+
+  const rawReply = String(aiRes?.text || '').trim()
+  const ok = aiRes?.code === 0 && !aiRes?.quota && !aiRes?.timedOut && Boolean(rawReply)
+  const errReason = aiRes?.quota?.message
+    || (aiRes?.timedOut ? `SCALVIS ${roleUpper} vượt quá thời gian chờ (${Math.round(timeoutMs / 1000)}s).` : '')
+    || aiRes?.error
+    || (!rawReply ? `SCALVIS ${roleUpper} không trả về nội dung (code ${aiRes?.code ?? 1}).` : '')
+  const replyText = rawReply || `⚠️ ${errReason}`
+  const nextConvId = aiRes?.conversationId || convId || ''
+  const savedAt = new Date().toISOString()
+
+  try {
+    let prev = { html: '', chips: [], conversationId: nextConvId }
+    try { prev = { ...prev, ...JSON.parse(fs.readFileSync(historyFile, 'utf8')) } } catch { }
+    const titleLabel = escHtmlSync(headerLabel || `SCALVIS Auto · ${roleUpper}`)
+    const uCard = `<div class="msg-card msg-user" data-origin="backend_auto" data-ts="${savedAt}"><div class="msg-meta"><span>${titleLabel}</span></div><div class="msg-body">${escHtmlSync(rawPrompt).replace(/\n/g, '<br/>')}</div></div>`
+    const aCard = `<div class="msg-card msg-ai" data-origin="backend_auto" data-ts="${savedAt}"><div class="msg-meta"><span>SCALVIS ${roleUpper}</span><span class="msg-status">${ok ? 'DONE' : 'ERR'}</span></div><div class="msg-body">${escHtmlSync(replyText).replace(/\n/g, '<br/>')}</div></div>`
+    writeJsonAtomic(historyFile, {
+      ...prev,
+      html: trimStoredHistoryHtml(`${prev.html || ''}${uCard}${aCard}`),
+      conversationId: nextConvId || prev.conversationId || '',
+      ...(roleKey !== 'dev' && nextConvId ? { session: { conversationId: nextConvId, engine, model } } : {}),
+      savedAt
+    })
+  } catch { }
+
+  if (roleKey === 'dev') {
+    try {
+      const tr = readTranscript()
+      writeTranscript({
+        ...appendTurns(tr, [
+          { role: 'user', text: rawPrompt, engine, model },
+          { role: 'assistant', text: replyText, engine, model }
+        ]),
+        session: nextConvId ? { conversationId: nextConvId, engine, model } : tr.session
+      })
+      patchLastRun(runId, {
+        status: ok ? 'done' : 'interrupted',
+        code: aiRes?.code ?? 1,
+        conversationId: nextConvId,
+        error: ok ? '' : errReason,
+        finishedAt: savedAt
+      })
+    } catch { }
+  }
+
+  broadcastSync('chat_history', { role: roleKey, origin: 'backend_auto', savedAt })
+  broadcastSync('tasks', readTasksStore())
+  return {
+    ok,
+    action: ok ? 'dispatched' : 'failed',
+    role: roleKey,
+    taskId: targetTaskId,
+    error: ok ? '' : errReason,
+    conversationId: nextConvId
+  }
+}
+
+async function runBackendOrchestratorTick({ force = false, dryRun = false } = {}) {
+  const config = readConfig()
+  const tasks = readTasksStore().tasks || []
+  const orchestratorState = readOrchestratorState(activeDataDir)
+  const busyByRole = getLiveAgentsSnapshot().roles
+  const plan = computeOrchestratorPlan({ tasks, config, busyByRole, orchestratorState })
+  const desktopActive = isDesktopHeartbeatFresh(activeDataDir)
+
+  if (!force && config.backendAutoLoop === false) {
+    return { ok: true, action: 'disabled', reason: 'backendAutoLoop is disabled', desktopActive, plan }
+  }
+  if (!force && desktopActive) {
+    return {
+      ok: true,
+      action: 'deferred_to_desktop',
+      reason: 'Desktop UI heartbeat is active (< 45s)',
+      heartbeatAgeMs: getDesktopHeartbeatAgeMs(activeDataDir),
+      desktopActive: true,
+      plan
+    }
+  }
+
+  const at = config.autoToggles || {}
+  const allowQa = Boolean(at.qa || force)
+  const allowDev = Boolean(at.dev || force)
+  const allowOps = Boolean(at.ops || at.autoShip)
+
+  // Priority 1: Verify completed task waiting in QA Testing
+  if (allowQa && !isRoleBusy('qa') && plan.qaNext) {
+    const t = plan.qaNext
+    if (dryRun) return { ok: true, action: 'would_dispatch', role: 'qa', mode: 'verify', taskId: t.id, taskCode: t.code, plan }
+    const qaPrompt = [
+      `Verify task ${t.code} (${t.title || ''}) đang ở trạng thái testing.`,
+      t.gitBranch ? `Branch: ${t.gitBranch}` : '',
+      t.localhostTestUrl ? `Localhost Test URL: ${t.localhostTestUrl}` : '',
+      'Kiểm tra code/diff + build/typecheck, rồi PATCH /api/tasks/' + t.id + ' thành qaVerdict=pass (status=staging_verified nếu đã verify staging) hoặc fail kèm qaNotes.'
+    ].filter(Boolean).join('\n')
+    const out = await executeHeadlessRoleTurn({ role: 'qa', prompt: qaPrompt, headerLabel: `Auto QA · ${t.code}`, taskId: t.id })
+    return { ...out, taskCode: t.code, mode: 'verify', plan }
+  }
+
+  // Priority 2: Execute next Dev item (QA FAIL fix > todo > stale in_progress resume)
+  if (allowDev && !isRoleBusy('dev') && plan.devNext) {
+    const item = plan.devNext
+    const t = item.task
+    if (dryRun) return { ok: true, action: 'would_dispatch', role: 'dev', mode: item.mode, taskId: t.id, taskCode: t.code, plan }
+    const kind = item.mode === 'fix' ? 'fix' : 'resume'
+    if (item.mode === 'fix' || item.mode === 'resume') {
+      recordOrchestratorAttempt(activeDataDir, t.id, kind, `backend-auto-${item.mode}`)
+    }
+    const modeNote = item.mode === 'fix'
+      ? `Task này vừa FAIL QA. Lỗi QA ghi nhận:\n${String(t.qaNotes || '').slice(0, 1200)}\nHãy sửa triệt để nguyên nhân gốc.`
+      : item.mode === 'resume'
+        ? 'Task đang in_progress bị gián đoạn trước đó. Kiểm tra git status/diff để nối tiếp (KHÔNG làm lại từ đầu).'
+        : 'Triển khai sạch sẽ trên feature branch riêng (không sửa/commit trực tiếp lên develop hoặc main).'
+    const devPrompt = [
+      `[AUTO-WORKER BACKGROUND] Xử lý ${t.code}: ${t.title || ''}`,
+      t.featureCode ? `Feature: ${t.featureCode}` : '',
+      t.gitBranch ? `Branch gợi ý: ${t.gitBranch}` : '',
+      t.description ? `Mô tả:\n${String(t.description).slice(0, 2500)}` : '',
+      modeNote,
+      `Sau khi xong + test + tsc, PATCH /api/tasks/${t.id} (status=testing, progress=100, gitBranch=...).`
+    ].filter(Boolean).join('\n\n')
+    const out = await executeHeadlessRoleTurn({ role: 'dev', prompt: devPrompt, headerLabel: `Auto DEV · ${t.code} (${item.mode})`, taskId: t.id })
+    return { ...out, taskCode: t.code, mode: item.mode, plan }
+  }
+
+  // Priority 3: OPS / Fast-track recovery outside Discord quiet hours
+  if (allowOps && !isRoleBusy('ops') && !isDiscordQuietHours(config)) {
+    const opsTasks = tasks.filter((t) => (t.status === 'testing' || t.status === 'staging_verified' || t.status === 'done') && t.qaVerdict === 'pass' && !t.discordReacted)
+    const fastTrack = opsTasks.filter((t) => t.status === 'staging_verified' || t.stagingVerified)
+    if (fastTrack.length && headlessHooks?.checkLocalhost) {
+      if (dryRun) return { ok: true, action: 'would_dispatch', role: 'ops', mode: 'recover_pending', taskCode: fastTrack[0].code, count: fastTrack.length, plan }
+      const rec = await recoverPendingTasks().catch((e) => ({ ok: false, error: e?.message }))
+      return { ok: true, action: 'dispatched', role: 'ops', mode: 'recover_pending', recovery: rec, plan }
+    }
+  }
+
+  return { ok: true, action: 'idle', reason: 'Không có việc mới phù hợp autoToggles đang bật', desktopActive, plan }
 }
 
 async function handleInterAgentMessage(req, res) {
@@ -6526,6 +6776,7 @@ const server = http.createServer(async (req, res) => {
       if (body.updateDistDir !== undefined) body.updateDistDir = String(body.updateDistDir || '').trim()
       if (body.uiLang !== undefined) body.uiLang = body.uiLang === 'en' ? 'en' : 'vi'
       if (body.liveUiFromSource !== undefined) body.liveUiFromSource = Boolean(body.liveUiFromSource)
+      if (body.backendAutoLoop !== undefined) body.backendAutoLoop = Boolean(body.backendAutoLoop)
       if (body.autoToggles && typeof body.autoToggles === 'object' && !Array.isArray(body.autoToggles)) {
         const prevAt = (readConfig().autoToggles && typeof readConfig().autoToggles === 'object') ? readConfig().autoToggles : {}
         const nextAt = { ...prevAt }
@@ -8504,7 +8755,22 @@ const server = http.createServer(async (req, res) => {
       const tasks = readTasksStore().tasks || []
       const orchestratorState = readOrchestratorState(activeDataDir)
       const busyByRole = getLiveAgentsSnapshot().roles
-      return sendJson(res, 200, computeOrchestratorPlan({ tasks, config, busyByRole, orchestratorState }))
+      return sendJson(res, 200, {
+        ...computeOrchestratorPlan({ tasks, config, busyByRole, orchestratorState }),
+        desktopHeartbeatActive: isDesktopHeartbeatFresh(activeDataDir),
+        backendAutoLoop: config.backendAutoLoop !== false
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/orchestrator/heartbeat') {
+      const hb = markDesktopHeartbeat(activeDataDir)
+      return sendJson(res, 200, { ...hb, desktopActive: true })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/orchestrator/tick') {
+      const body = await readBody(req)
+      const out = await runBackendOrchestratorTick({ force: Boolean(body.force), dryRun: Boolean(body.dryRun) })
+      return sendJson(res, 200, out)
     }
 
     if (req.method === 'POST' && pathname === '/api/orchestrator/attempt') {
@@ -8714,10 +8980,17 @@ export function stopAllChildren() {
     clearInterval(pendingRecoveryInterval)
     pendingRecoveryInterval = null
   }
+  if (backendOrchestratorInterval) {
+    clearInterval(backendOrchestratorInterval)
+    backendOrchestratorInterval = null
+  }
+  clearDesktopHeartbeat(activeDataDir)
 }
 
 let pendingRecoveryInterval = null
 let pendingRecoveryStartupTimer = null
+let backendOrchestratorInterval = null
+let backendOrchestratorInFlight = false
 let backgroundRecoveryAllowed = false
 
 function isAutoBackgroundRecoveryEnabled(config) {
@@ -8725,10 +8998,28 @@ function isAutoBackgroundRecoveryEnabled(config) {
   return Boolean(at.ops || at.autoShip || config?.opsBackgroundRecovery)
 }
 
+function hasAnyBackendAutoWorkToggle(config) {
+  const at = config?.autoToggles || {}
+  return config?.backendAutoLoop !== false && Boolean(at.dev || at.qa || at.ops || at.autoShip)
+}
+
 function rescheduleBackgroundRecovery(config) {
   if (pendingRecoveryStartupTimer) { clearTimeout(pendingRecoveryStartupTimer); pendingRecoveryStartupTimer = null }
   if (pendingRecoveryInterval) { clearInterval(pendingRecoveryInterval); pendingRecoveryInterval = null }
-  if (!backgroundRecoveryAllowed || !headlessHooks?.checkLocalhost) return
+  if (backendOrchestratorInterval) { clearInterval(backendOrchestratorInterval); backendOrchestratorInterval = null }
+  if (!backgroundRecoveryAllowed) return
+  if (hasAnyBackendAutoWorkToggle(config)) {
+    backendOrchestratorInterval = setInterval(async () => {
+      if (backendOrchestratorInFlight) return
+      backendOrchestratorInFlight = true
+      try {
+        await runBackendOrchestratorTick({ force: false })
+      } catch { }
+      finally { backendOrchestratorInFlight = false }
+    }, 35 * 1000)
+    backendOrchestratorInterval.unref?.()
+  }
+  if (!headlessHooks?.checkLocalhost) return
   if (!isAutoBackgroundRecoveryEnabled(config)) return
   pendingRecoveryStartupTimer = setTimeout(() => { recoverPendingTasks().catch(() => { }) }, 15000)
   pendingRecoveryStartupTimer.unref?.()

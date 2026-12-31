@@ -10541,6 +10541,7 @@
               <button type="button" class="btn-ai-send btn-pm-send btn-xs" id="btnPmOrchestrate" style="height:29px;padding:0 12px;">
                 <svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> Điều phối team ngay
               </button>
+              <button type="button" class="btn-xs" id="btnPmKpiLessons" style="height:29px;">KPI &amp; Bài học</button>
               <button type="button" class="btn-xs" id="btnPmReset" style="height:29px;">Reset PM</button>
             </div>
           </div>
@@ -10550,6 +10551,7 @@
             <button type="button" class="pm-kpi-pill warn" data-pm-jump="blocked"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg> Blocked: <span id="pmKpiBlocked">0</span></button>
             <button type="button" class="pm-kpi-pill warn" data-pm-jump="escalations"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Chờ duyệt: <span id="pmKpiEsc">0</span></button>
             <button type="button" class="pm-kpi-pill ok" data-pm-jump="done"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> Done: <span id="pmKpiDone">0</span></button>
+            <button type="button" class="pm-kpi-pill info" id="pmKpiFirstPassBtn" title="Tỉ lệ đạt ngay lần QA đầu (0 token) &amp; Sổ bài học AI"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg> First-Pass: <span id="pmKpiFirstPass">—</span></button>
           </div>
           <div class="pm-approval-host" id="pmPrApprovalHost"></div>
           <div class="qa-stream" id="pmStreamBox">
@@ -13140,6 +13142,7 @@
                   ${toggle('sConfirmPush', ap.confirmBeforePush, tr('Hỏi xác nhận trước khi git push', 'Confirm before git push'))}
                   ${toggle('sAutoPush', cfg.autoPilotGitPush !== false, tr('Tự push nhánh &amp; đồng bộ develop', 'Auto push branch &amp; sync develop'))}
                   ${toggle('sAutoShipCheckMain', Boolean(cfg.autoShipCheckMain), tr('Kiểm tra test-merge-main trước khi Auto Ship', 'Run test-merge-main check before Auto Ship'))}
+                  ${toggle('sBackendAutoLoop', cfg.backendAutoLoop !== false, tr('Tự chạy Auto-Worker ở Backend khi đóng UI', 'Run headless Backend Auto-Worker when Desktop UI closes'))}
                   <input id="sAutoLaunch" type="checkbox" style="display:none;" />
                 </div>
                 <div class="set-card-group">
@@ -13224,6 +13227,7 @@
               deployWaitMinutes: Math.max(10, Math.min(60, Number($('sDeployWait').value || 12))),
               autoShipBatchSize: Math.max(1, Math.min(20, Number($('sAutoShipBatchSize')?.value || 1))),
               autoShipCheckMain: Boolean($('sAutoShipCheckMain')?.checked),
+              backendAutoLoop: $('sBackendAutoLoop') ? Boolean($('sBackendAutoLoop').checked) : true,
               ...(() => {
                 const rawTokens = ($('sTesterNames')?.value || '').split(/[,;\r\n]+/).map((s) => s.trim()).filter(Boolean)
                 return {
@@ -15479,6 +15483,145 @@
       }
     })
 
+    let _lastPmKpiFetchAt = 0
+    async function refreshPmKpiStrip(force = false) {
+      const now = Date.now()
+      if (!force && now - _lastPmKpiFetchAt < 8000 && state.pmKpi) return state.pmKpi
+      _lastPmKpiFetchAt = now
+      try {
+        const k = await apiJson('/api/pm/kpi')
+        if (k?.ok) {
+          state.pmKpi = k
+          if ($('pmKpiFirstPass')) {
+            $('pmKpiFirstPass').textContent = k.testerCheckedTotal
+              ? `${k.firstPassRate}% (${k.firstPassApproved}/${k.testerCheckedTotal})`
+              : '—'
+          }
+          return k
+        }
+      } catch { }
+      return state.pmKpi || null
+    }
+
+    async function openKpiAndLessonsModal() {
+      const [kpiRes, lessonsRes] = await Promise.all([
+        apiJson('/api/pm/kpi').catch(() => null),
+        apiJson('/api/lessons').catch(() => ({ items: [] }))
+      ])
+      if (kpiRes?.ok) {
+        state.pmKpi = kpiRes
+        if ($('pmKpiFirstPass')) {
+          $('pmKpiFirstPass').textContent = kpiRes.testerCheckedTotal
+            ? `${kpiRes.firstPassRate}% (${kpiRes.firstPassApproved}/${kpiRes.testerCheckedTotal})`
+            : '—'
+        }
+      }
+      const k = kpiRes || state.pmKpi || {}
+      const lessons = Array.isArray(lessonsRes?.items) ? lessonsRes.items : []
+      const cats = Object.entries(k.byCategory || {})
+
+      const html = `
+        <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;">
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
+            <div style="padding:10px;border-radius:10px;background:#EEF2FF;border:1px solid #C7D2FE;">
+              <div style="font-size:11px;color:#4338CA;font-weight:700;">FIRST-PASS QA</div>
+              <div style="font-size:20px;font-weight:800;color:#1E1B4B;">${Number(k.firstPassRate || 0)}%</div>
+              <div style="font-size:11px;color:#475569;">${k.firstPassApproved || 0}/${k.testerCheckedTotal || 0} task</div>
+            </div>
+            <div style="padding:10px;border-radius:10px;background:#ECFEFF;border:1px solid #A5F3FC;">
+              <div style="font-size:11px;color:#0E7490;font-weight:700;">KHÔNG REWORK</div>
+              <div style="font-size:20px;font-weight:800;color:#164E63;">${Number(k.cleanTesterRate || 0)}%</div>
+              <div style="font-size:11px;color:#475569;">${k.cleanTesterApproved || 0} sạch lần đầu</div>
+            </div>
+            <div style="padding:10px;border-radius:10px;background:#ECFDF5;border:1px solid #A7F3D0;">
+              <div style="font-size:11px;color:#047857;font-weight:700;">HOÀN THÀNH</div>
+              <div style="font-size:20px;font-weight:800;color:#064E3B;">${k.doneTotal || 0}/${k.totalTasks || 0}</div>
+              <div style="font-size:11px;color:#475569;">Hôm nay: ${k.doneToday || 0}</div>
+            </div>
+            <div style="padding:10px;border-radius:10px;background:#FFF1F2;border:1px solid #FECDD3;">
+              <div style="font-size:11px;color:#BE123C;font-weight:700;">FAIL / REWORK</div>
+              <div style="font-size:20px;font-weight:800;color:#881337;">${k.qaFailTotal || 0} / ${k.reworkTotal || 0}</div>
+              <div style="font-size:11px;color:#475569;">Can thiệp tay: ${k.manualInterventionsTotal || 0}</div>
+            </div>
+          </div>
+
+          ${cats.length ? `
+            <div>
+              <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">Theo nhóm lỗi</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:6px;">
+                ${cats.map(([cat, v]) => `
+                  <div style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;">
+                    <span style="font-weight:600;color:#1E293B;">${escapeHtml(cat)}</span>
+                    <span style="font-size:12px;color:#475569;"><strong>${v.firstPassRate}%</strong> (${v.firstPass}/${v.checked})</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div style="border-top:1px solid var(--border);padding-top:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <div style="font-size:13px;font-weight:700;color:#0F172A;">Sổ bài học AI (${lessons.length})</div>
+              <span style="font-size:11.5px;color:var(--muted);">Tự nạp vào prompt Dev / QA để tránh lặp lại lỗi cũ</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+              <select id="lessonAddRole" style="height:32px;border:1px solid var(--border);border-radius:8px;padding:0 8px;">
+                <option value="all">Tất cả AI</option>
+                <option value="dev">DEV</option>
+                <option value="qa">QA</option>
+                <option value="ba">BA</option>
+                <option value="ops">OPS</option>
+              </select>
+              <input id="lessonAddCat" type="text" placeholder="Nhóm (VD: UI, API, CSS)" style="width:140px;height:32px;border:1px solid var(--border);border-radius:8px;padding:0 10px;" />
+              <input id="lessonAddText" type="text" placeholder="Ghi bài học mới cho AI nhớ..." style="flex:1;min-width:190px;height:32px;border:1px solid var(--border);border-radius:8px;padding:0 10px;" />
+              <button type="button" class="btn-xs btn-primary" id="btnAddLessonNow" style="height:32px;padding:0 12px;">+ Thêm</button>
+            </div>
+            <div id="lessonsModalList" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+              ${lessons.length ? lessons.map((l) => `
+                <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:#FFFFFF;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+                  <div style="min-width:0;flex:1;">
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:3px;font-size:11px;">
+                      <span style="padding:1px 6px;border-radius:999px;background:#EEF2FF;color:#4338CA;font-weight:700;">${escapeHtml(String(l.role || 'all').toUpperCase())}</span>
+                      ${l.taskCode ? `<span style="padding:1px 6px;border-radius:999px;background:#F1F5F9;color:#334155;font-weight:700;">${escapeHtml(l.taskCode)}</span>` : ''}
+                      ${l.category ? `<span style="padding:1px 6px;border-radius:999px;background:#FEF3C7;color:#92400E;font-weight:600;">${escapeHtml(l.category)}</span>` : ''}
+                      <span style="color:#94A3B8;">${escapeHtml(String(l.createdAt || '').slice(0, 10))}</span>
+                    </div>
+                    <div style="color:#1E293B;line-height:1.45;white-space:pre-wrap;">${escapeHtml(l.text || '')}</div>
+                  </div>
+                  <button type="button" class="btn-xs btn-danger" data-del-lesson="${escapeHtml(l.id)}" style="height:26px;padding:0 8px;flex-shrink:0;">Xóa</button>
+                </div>
+              `).join('') : '<div style="color:var(--muted);padding:12px;text-align:center;">Chưa có bài học nào được ghi nhận.</div>'}
+            </div>
+          </div>
+        </div>
+      `
+      openModal('KPI Chất lượng & Sổ bài học AI', html, null, null, 'Đóng')
+      const modalEl = document.querySelector('#modalBackdrop .modal')
+      if (modalEl) modalEl.style.maxWidth = '720px'
+      if ($('btnModalSave')) $('btnModalSave').style.display = 'none'
+      $('btnAddLessonNow')?.addEventListener('click', async () => {
+        const text = ($('lessonAddText')?.value || '').trim()
+        if (!text) return
+        await apiJson('/api/lessons', {
+          method: 'POST',
+          body: JSON.stringify({
+            role: $('lessonAddRole')?.value || 'all',
+            category: ($('lessonAddCat')?.value || 'General').trim() || 'General',
+            text,
+            source: 'desktop_manual'
+          })
+        })
+        openKpiAndLessonsModal()
+      })
+      $('lessonsModalList')?.querySelectorAll('[data-del-lesson]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true
+          await apiJson(`/api/lessons/${encodeURIComponent(btn.dataset.delLesson)}`, { method: 'DELETE' }).catch(() => { })
+          openKpiAndLessonsModal()
+        })
+      })
+    }
+
     function updatePmSummaryStrip() {
       const tasks = state.tasksStore?.tasks || []
       const count = (s) => tasks.filter((t) => t.status === s).length
@@ -15487,7 +15630,11 @@
       if ($('pmKpiBlocked')) $('pmKpiBlocked').textContent = String(count('blocked'))
       if ($('pmKpiDone')) $('pmKpiDone').textContent = String(count('done'))
       if ($('pmKpiEsc')) $('pmKpiEsc').textContent = String((state.escalationsStore?.items || []).filter((x) => x.status === 'pending').length)
+      refreshPmKpiStrip(false)
     }
+
+    $('btnPmKpiLessons')?.addEventListener('click', () => openKpiAndLessonsModal())
+    $('pmKpiFirstPassBtn')?.addEventListener('click', () => openKpiAndLessonsModal())
 
     document.querySelectorAll('[data-pm-jump]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -15539,6 +15686,9 @@
       await refreshGitStatus()
       if (typeof updatePmSummaryStrip === 'function') updatePmSummaryStrip()
       refreshAccountsBadge()
+      const sendDesktopHb = () => apiJson('/api/orchestrator/heartbeat', { method: 'POST', body: '{}' }).catch(() => { })
+      sendDesktopHb()
+      setInterval(sendDesktopHb, 20000)
 
       renderQuotaChip()
       refreshQuota(false)

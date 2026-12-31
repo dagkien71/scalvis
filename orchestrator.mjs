@@ -207,3 +207,33 @@ export function classifyBaMessageContext(msg, tasks = [], batchMessages = []) {
     reason: 'Tin ngắn đứng một mình, không reply tin gốc, không ảnh/link/màn hình — tránh đoán mò, nên log Escalation hỏi lại'
   }
 }
+
+const DESKTOP_HEARTBEAT_TTL_MS = 45 * 1000
+const desktopHeartbeatsByDir = new Map()
+
+function heartbeatKey(dataDir) {
+  return String(dataDir || '__default__').trim() || '__default__'
+}
+
+export function markDesktopHeartbeat(dataDir, now = Date.now()) {
+  const key = heartbeatKey(dataDir)
+  const ts = Number.isFinite(Number(now)) ? Number(now) : Date.now()
+  desktopHeartbeatsByDir.set(key, ts)
+  return { ok: true, lastSeenMs: ts, at: new Date(ts).toISOString() }
+}
+
+export function clearDesktopHeartbeat(dataDir) {
+  desktopHeartbeatsByDir.delete(heartbeatKey(dataDir))
+}
+
+export function getDesktopHeartbeatAgeMs(dataDir, now = Date.now()) {
+  const ts = desktopHeartbeatsByDir.get(heartbeatKey(dataDir))
+  if (!Number.isFinite(ts)) return Infinity
+  const cur = Number.isFinite(Number(now)) ? Number(now) : Date.now()
+  return Math.max(0, cur - ts)
+}
+
+export function isDesktopHeartbeatFresh(dataDir, now = Date.now(), ttlMs = DESKTOP_HEARTBEAT_TTL_MS) {
+  return getDesktopHeartbeatAgeMs(dataDir, now) <= Math.max(1000, Number(ttlMs) || DESKTOP_HEARTBEAT_TTL_MS)
+}
+
