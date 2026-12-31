@@ -340,15 +340,16 @@
       margin: 0; padding: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; line-height: 1.5;
     }
-    .tbl-wrap {
-      overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%;
-      margin: 10px 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
+    .md-tbl-list {
+      margin: 10px 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden;
     }
-    .msg-a table { border-collapse: collapse; font-size: 14px; width: max-content; min-width: 100%; }
-    .msg-a th { background: #F8FAFC; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
-    .msg-a th, .msg-a td { border-bottom: 1px solid var(--line-soft); padding: 8px 12px; text-align: left; vertical-align: top; }
-    .msg-a td { min-width: 96px; max-width: 260px; overflow-wrap: break-word; word-break: normal; }
-    .msg-a tr:last-child td { border-bottom: 0; }
+    .md-rcard { padding: 11px 13px; display: flex; flex-direction: column; gap: 6px; }
+    .md-rcard + .md-rcard { border-top: 1px solid var(--line-soft); }
+    .md-rcard-lead { font-size: 14.5px; font-weight: 700; color: var(--ink); line-height: 1.35; overflow-wrap: anywhere; }
+    .md-rcard-kvs { display: flex; flex-direction: column; gap: 4px; }
+    .md-rcard-kv { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; font-size: 13.5px; line-height: 1.45; }
+    .md-rcard-k { font-size: 11.5px; font-weight: 700; color: var(--muted); flex-shrink: 0; }
+    .md-rcard-v { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
     .md-details {
       margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background: #F8FAFC; overflow: hidden;
     }
@@ -623,7 +624,7 @@
       background: linear-gradient(135deg, rgba(79, 70, 229, 0.92), rgba(99, 102, 241, 0.88));
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px -4px rgba(79, 70, 229, 0.35);
     }
-    body.theme-glass .msg-a .tbl-wrap,
+    body.theme-glass .msg-a .md-tbl-list,
     body.theme-glass .msg-a .md-details,
     body.theme-glass .think-body {
       background: rgba(255, 255, 255, 0.62);
@@ -1064,6 +1065,25 @@
       return s;
     }
 
+    function renderMobileTableCards(headersHtml, rowsCellsHtml) {
+      if (!rowsCellsHtml.length) return '';
+      const stripTags = (h) => String(h || '').replace(/<[^>]+>/g, '').trim();
+      const cards = rowsCellsHtml.map((cells) => {
+        const cleanCells = cells.map((c) => String(c || '').trim());
+        const lead = cleanCells[0] || '';
+        const kvs = cleanCells.slice(1).map((val, idx) => {
+          if (!val) return '';
+          const k = stripTags(headersHtml[idx + 1] || '');
+          return `<div class="md-rcard-kv">${k ? `<span class="md-rcard-k">${esc(k)}:</span>` : ''}<span class="md-rcard-v">${val}</span></div>`;
+        }).filter(Boolean).join('');
+        const leadHtml = lead
+          ? `<div class="md-rcard-lead">${lead}</div>`
+          : '';
+        return `<div class="md-rcard">${leadHtml}${kvs ? `<div class="md-rcard-kvs">${kvs}</div>` : ''}</div>`;
+      }).join('');
+      return `<div class="md-tbl-list">${cards}</div>`;
+    }
+
     function fmtMdBlock(raw) {
       const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
       const out = [];
@@ -1100,12 +1120,12 @@
 
         if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
           const splitRow = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => inlineMd(c.trim()));
-          const hdr = splitRow(line).map((c) => `<th>${c}</th>`).join('');
-          const rows = [];
+          const hdrCells = splitRow(line);
+          const rowsCells = [];
           for (i += 2; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) {
-            rows.push(`<tr>${splitRow(lines[i]).map((c) => `<td>${c}</td>`).join('')}</tr>`);
+            rowsCells.push(splitRow(lines[i]));
           }
-          out.push(`<div class="tbl-wrap"><table><thead><tr>${hdr}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
+          out.push(renderMobileTableCards(hdrCells, rowsCells));
           continue;
         }
 
@@ -1189,8 +1209,18 @@
       walk(clone);
       clone.querySelectorAll('details').forEach((dt) => { dt.className = 'md-details'; });
       clone.querySelectorAll('table').forEach((tbl) => {
-        if (tbl.parentElement?.classList?.contains('tbl-wrap')) return;
-        const w = document.createElement('div'); w.className = 'tbl-wrap'; tbl.parentNode.insertBefore(w, tbl); w.appendChild(tbl);
+        const hdrCells = [...tbl.querySelectorAll('thead tr:first-child th, tr:first-child th')].map((th) => th.innerHTML);
+        const bodyRows = [...tbl.querySelectorAll('tbody tr')].length
+          ? [...tbl.querySelectorAll('tbody tr')]
+          : [...tbl.querySelectorAll('tr')].slice(hdrCells.length ? 1 : 0);
+        const rowsCells = bodyRows.map((tr) => [...tr.querySelectorAll('td, th')].map((c) => c.innerHTML)).filter((r) => r.length);
+        const holder = document.createElement('div');
+        holder.innerHTML = renderMobileTableCards(hdrCells, rowsCells);
+        const cardEl = holder.firstElementChild;
+        const target = (tbl.parentElement?.classList?.contains('md-table-wrap') || tbl.parentElement?.classList?.contains('tbl-wrap'))
+          ? tbl.parentElement
+          : tbl;
+        if (cardEl) target.replaceWith(cardEl);
       });
       clone.querySelectorAll('pre').forEach((pre) => {
         if (pre.closest('.md-codewrap')) return;
