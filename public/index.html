@@ -14090,7 +14090,8 @@
     }
 
     async function pickAndStartTask(task, sendImmediately = true, customExtra = '', modeOverride = '') {
-      if (sendImmediately) {
+      const devBusy = Boolean(state.runningRunId)
+      if (sendImmediately && !devBusy) {
         const brCheck = await ensureTaskGitBranch(task)
         if (!brCheck.ok) return false
       }
@@ -14103,11 +14104,14 @@
       if (customExtra && String(customExtra).trim()) {
         prompt += `\n\nYêu cầu tùy chỉnh từ User:\n${String(customExtra).trim()}`
       }
-      if (task.status === 'todo') {
+      const nextStatus = devBusy
+        ? ((task.status === 'blocked' || task.status === 'done') ? 'todo' : '')
+        : ((task.status === 'todo' || task.status === 'blocked' || task.status === 'done') ? 'in_progress' : '')
+      if (nextStatus && nextStatus !== task.status) {
         try {
           const res = await apiJson(`/api/tasks/${encodeURIComponent(task.id)}`, {
             method: 'PATCH',
-            body: JSON.stringify({ status: 'in_progress' })
+            body: JSON.stringify({ status: nextStatus })
           })
           if (res.store) {
             state.tasksStore = res.store
@@ -14122,7 +14126,12 @@
           task.branchName ? `- **Branch:** \`${task.branchName}\`${task.featureCode ? ` (${task.featureCode})` : ''}` : '',
           task.description ? `- **Mô tả:** ${task.description}` : ''
         ].filter(Boolean).join('\n')
-        runAgyPrompt(prompt, `Task · ${task.code}`, null, modeOverride, { displayPrompt: devDisplay })
+        submitOrQueueUserMessage('dev', prompt, {
+          label: `Task · ${task.code}`,
+          mode: modeOverride,
+          displayPrompt: devDisplay,
+          task
+        })
       } else {
         $('promptInput').value = prompt
         $('promptInput').focus()
@@ -18515,7 +18524,36 @@
     }
 
     const USER_QUEUE_ROOM_META = {
-      dev: { inputId: 'promptInput', isBusy: () => Boolean(state.runningRunId), run: (t, opts = {}) => { recordUserHabit(t); return runAgyPrompt(t, opts.fast ? 'SCALVIS DEV · Nhanh' : undefined, null, '', opts.model ? { model: opts.model } : {}) } },
+      dev: {
+        inputId: 'promptInput',
+        isBusy: () => Boolean(state.runningRunId),
+        run: async (t, opts = {}) => {
+          recordUserHabit(t)
+          if (opts.task) {
+            const brCheck = await ensureTaskGitBranch(opts.task)
+            if (!brCheck.ok) return false
+            if (opts.task.id && state.lastDevTaskId !== opts.task.id) {
+              state.lastDevTaskId = opts.task.id
+              setSessionPill('')
+            }
+            if (opts.task.status !== 'in_progress') {
+              try {
+                const res = await apiJson(`/api/tasks/${encodeURIComponent(opts.task.id)}`, {
+                  method: 'PATCH',
+                  body: JSON.stringify({ status: 'in_progress' })
+                })
+                if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
+              } catch { }
+            }
+          }
+          const lbl = opts.label || (opts.fast ? 'SCALVIS DEV · Nhanh' : undefined)
+          const runOpts = {
+            ...(opts.model ? { model: opts.model } : {}),
+            ...(opts.displayPrompt ? { displayPrompt: opts.displayPrompt } : {})
+          }
+          return runAgyPrompt(t, lbl, null, opts.mode || '', runOpts)
+        }
+      },
       pm: { inputId: 'pmPromptInput', isBusy: () => Boolean(state.pmRunningRunId), run: (t, opts = {}) => runPmPrompt(t, opts.fast ? 'SCALVIS PM · Nhanh' : 'SCALVIS PM', opts) },
       ba: { inputId: 'baPromptInput', isBusy: () => Boolean(state.baRunningRunId), run: (t, opts = {}) => runBaPrompt(t, opts.fast ? 'SCALVIS BA · Nhanh' : 'SCALVIS BA', opts) },
       qa: { inputId: 'qaPromptInput', isBusy: () => Boolean(state.qaRunningRunId), run: (t, opts = {}) => runQaPrompt(t, opts.fast ? 'SCALVIS QA · Nhanh' : 'SCALVIS QA', '', '', opts) },

@@ -4547,6 +4547,11 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
   const timeoutMs = getAgentTimeoutMs(activeConfig)
   let activeConversationId = conversationId
   let retriedFallback = false
+  if (isMobileOrigin && mobileDisplayPrompt) {
+    try {
+      appendMobileTurnToHistory(role, { userText: mobileDisplayPrompt, assistantText: '', label, ok: true, conversationId })
+    } catch { }
+  }
   markRoleRunStart(role, runId)
   const startStream = (cfg, eng, mdl, prm, convId) => spawnAgyStream({
     req,
@@ -4634,7 +4639,7 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
       if (isMobileOrigin) {
         try {
           appendMobileTurnToHistory(role, {
-            userText: mobileDisplayPrompt,
+            userText: '',
             assistantText: String(fullResponseText || '').trim(),
             label: String(body.label || `SCALVIS ${role.toUpperCase()}`),
             ok: code === 0 && !quota && !abortedMidRun,

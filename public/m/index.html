@@ -38,7 +38,7 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; position: fixed; inset: 0;
       background: var(--bg); color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Roboto", system-ui, sans-serif;
       font-size: 15px; line-height: 1.45;
@@ -51,7 +51,7 @@
     input, textarea, select { font-family: inherit; font-size: 16px; color: var(--ink); }
     .hidden { display: none !important; }
 
-    #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; position: relative; }
+    #app { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; top: 0; height: 100%; height: 100dvh; overflow: hidden; }
     #app.in-chat .top-bar { display: none; }
     #app.in-chat .bottom-nav { display: none !important; }
     #app.in-chat .chat-room-wrap { padding-top: calc(6px + var(--sat)); }
@@ -377,6 +377,7 @@
     }
     .link-pill.is-local { background: var(--blue-bg); color: var(--blue-tx); border-color: var(--blue-bd); }
     .link-pill.is-ext { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-border); }
+    .link-pill.is-discord { background: #EEF0FF; color: #4752C4; border-color: #C7CEFF; }
     .md-pro .chat-img { display: block; max-width: 100%; max-height: 280px; border-radius: 12px; border: 1px solid var(--line); margin: 8px 0; object-fit: contain; background: var(--line-soft); }
     .think-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; margin-bottom: 10px; background: #F1F5F9; color: var(--ink-2); font-size: 12.5px; font-weight: 600; border: 1px solid var(--line); }
     .think-body { background: #F8FAFC; border-left: 2.5px solid #CBD5E1; border-radius: 0 10px 10px 0; padding: 8px 12px; font-size: 13px; color: var(--muted); margin-bottom: 10px; white-space: pre-wrap; max-height: 190px; overflow-y: auto; line-height: 1.5; }
@@ -400,7 +401,7 @@
     .starter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: center; }
     .starter-chip { padding: 9px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
     .composer-dock { flex-shrink: 0; background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.96) 28%); padding: 6px 10px var(--sab-safe); border-top: 0; }
-    .composer-dock.kb-open { padding-bottom: calc(6px + var(--sab)); }
+    .composer-dock.kb-open { padding-bottom: 6px; }
     .queue-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 12px; margin-bottom: 6px; border-radius: 12px; background: var(--amber-bg); border: 1px solid var(--amber-bd); color: var(--amber-tx); font-size: 12.5px; font-weight: 600; }
     .composer-box { display: flex; align-items: flex-end; gap: 5px; background: #fff; border: 1px solid #CBD5E1; border-radius: 24px; padding: 5px 6px; }
     .composer-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(79,70,229,0.14); }
@@ -490,10 +491,38 @@
     .carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; border-radius: 14px; margin-bottom: 12px; scrollbar-width: none; }
     .carousel::-webkit-scrollbar { display: none; }
     .carousel img { scroll-snap-align: center; flex: 0 0 100%; height: 220px; object-fit: contain; background: var(--line-soft); border-radius: 14px; border: 1px solid var(--line); }
-    .lightbox { position: fixed; inset: 0; z-index: 120; background: rgba(2,6,23,0.96); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(16px + var(--sat)) 12px calc(16px + var(--sab)); }
-    .lightbox img { max-width: 100%; max-height: 78dvh; object-fit: contain; border-radius: 10px; }
-    .lb-bar { position: absolute; top: calc(12px + var(--sat)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 14px; font-weight: 700; }
-    .lb-close { width: 40px; height: 40px; border-radius: 99px; background: rgba(255,255,255,0.16); color: #fff; font-size: 22px; display: grid; place-items: center; }
+    .lightbox {
+      position: fixed; inset: 0; z-index: 120; background: rgba(2,6,23,0.96);
+      display: flex; flex-direction: column; overflow: hidden;
+      padding: calc(10px + var(--sat)) 0 calc(10px + var(--sab));
+    }
+    .lb-bar {
+      position: relative; z-index: 3; flex-shrink: 0;
+      padding: 4px 16px 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      color: #fff; font-size: 13.5px; font-weight: 700;
+    }
+    .lb-stage {
+      position: relative; flex: 1 1 auto; min-height: 0; width: 100%;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    .lb-stage img {
+      max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px;
+      transform-origin: center center; will-change: transform;
+      -webkit-user-drag: none; user-select: none;
+    }
+    .lb-tools {
+      position: relative; z-index: 3; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 16px 4px;
+    }
+    .lb-btn {
+      height: 36px; min-width: 42px; padding: 0 12px; border-radius: 999px;
+      background: rgba(255,255,255,0.16); color: #fff; font-size: 14px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; backdrop-filter: blur(8px);
+    }
+    .lb-btn:disabled { opacity: 0.35; }
+    .lb-close { width: 38px; height: 38px; border-radius: 99px; background: rgba(255,255,255,0.18); color: #fff; font-size: 22px; display: grid; place-items: center; }
 
     /* PIN Lock Screen */
     #pinScreen { position: fixed; inset: 0; z-index: 100; background: radial-gradient(circle at 50% 0%, rgba(79,70,229,0.08), transparent 55%), var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(24px + var(--sat)) 24px calc(24px + var(--sab)); }
@@ -626,7 +655,7 @@
       padding: 6px 10px var(--sab-safe);
     }
     body.theme-glass .composer-dock.kb-open {
-      padding-bottom: calc(6px + var(--sab));
+      padding-bottom: 6px;
     }
     body.theme-glass .composer-box {
       background: rgba(255, 255, 255, 0.74);
@@ -760,7 +789,14 @@
 
   <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true">
     <div class="lb-bar"><span id="lbCnt">1/1</span><button type="button" class="lb-close" id="lbClose" aria-label="Đóng">×</button></div>
-    <img id="lbImg" src="" alt="" />
+    <div class="lb-stage" id="lbStage"><img id="lbImg" src="" alt="" /></div>
+    <div class="lb-tools">
+      <button type="button" class="lb-btn" id="lbPrev" aria-label="Ảnh trước">‹</button>
+      <button type="button" class="lb-btn" id="lbZoomOut" aria-label="Thu nhỏ">−</button>
+      <button type="button" class="lb-btn tabnum" id="lbZoomReset" aria-label="Mặc định">100%</button>
+      <button type="button" class="lb-btn" id="lbZoomIn" aria-label="Phóng to">+</button>
+      <button type="button" class="lb-btn" id="lbNext" aria-label="Ảnh sau">›</button>
+    </div>
   </div>
   <div id="toast"></div>
 
@@ -796,7 +832,8 @@
       x: (s = 18) => svg('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', s, 2.2),
       bksp: (s = 24) => svg('<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/>', s),
       refresh: (s = 15) => svg('<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>', s, 2.1),
-      sparkles: (s = 17) => svg('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/>', s)
+      sparkles: (s = 17) => svg('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/>', s),
+      discord: (s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.11 13.11 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>`
     };
 
     const ROOMS = [
@@ -911,20 +948,186 @@
       const list = Array.isArray(urls) ? urls.filter(Boolean) : [];
       if (!list.length) return;
       let idx = Math.max(0, Math.min(list.length - 1, startIdx));
-      const lb = $('lightbox'), img = $('lbImg'), cnt = $('lbCnt');
+      const lb = $('lightbox'), stage = $('lbStage'), img = $('lbImg'), cnt = $('lbCnt');
+      const prevBtn = $('lbPrev'), nextBtn = $('lbNext'), resetBtn = $('lbZoomReset');
+      let scale = 1, tx = 0, ty = 0;
+
+      const clampOffset = (s, x, y) => {
+        const sw = stage.clientWidth || window.innerWidth;
+        const sh = stage.clientHeight || window.innerHeight;
+        const iw = img.clientWidth || sw;
+        const ih = img.clientHeight || sh;
+        const maxX = Math.max(0, (iw * s - sw) / 2);
+        const maxY = Math.max(0, (ih * s - sh) / 2);
+        return { x: Math.max(-maxX, Math.min(maxX, x)), y: Math.max(-maxY, Math.min(maxY, y)) };
+      };
+
+      const applyTransform = (animate = false) => {
+        img.style.transition = animate ? 'transform 0.18s ease-out' : 'none';
+        img.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+        if (resetBtn) resetBtn.textContent = `${Math.round(scale * 100)}%`;
+      };
+
+      const resetZoom = (animate = false) => {
+        scale = 1; tx = 0; ty = 0;
+        applyTransform(animate);
+      };
+
+      const zoomAt = (nextScale, clientX, clientY, animate = true) => {
+        const s = Math.max(1, Math.min(5, nextScale));
+        if (s <= 1.02) { resetZoom(animate); return; }
+        const rect = stage.getBoundingClientRect();
+        const cx = (clientX ?? (rect.left + rect.width / 2)) - (rect.left + rect.width / 2);
+        const cy = (clientY ?? (rect.top + rect.height / 2)) - (rect.top + rect.height / 2);
+        const ratio = s / scale;
+        const nx = cx - (cx - tx) * ratio;
+        const ny = cy - (cy - ty) * ratio;
+        scale = s;
+        const c = clampOffset(scale, nx, ny);
+        tx = c.x; ty = c.y;
+        applyTransform(animate);
+      };
+
       const render = () => {
+        resetZoom(false);
         img.src = list[idx];
-        cnt.textContent = list.length > 1 ? `${idx + 1}/${list.length} · Chạm để đóng` : 'Chạm để đóng';
+        cnt.textContent = `${list.length > 1 ? `${idx + 1}/${list.length} · ` : ''}Chụm / chạm đúp để zoom`;
+        if (prevBtn) prevBtn.classList.toggle('hidden', list.length <= 1);
+        if (nextBtn) nextBtn.classList.toggle('hidden', list.length <= 1);
       };
-      render(); lb.classList.remove('hidden');
-      let sx = 0;
-      lb.ontouchstart = (e) => { sx = e.touches?.[0]?.clientX || 0; };
-      lb.ontouchend = (e) => {
-        const dx = (e.changedTouches?.[0]?.clientX || 0) - sx;
-        if (list.length > 1 && Math.abs(dx) > 48) { idx = dx < 0 ? (idx + 1) % list.length : (idx - 1 + list.length) % list.length; render(); }
+
+      const close = () => {
+        clearTimeout(tapTimer);
+        resetZoom(false);
+        lb.classList.add('hidden');
       };
-      $('lbClose').onclick = () => lb.classList.add('hidden');
-      img.onclick = () => lb.classList.add('hidden');
+
+      render();
+      lb.classList.remove('hidden');
+
+      let mode = '', sx = 0, sy = 0, dx = 0, dy = 0, tx0 = 0, ty0 = 0, moved = false, startTs = 0;
+      let pinchDist0 = 1, pinchScale0 = 1, pinchTx0 = 0, pinchTy0 = 0, pinchMid0 = { x: 0, y: 0 };
+      let lastTapTs = 0, tapTimer = null;
+
+      const touchMid = (t1, t2) => {
+        const rect = stage.getBoundingClientRect();
+        return {
+          x: (t1.clientX + t2.clientX) / 2 - (rect.left + rect.width / 2),
+          y: (t1.clientY + t2.clientY) / 2 - (rect.top + rect.height / 2)
+        };
+      };
+
+      stage.ontouchstart = (e) => {
+        if (e.touches.length === 2) {
+          clearTimeout(tapTimer);
+          mode = 'pinch';
+          const [t1, t2] = e.touches;
+          pinchDist0 = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+          pinchScale0 = scale; pinchTx0 = tx; pinchTy0 = ty;
+          pinchMid0 = touchMid(t1, t2);
+        } else if (e.touches.length === 1) {
+          const t = e.touches[0];
+          mode = scale > 1.02 ? 'pan' : 'swipe';
+          sx = t.clientX; sy = t.clientY; dx = 0; dy = 0;
+          tx0 = tx; ty0 = ty; moved = false; startTs = Date.now();
+        }
+      };
+
+      stage.ontouchmove = (e) => {
+        e.preventDefault();
+        if (mode === 'pinch' && e.touches.length === 2) {
+          const [t1, t2] = e.touches;
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          const mid = touchMid(t1, t2);
+          const nextS = Math.max(1, Math.min(5, pinchScale0 * (dist / pinchDist0)));
+          const ratio = nextS / pinchScale0;
+          const nx = mid.x - (pinchMid0.x - pinchTx0) * ratio;
+          const ny = mid.y - (pinchMid0.y - pinchTy0) * ratio;
+          scale = nextS;
+          const c = clampOffset(scale, nx, ny);
+          tx = c.x; ty = c.y;
+          applyTransform(false);
+        } else if ((mode === 'pan' || mode === 'swipe') && e.touches.length === 1) {
+          const t = e.touches[0];
+          dx = t.clientX - sx; dy = t.clientY - sy;
+          if (Math.hypot(dx, dy) > 6) moved = true;
+          if (mode === 'pan') {
+            const c = clampOffset(scale, tx0 + dx, ty0 + dy);
+            tx = c.x; ty = c.y;
+            applyTransform(false);
+          }
+        }
+      };
+
+      stage.ontouchend = (e) => {
+        if (mode === 'pinch') {
+          if (e.touches.length < 2) {
+            if (scale < 1.05) resetZoom(true);
+            if (e.touches.length === 1 && scale > 1.02) {
+              const t = e.touches[0];
+              mode = 'pan'; sx = t.clientX; sy = t.clientY; tx0 = tx; ty0 = ty; moved = true;
+            } else {
+              mode = '';
+            }
+          }
+          return;
+        }
+        if (!moved && (Date.now() - startTs) < 280) {
+          const now = Date.now();
+          if (now - lastTapTs < 260) {
+            clearTimeout(tapTimer);
+            lastTapTs = 0;
+            zoomAt(scale > 1.1 ? 1 : 2.5, sx, sy, true);
+          } else {
+            lastTapTs = now;
+            const targetIsStage = e.target === stage;
+            if (scale <= 1.02 && targetIsStage) {
+              tapTimer = setTimeout(() => { if (scale <= 1.02) close(); }, 250);
+            }
+          }
+        } else if (mode === 'swipe') {
+          if (list.length > 1 && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+            idx = dx < 0 ? (idx + 1) % list.length : (idx - 1 + list.length) % list.length;
+            render();
+          } else if (dy > 95 && Math.abs(dy) > Math.abs(dx) * 1.4) {
+            close();
+          }
+        }
+        mode = '';
+      };
+
+      // Mouse / desktop wheel & drag support
+      let mDown = false, msx = 0, msy = 0, mtx0 = 0, mty0 = 0, mMoved = false;
+      stage.onmousedown = (e) => {
+        if (e.button !== 0) return;
+        mDown = true; mMoved = false; msx = e.clientX; msy = e.clientY; mtx0 = tx; mty0 = ty;
+      };
+      stage.onmousemove = (e) => {
+        if (!mDown) return;
+        const mdx = e.clientX - msx, mdy = e.clientY - msy;
+        if (Math.hypot(mdx, mdy) > 4) mMoved = true;
+        if (scale > 1.02) {
+          const c = clampOffset(scale, mtx0 + mdx, mty0 + mdy);
+          tx = c.x; ty = c.y; applyTransform(false);
+        }
+      };
+      stage.onmouseup = (e) => {
+        if (!mDown) return;
+        mDown = false;
+        if (!mMoved && e.target === stage && scale <= 1.02) close();
+      };
+      stage.ondblclick = (e) => { zoomAt(scale > 1.1 ? 1 : 2.5, e.clientX, e.clientY, true); };
+      stage.onwheel = (e) => {
+        e.preventDefault();
+        zoomAt(scale * (e.deltaY < 0 ? 1.25 : 0.8), e.clientX, e.clientY, false);
+      };
+
+      $('lbClose').onclick = close;
+      $('lbZoomIn').onclick = () => zoomAt(scale * 1.5, undefined, undefined, true);
+      $('lbZoomOut').onclick = () => zoomAt(scale / 1.5, undefined, undefined, true);
+      $('lbZoomReset').onclick = () => resetZoom(true);
+      if (prevBtn) prevBtn.onclick = () => { idx = (idx - 1 + list.length) % list.length; render(); };
+      if (nextBtn) nextBtn.onclick = () => { idx = (idx + 1) % list.length; render(); };
     }
 
     function rewriteLocalUrl(u) {
@@ -1030,14 +1233,33 @@
       return s.slice(0, 26) + '…';
     }
 
+    function isDiscordUrl(url) {
+      return /^https?:\/\/(?:(?:ptb|canary)\.)?(?:discord\.com|discordapp\.com)\//i.test(String(url || '')) || /^discord:\/\//i.test(String(url || ''));
+    }
+
+    function discordAppHref(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      return s.replace(/^https?:\/\/(?:(?:ptb|canary)\.)?(?:discord\.com|discordapp\.com)\//i, 'discord://discord.com/');
+    }
+
+    function renderDiscordPill(url, label = 'Mở Discord ↗', extraStyle = '') {
+      const webUrl = String(url || '').trim();
+      const appHref = discordAppHref(webUrl);
+      return `<a class="link-pill is-discord" href="${esc(appHref)}" data-discord-web="${esc(webUrl)}" title="${esc(webUrl)}"${extraStyle ? ` style="${extraStyle}"` : ''}>${I.discord(13)}<span>${esc(label)}</span></a>`;
+    }
+
     function renderLinkPill(url, label = '') {
       const fixed = rewriteLocalUrl(url);
+      if (isDiscordUrl(fixed)) {
+        const dLbl = label && !/^https?:\/\//i.test(label) ? shortPillLabel(label) : 'Mở Discord';
+        return renderDiscordPill(fixed, dLbl);
+      }
       let nice = label;
       if (!nice || /^https?:\/\//i.test(nice)) {
         if (/test-membership|staging/i.test(fixed)) nice = 'Staging';
         else if (/localhost|:\d{4}/i.test(fixed)) nice = 'Localhost';
         else if (/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/i.test(fixed)) nice = `PR #${fixed.match(/\/pull\/(\d+)/i)?.[1] || ''}`;
-        else if (/discord\.com/i.test(fixed)) nice = 'Discord';
         else if (/figma\.com/i.test(fixed)) nice = 'Figma';
         else {
           const host = fixed.replace(/^https?:\/\//i, '').split(/[/?#]/)[0];
@@ -1221,11 +1443,21 @@
           }
           if (ch.tagName === 'A') {
             const href = ch.getAttribute('href') || '';
-            if (!/^https?:\/\//i.test(href)) { ch.replaceWith(document.createTextNode(ch.textContent || '')); continue; }
+            if (!/^(?:https?:\/\/|discord:\/\/)/i.test(href)) { ch.replaceWith(document.createTextNode(ch.textContent || '')); continue; }
             const fixed = rewriteLocalUrl(href);
+            const rawLbl = (ch.textContent || '').replace(/\s*↗\s*$/, '').trim();
+            if (isDiscordUrl(fixed)) {
+              ch.setAttribute('href', discordAppHref(fixed));
+              ch.removeAttribute('target'); ch.removeAttribute('rel');
+              ch.setAttribute('data-discord-web', fixed);
+              ch.setAttribute('title', fixed);
+              ch.className = 'link-pill is-discord';
+              const dLbl = rawLbl && !/^https?:\/\//i.test(rawLbl) ? shortPillLabel(rawLbl) : 'Mở Discord';
+              ch.innerHTML = `${I.discord(13)}<span>${esc(dLbl)}</span>`;
+              continue;
+            }
             ch.setAttribute('href', fixed); ch.setAttribute('target', '_blank'); ch.setAttribute('rel', 'noopener');
             ch.setAttribute('title', fixed);
-            const rawLbl = (ch.textContent || '').replace(/\s*↗\s*$/, '').trim();
             if (rawLbl.length > 28) ch.textContent = `${shortPillLabel(rawLbl)} ↗`;
             ch.className = /staging|test-membership/i.test(rawLbl + fixed) ? 'link-pill' : (/localhost|:\d{4}/i.test(rawLbl + fixed) ? 'link-pill is-local' : 'link-pill is-ext');
           }
@@ -1382,7 +1614,10 @@
 
     /* ---- Tab Switching ---- */
     function switchTab(tab) {
-      if (tab !== 'chat') st.lastMainTab = tab;
+      if (tab !== 'chat') {
+        st.lastMainTab = tab;
+        if (document.activeElement === $('chatInput')) $('chatInput').blur();
+      }
       st.tab = tab;
       $('app')?.classList.toggle('in-chat', tab === 'chat');
       document.querySelectorAll('.nav-btn').forEach((b) => {
@@ -1395,6 +1630,9 @@
       });
       syncKeyboardChrome();
       renderCurrent();
+      if (tab === 'chat') {
+        requestAnimationFrame(() => { const box = $('chatThread'); if (box) box.scrollTop = box.scrollHeight; });
+      }
     }
     document.querySelectorAll('.nav-btn').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
 
@@ -1641,11 +1879,13 @@
     async function loadRoomHistory(roomKey, force = false) {
       const r = ROOMS.find((x) => x.key === roomKey);
       if (!r) return;
-      if (!force && (st.histLoaded[roomKey] || st.messages[roomKey]?.length)) return;
-      if (force && st.activeStreams[roomKey]) return;
+      const startLen = (st.messages[roomKey] || []).length;
+      if (!force && (st.histLoaded[roomKey] || startLen)) return;
+      if (st.activeStreams[roomKey]) return;
       st.histLoaded[roomKey] = true;
       try {
         const h = await api(r.hist);
+        if (st.activeStreams[roomKey] || (!force && (st.messages[roomKey] || []).length > startLen)) return;
         if (h?.conversationId) st.convIds[roomKey] = String(h.conversationId);
         if (h?.savedAt) st.histSavedAt[roomKey] = String(h.savedAt);
         if (h?.html) {
@@ -1881,8 +2121,9 @@
     function renderChatThread() {
       const box = $('chatThread');
       const list = st.messages[st.room] || [];
+      const queuedList = st.queues[st.room] || [];
       const rObj = ROOMS.find((x) => x.key === st.room);
-      if (!list.length) {
+      if (!list.length && !queuedList.length) {
         const prompts = st.room === 'pm'
           ? [['Link test Staging', 'cho xin link test làm nhanh'], ['Tiến độ hôm nay', 'tiến độ hiện tại còn bao nhiêu task?'], ['Việc đang block', 'task nào đang bị block?']]
           : st.room === 'ba'
@@ -1905,7 +2146,7 @@
         return;
       }
       const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120 || list.length <= 2;
-      box.innerHTML = list.map((m, idx) => {
+      const msgHtml = list.map((m, idx) => {
         if (m.role === 'user' && m.isTrigger) {
           const prevLine = String(m.text || '').split(/\r?\n/).find((l) => l.trim()) || 'Trigger tự động';
           const bodyHtml = m.safeHtml || fmtMdBlock(m.text);
@@ -1922,6 +2163,11 @@
         const actHtml = (!m.streaming && (m.text || m.safeHtml)) ? `<div class="msg-actions"><button type="button" class="msg-act-btn" data-copy-msg="${idx}">${I.copy(13)}<span>Sao chép</span></button></div>` : '';
         return `<div class="msg-a"><div class="msg-a-head"><span class="msg-a-who"><img src="${rObj?.avatar}" alt="" /><span>${esc(m.label || rObj?.full)}</span></span>${m.badge ? `<span class="msg-a-badge">${esc(m.badge)}</span>` : ''}</div>${thinkHtml}<div>${body}</div>${actHtml}</div>`;
       }).join('');
+      const qHtml = queuedList.map((q) => {
+        const body = fmtMdBlock(q.display || q.prompt || '');
+        return `<div class="msg-u" style="opacity:0.78;"><div style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;opacity:0.85;margin-bottom:3px;">⏳ ĐANG CHỜ ${esc(rObj?.label || 'AI')} RẢNH</div>${body}</div>`;
+      }).join('');
+      box.innerHTML = msgHtml + qHtml;
       box.querySelectorAll('[data-tk]').forEach((b) => {
         b.onclick = () => { const tkKey = `${st.room}:${b.dataset.tk}`; if (st.openThinks.has(tkKey)) st.openThinks.delete(tkKey); else st.openThinks.add(tkKey); renderChatThread(); };
       });
@@ -1942,6 +2188,10 @@
       });
       box.querySelectorAll('[data-chat-img]').forEach((el) => {
         el.onclick = () => { const [mi, ii] = el.dataset.chatImg.split(':').map(Number); openLightbox(list[mi]?.imgs || [], ii || 0); };
+      });
+      box.querySelectorAll('.chat-img').forEach((im) => {
+        im.style.cursor = 'zoom-in';
+        im.onclick = () => openLightbox([im.src], 0);
       });
       const jBtn = $('chatJumpBtm');
       const syncJumpBtn = () => {
@@ -2029,11 +2279,17 @@
       return cur ? cur.replace(/-(high|xhigh|pro)$/i, '-low') : '';
     }
 
-    async function sendChatMessage(prompt, fast = false, display = '', imgUrls = []) {
+    async function sendChatMessage(prompt, fast = false, display = '', imgUrls = [], extraBody = {}) {
       const room = st.room, rObj = ROOMS.find((x) => x.key === room);
       if (isRoomBusy(room)) {
-        st.queues[room].push({ prompt, fast, display: display || prompt, imgUrls });
-        renderChat(); toast('Đã xếp hàng chờ gửi'); return;
+        st.queues[room].push({ prompt, fast, display: display || prompt, imgUrls, extraBody });
+        renderChat(); toast(`Đã đưa vào hàng chờ ${rObj?.label || 'AI'}`); return;
+      }
+      if (extraBody?.taskId && room === 'dev') {
+        try {
+          const r = await api(`/api/tasks/${encodeURIComponent(extraBody.taskId)}`, { method: 'PATCH', body: JSON.stringify({ status: 'in_progress' }) });
+          if (r?.store?.tasks) { st.tasks = r.store.tasks; updateBadges(); }
+        } catch { }
       }
       st.messages[room].push({ role: 'user', text: display || prompt, imgs: imgUrls });
       if (room === 'pm') {
@@ -2052,7 +2308,7 @@
         const res = await fetch(rObj.api, {
           method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ runId, prompt, model, mode: st.config?.defaultMode || 'auto', source: 'mobile', displayPrompt: display || prompt, conversationId: st.convIds[room] || '', label: aiMsg.label })
+          body: JSON.stringify({ runId, prompt, model, mode: st.config?.defaultMode || 'auto', source: 'mobile', displayPrompt: display || prompt, conversationId: st.convIds[room] || '', label: aiMsg.label, ...(extraBody && typeof extraBody === 'object' ? extraBody : {}) })
         });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
         const reader = res.body.getReader(), dec = new TextDecoder();
@@ -2127,7 +2383,7 @@
         if (room === 'lab') refreshLabInfo();
         if (!detachedToBg) {
           const next = st.queues[room].shift();
-          if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || []);
+          if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || [], next.extraBody || {});
         }
       }
     }
@@ -2174,7 +2430,7 @@
                 <div class="task-row-meta">${esc(sg.lbl)}${t.branchName ? ` · <span class="mono">${esc(t.branchName)}</span>` : ''}${imgCnt ? ` · ${imgCnt} ảnh` : ''}${t.discordShotUrl ? ' · Tin Discord' : ''}</div>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                ${t.discordUrl ? `<a class="link-pill is-ext" href="${esc(t.discordUrl)}" target="_blank" rel="noopener" style="margin:0;padding:4px 8px;font-size:11px;min-height:26px;" onclick="event.stopPropagation()">Discord ↗</a>` : ''}
+                ${t.discordUrl ? renderDiscordPill(t.discordUrl, 'Discord', 'margin:0;padding:4px 8px;font-size:11.5px;min-height:26px;').replace('<a ', '<a onclick="event.stopPropagation()" ') : ''}
                 ${taskShortDate(t) ? `<span class="tabnum" style="font-size:11px;font-weight:600;color:var(--hint);">${taskShortDate(t)}</span>` : ''}
                 <span style="color:var(--hint);display:grid;">${I.chevR(16)}</span>
               </div>
@@ -2346,6 +2602,13 @@
       });
     }
 
+    function fmtTaskDescHtml(raw) {
+      const normalized = String(raw || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/(Nguồn\s+Discord\s*:)\s*\n+\s*(https?:\/\/(?:(?:ptb|canary)\.)?(?:discord\.com|discordapp\.com)\/[^\s]+)/gi, '$1 $2');
+      return normalized.split('\n').map((line) => inlineMd(line)).join('<br/>');
+    }
+
     function openTaskSheet(t) {
       if (!t) return;
       const sg = stageOf(t);
@@ -2353,7 +2616,7 @@
       const links = [
         t.stagingTestUrl ? `<a class="link-pill" href="${esc(t.stagingTestUrl)}" target="_blank" rel="noopener">Staging ↗</a>` : '',
         t.localhostTestUrl ? `<a class="link-pill is-local" href="${esc(rewriteLocalUrl(t.localhostTestUrl))}" target="_blank" rel="noopener">Localhost ↗</a>` : '',
-        t.discordUrl ? `<a class="link-pill is-ext" href="${esc(t.discordUrl)}" target="_blank" rel="noopener">Discord ↗</a>` : '',
+        t.discordUrl ? renderDiscordPill(t.discordUrl, 'Mở Discord ↗') : '',
         t.figmaUrl ? `<a class="link-pill is-ext" href="${esc(t.figmaUrl)}" target="_blank" rel="noopener">Figma ↗</a>` : ''
       ].filter(Boolean).join('');
       const statuses = [['todo','Todo'],['in_progress','Đang làm'],['testing','Testing'],['staging_verified','Staging OK'],['done','Done'],['blocked','Bị chặn']];
@@ -2371,7 +2634,7 @@
           <div style="margin-bottom:12px;border:1px solid #C7D2FE;background:rgba(79,70,229,0.06);border-radius:12px;padding:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
               <span style="font-size:12px;font-weight:700;color:#4338CA;">Tin nhắn Discord gốc</span>
-              ${t.discordUrl ? `<a href="${esc(t.discordUrl)}" target="_blank" rel="noopener" style="font-size:11.5px;font-weight:700;color:#4F46E5;text-decoration:none;">Mở Discord ↗</a>` : ''}
+              ${t.discordUrl ? renderDiscordPill(t.discordUrl, 'Mở app Discord', 'margin:0;padding:3px 9px;font-size:11.5px;') : ''}
             </div>
             <img id="shDiscordShotImg" src="${esc(t.discordShotUrl)}" alt="Tin Discord gốc" style="width:100%;max-height:220px;object-fit:contain;border-radius:8px;background:#1E1F22;border:1px solid var(--border);cursor:zoom-in;" />
           </div>
@@ -2387,7 +2650,7 @@
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
           ${statuses.map(([k, lbl]) => `<button type="button" class="f-chip${t.status === k ? ' active' : ''}" style="height:32px;font-size:12px;" data-set-st="${k}">${lbl}</button>`).join('')}
         </div>
-        ${t.description ? `<div style="font-size:13.5px;color:var(--ink-2);white-space:pre-wrap;margin-bottom:14px;">${esc(t.description)}</div>` : ''}
+        ${t.description ? `<div style="font-size:14px;line-height:1.55;color:var(--ink-2);overflow-wrap:break-word;margin-bottom:14px;">${fmtTaskDescHtml(t.description)}</div>` : ''}
         ${(t.acceptanceCriteria || []).length ? `<div style="font-size:13px;font-weight:700;margin-bottom:6px;">Tiêu chí nghiệm thu</div><ul style="margin:0 0 12px 18px;padding:0;font-size:13.5px;color:var(--ink-2);">${t.acceptanceCriteria.map((c) => `<li style="margin-bottom:4px;">${esc(c)}</li>`).join('')}</ul>` : ''}
       `;
       const foot = `
@@ -2453,7 +2716,57 @@
           if (r?.task) openTaskSheet(r.task);
         };
       });
-      $('shStartDev').onclick = () => { closeSheet(); st.room = t.status === 'testing' ? 'qa' : 'dev'; switchTab('chat'); sendChatMessage(`${t.status === 'testing' ? 'Kiểm tra QA' : 'Xử lý task'} ${t.code}: ${t.title}`, false); };
+      $('shStartDev').onclick = async () => {
+        const btn = $('shStartDev');
+        const targetRoom = t.status === 'testing' ? 'qa' : 'dev';
+        const willQueue = isRoomBusy(targetRoom);
+        btn.disabled = true;
+        if (targetRoom === 'dev') {
+          const nextSt = willQueue
+            ? ((t.status === 'blocked' || t.status === 'done') ? 'todo' : t.status)
+            : ((t.status === 'todo' || t.status === 'blocked' || t.status === 'done') ? 'in_progress' : t.status);
+          if (nextSt && nextSt !== t.status) {
+            try {
+              const res = await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ status: nextSt }) });
+              if (res?.store?.tasks) { st.tasks = res.store.tasks; updateBadges(); }
+              else if (res?.task) {
+                const idx = st.tasks.findIndex((x) => x.id === t.id);
+                if (idx >= 0) st.tasks[idx] = res.task;
+              }
+            } catch (err) { toast(`Không đổi được trạng thái: ${err.message}`); }
+          }
+        }
+        closeSheet();
+        st.room = targetRoom;
+        switchTab('chat');
+        await loadRoomHistory(targetRoom);
+        const promptLines = targetRoom === 'qa'
+          ? [
+              `[QA VERIFY] ${t.code}: ${t.title}`,
+              t.branchName ? `Branch: ${t.branchName}${t.featureCode ? ` (${t.featureCode})` : ''}` : '',
+              t.description ? `Mô tả: ${t.description}` : '',
+              (t.acceptanceCriteria || []).length ? `Tiêu chí nghiệm thu:\n- ${t.acceptanceCriteria.join('\n- ')}` : '',
+              t.discordUrl ? `Discord URL: ${t.discordUrl}` : '',
+              t.figmaUrl ? `Figma URL: ${t.figmaUrl}` : '',
+              `Hãy verify đủ các gate cho task ${t.code}.`
+            ].filter(Boolean).join('\n')
+          : [
+              `Thực hiện task ${t.code}: ${t.title}`,
+              t.branchName ? `Branch: ${t.branchName}${t.featureCode ? ` (${t.featureCode})` : ''}` : '',
+              t.description ? `Mô tả: ${t.description}` : '',
+              (t.acceptanceCriteria || []).length ? `Tiêu chí nghiệm thu:\n- ${t.acceptanceCriteria.join('\n- ')}` : '',
+              (t.targetFiles || []).length ? `Files liên quan: ${t.targetFiles.join(', ')}` : '',
+              t.discordUrl ? `Discord URL: ${t.discordUrl}` : '',
+              t.figmaUrl ? `Figma URL: ${t.figmaUrl}` : '',
+              t.discordShotAbsolutePath ? `Ảnh tin nhắn Discord gốc: ${t.discordShotAbsolutePath}` : '',
+              t.screenshotAbsolutePath ? `Ảnh thiết kế: ${t.screenshotAbsolutePath}` : '',
+              `Sau khi làm xong, chuyển status task ${t.code} sang "testing" qua PATCH /api/tasks/${t.id}.`
+            ].filter(Boolean).join('\n');
+        const disp = targetRoom === 'qa'
+          ? `Kiểm tra QA **${t.code}**: ${t.title}`
+          : `Thực hiện **${t.code}**: ${t.title}${t.branchName ? `\n- Branch: \`${t.branchName}\`` : ''}`;
+        sendChatMessage(promptLines, false, disp, [], { taskId: t.id, label: targetRoom === 'qa' ? `SCALVIS QA · ${t.code}` : `Task · ${t.code}` });
+      };
       if ($('shMarkMain')) $('shMarkMain').onclick = async () => {
         await api('/api/features/mark-merged', { method: 'POST', body: JSON.stringify({ featureCode: t.featureCode, taskIds: [t.id], merged: true }) });
         toast(`Đã đánh dấu ${t.code} lên main`); closeSheet(); await refreshData();
@@ -3112,24 +3425,42 @@
     function syncKeyboardChrome() {
       const inp = $('chatInput');
       const focused = Boolean(inp && document.activeElement === inp);
-      const vpH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const vv = window.visualViewport;
+      const vpH = vv ? vv.height : window.innerHeight;
+      const vpTop = vv ? Math.max(0, Math.round(vv.offsetTop || 0)) : 0;
       if (vpH > _baseVpH) _baseVpH = vpH;
       const vpShrunk = (_baseVpH - vpH) > 110 || (window.innerHeight - vpH) > 110;
       const kbOpen = st.tab === 'chat' && (focused || vpShrunk);
       $('bottomNav')?.classList.toggle('kb-hidden', kbOpen);
       $('composerDock')?.classList.toggle('kb-open', kbOpen);
-      if (window.visualViewport && kbOpen) {
-        $('app').style.height = `${Math.round(vpH)}px`;
-        const box = $('chatThread');
-        if (box) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
-      } else {
-        $('app').style.height = '';
+      const appEl = $('app');
+      if (appEl) {
+        if (vv && kbOpen) {
+          appEl.style.top = `${vpTop}px`;
+          appEl.style.height = `${Math.round(vpH)}px`;
+          if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+          const box = $('chatThread');
+          if (box) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+        } else {
+          appEl.style.top = '';
+          appEl.style.height = '';
+          if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+        }
       }
     }
-    $('chatInput')?.addEventListener('focus', () => setTimeout(syncKeyboardChrome, 40));
-    $('chatInput')?.addEventListener('blur', () => setTimeout(syncKeyboardChrome, 80));
+    $('chatInput')?.addEventListener('focus', () => {
+      syncKeyboardChrome();
+      setTimeout(syncKeyboardChrome, 60);
+      setTimeout(syncKeyboardChrome, 200);
+      setTimeout(syncKeyboardChrome, 360);
+    });
+    $('chatInput')?.addEventListener('blur', () => {
+      setTimeout(syncKeyboardChrome, 80);
+      setTimeout(syncKeyboardChrome, 260);
+    });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncKeyboardChrome);
+      window.visualViewport.addEventListener('scroll', syncKeyboardChrome);
     }
     $('btnRefreshTop').onclick = async () => { $('btnRefreshTop').style.opacity = '0.6'; await refreshData(); $('btnRefreshTop').style.opacity = ''; toast('Đã cập nhật'); };
     $('btnRetryConn').onclick = refreshData;
@@ -3154,7 +3485,13 @@
               if (!nowBusy && wasBusy && !st.activeStreams[r]) {
                 st.running[r] = '';
                 st.needsSyncRooms.delete(r);
-                if (st.histLoaded[r] || st.room === r) loadRoomHistory(r, true);
+                if (st.queues[r]?.length) {
+                  const next = st.queues[r].shift();
+                  st.room = r;
+                  sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || [], next.extraBody || {});
+                } else if (st.histLoaded[r] || st.room === r) {
+                  loadRoomHistory(r, true);
+                }
               }
             }
             renderCurrent(true);
