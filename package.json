@@ -35,6 +35,8 @@
       "discord-media.mjs",
       "chat-memory.mjs",
       "lessons-learned.mjs",
+      "kpi-scorecard.mjs",
+      "orchestrator.mjs",
       "workflow-guards.mjs",
       "discord-bot.mjs",
       "public/**/*",

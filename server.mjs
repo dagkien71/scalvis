@@ -10,7 +10,9 @@ import { parseAgyUsage, checkModelQuota, detectQuotaError } from './agy-quota.mj
 import { parseCursorUsage, checkCursorQuota, parseOpencodeUsage } from './engine-quota.mjs'
 import { parseIdentity, annotateMessagesForMe, identityRule, appendTurns, formatTranscript, canResume } from './chat-memory.mjs'
 import { recordLesson, deleteLesson, selectRelevantLessons, formatLessonsBlock, readLessonsStore } from './lessons-learned.mjs'
-import { normalizeTesterList, isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate } from './workflow-guards.mjs'
+import { computeKpiScorecard, formatKpiMarkdown } from './kpi-scorecard.mjs'
+import { readOrchestratorState, recordOrchestratorAttempt, resetOrchestratorAttempts, computeOrchestratorPlan, classifyBaMessageContext } from './orchestrator.mjs'
+import { normalizeTesterList, isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate, checkTaskPatchStateMachine } from './workflow-guards.mjs'
 import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
 import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator, resolveOpencodeCli, buildOpencodeArgs, buildOpencodeEnv, parseOpencodeModels, curateOpencodeModels, createOpencodeTranslator, resolveCodexCli, buildCodexArgs, parseCodexModels, createCodexTranslator } from './agent-cli.mjs'
 import {
@@ -978,6 +980,10 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     qaVerdict: String(task?.qaVerdict || ''),
     qaNotes: String(task?.qaNotes || ''),
     qaFailCount: Math.max(0, Number(task?.qaFailCount || 0) || 0),
+    qaFailTotal: Math.max(Number(task?.qaFailTotal || 0) || 0, Number(task?.qaFailCount || 0) || 0),
+    reworkCount: Math.max(0, Number(task?.reworkCount || 0) || 0),
+    manualInterventions: Math.max(0, Number(task?.manualInterventions || 0) || 0),
+    autoResumeCount: Math.max(0, Number(task?.autoResumeCount || 0) || 0),
     discordReacted: Boolean(task?.discordReacted),
     discordReactedAt: String(task?.discordReactedAt || ''),
     testerApproved: Boolean(task?.testerApproved),
@@ -1172,12 +1178,18 @@ async function triggerDeployBuild(config) {
 async function fetchStagingBuildId(stagingUrl) {
   try {
     const res = await fetch(stagingUrl, { signal: AbortSignal.timeout(8000) })
-    if (!res.ok) return { ok: false, status: res.status, buildId: '' }
+    if (!res.ok) return { ok: false, status: res.status, buildId: '', gitSha: '' }
     const html = await res.text()
     const m = html.match(/"buildId"\s*:\s*"([^"]+)"/)
-    return { ok: true, status: res.status, buildId: m ? m[1] : '' }
+    const shaHdr = res.headers.get('x-git-sha') || res.headers.get('x-commit-sha') || ''
+    const shaMeta =
+      html.match(/<meta\s+name=["'](?:scalvis-)?git-sha["']\s+content=["']([0-9a-f]{7,40})["']/i)?.[1] ||
+      html.match(/"gitSha"\s*:\s*"([0-9a-f]{7,40})"/i)?.[1] ||
+      ''
+    const gitSha = String(shaHdr || shaMeta || '').trim()
+    return { ok: true, status: res.status, buildId: m ? m[1] : '', gitSha }
   } catch (err) {
-    return { ok: false, error: err?.message || 'fetch failed', buildId: '' }
+    return { ok: false, error: err?.message || 'fetch failed', buildId: '', gitSha: '' }
   }
 }
 
@@ -1237,6 +1249,15 @@ async function verifyTaskShippedToDevelop(task, config, options = {}) {
       return {
         ok: false,
         reason: `Commit của ${task.code} (${String(task.commitSha).slice(0, 7)}) chưa nằm trên origin/develop — chưa thể xác nhận Staging / thả 😇.`
+      }
+    }
+    if (options.stagingGitSha && /^[0-9a-f]{7,40}$/i.test(String(options.stagingGitSha))) {
+      const stAnc = await execAsync('git', ['merge-base', '--is-ancestor', fullSha, String(options.stagingGitSha)], repoPath)
+      if (stAnc.code !== 0) {
+        return {
+          ok: false,
+          reason: `Staging đang chạy commit ${String(options.stagingGitSha).slice(0, 7)}, chưa chứa commit ${fullSha.slice(0, 7)} của ${task.code}.`
+        }
       }
     }
   }
@@ -1546,6 +1567,7 @@ export async function recoverPendingTasks(options = {}) {
   const details = []
   const recGitOpts = {
     skipGitVerify: Boolean(options.skipGitVerify),
+    stagingGitSha: String(options.stagingGitSha || '').trim(),
     _developFetched: false,
     _setDevelopFetched: () => { recGitOpts._developFetched = true }
   }
@@ -2741,6 +2763,7 @@ function applyDiscordReactionToTasks(ev) {
           testerNotes: ev.memberName ? `${ev.memberName} thả ${ev.emojiName || '🔄'} yêu cầu làm lại` : `Tester thả ${ev.emojiName || '🔄'} yêu cầu làm lại`,
           qaVerdict: 'fail',
           qaNotes: `Tester thả ${ev.emojiName || '🔄'} yêu cầu làm lại trên Discord — kiểm tra reply mới nhất của tester.`,
+          reworkCount: Number(t.reworkCount || 0) + 1,
           status: 'todo',
           progress: 35,
           updatedAt: nowIso
@@ -2915,7 +2938,13 @@ async function syncTasksDiscordReactions(opts = {}) {
         if (!t.testerApproved) remainingUnchecked++
         continue
       }
-      r = await fetchMessageReactions({ token: bot.token, channelId: parsed.channelId, messageId: parsed.messageId, fetchImpl: opts.fetchImpl })
+      r = await fetchMessageReactions({
+        token: bot.token,
+        channelId: parsed.channelId,
+        messageId: parsed.messageId,
+        allowedUserIds: normalizeTesterList(cfg.testerUserIds),
+        fetchImpl: opts.fetchImpl
+      })
     }
     if (!r?.ok) {
       if (!t.testerApproved) remainingUnchecked++
@@ -2953,6 +2982,7 @@ async function syncTasksDiscordReactions(opts = {}) {
           testerCheckedAt: nowIso,
           testerNotes: notes,
           qaVerdict: 'fail',
+          reworkCount: Number(t.reworkCount || 0) + 1,
           status: 'todo',
           progress: 35,
           updatedAt: nowIso
@@ -4323,6 +4353,9 @@ export function buildBaPrompt(config, rawPrompt, baConversationId) {
     '   - NEVER end a message asking "nếu bạn muốn mình tạo sẵn task này thì báo mình nhé" or "bạn có muốn mình thêm/cập nhật không?". You are an AUTONOMOUS BA — ACT IMMEDIATELY!',
     '   - If you find ANY actionable task, follow-up phase (e.g. Bước 2 / CR-005-02), spec update, or bug assigned to the user (even scheduled for a later date like "từ 30/12"): CREATE it immediately via POST /api/tasks (use `priority="low"` and write a clean concise Vietnamese title WITHOUT leading `[Lịch ...][FEAT-...]` bracket soup — put schedule neatly at the end like `... (lịch 08/01–22/01)`; UI automatically displays `TASK-XX (FEATURE): <title>`).',
     '   - If an item genuinely lacks required info or needs an external decision before Dev can start: IMMEDIATELY create an escalation via POST /api/escalations (`Chờ dagkien`) instead of passively mentioning it in chat.',
+    '   - 4b. CONTEXT-AWARE CONFIDENCE GATE (CHỐNG ĐOÁN MÒ NHƯNG KHÔNG CHẶN NHẦM TIN REPLY):',
+    '     * If a message is short/ambiguous (e.g. "sửa giúp chị chỗ này") AND has `replyToUrl` / `replyToId` / `replyToText` OR `contextHint.confidence="needs_parent"`: NEVER reject it blindly! Trace the parent message (`POST /api/headless/discord` with `url: replyToUrl`) and check matching tasks FIRST; combine parent text + parent images/URLs + existing task. If combined context is complete -> create/reopen task normally.',
+    '     * ONLY create an Escalation (`POST /api/escalations` + draft reply message) instead of guessing a `todo` task when the FULL COMBINED CONTEXT (message + replied parent + images/links + board task) STILL lacks BOTH the target screen/API/component AND the requested change.',
     '   - If a message adds/changes work for an ALREADY EXISTING task on the board (even `done`, `staging_verified`, or `testing`), DO NOT create a duplicate! Call PATCH /api/tasks/<id> immediately to append details & reopen status to "todo".',
     '   - For every NEW task, classify strictly into `New Design` | `Bug UI` | `Bug Logic` | `Bug API`: (a) If it belongs to an active Feature/MD in `[FEATURE → BRANCH MAP]`, ALWAYS assign that exact `featureCode` & `branchName`; (b) If it is a standalone ad-hoc bug reported on Discord (e.g. Chị Vân / team reporting a UI/logic bug NOT tied to an open MD, or on already-merged `main` code), assign `featureCode="HOTFIX"` (which automatically groups all ad-hoc bugs into one clean `fix/hotfix-...` branch with `discordUrl` as the spec); (c) Only if genuinely ambiguous whether it belongs to an open Feature vs `HOTFIX`, log a 1-click question to `/api/escalations`. Always attach `discordUrl` ($msg.messageUrl), MD/Figma URLs, and images ($msg.images), then call POST /api/tasks.',
     `[FEATURE → BRANCH MAP]\n${featureBranchTable}`,
@@ -7037,6 +7070,15 @@ const server = http.createServer(async (req, res) => {
         }
         const identity = parseIdentity(config.myIdentity)
         annotateMessagesForMe(out.messages, identity)
+        const boardTasks = readTasksStore().tasks || []
+        for (const m of out.messages || []) {
+          if (!m.fromMe) {
+            const ctx = classifyBaMessageContext(m, boardTasks, out.messages)
+            if (ctx.confidence === 'low' || ctx.confidence === 'needs_parent') {
+              m.contextHint = ctx
+            }
+          }
+        }
         const parsed = parseDiscordChannelUrl(out.resolvedUrl || reqInfo.url)
         out.multiPerson = parsed ? !parsed.isDm : /^#/.test(reqInfo.contact?.name || '')
         out.me = identity.name
@@ -7187,10 +7229,12 @@ const server = http.createServer(async (req, res) => {
       const maxWaitMs = Math.max(3000, Number(body.maxWaitMs || 15 * 60 * 1000))
       const t0 = Date.now()
       let newBuildId = ''
+      let newGitSha = ''
       while ((Date.now() - t0) < maxWaitMs) {
         const probe = await fetchStagingBuildId(stagingBase)
         if (probe.ok && probe.buildId && probe.buildId !== baselineBuildId) {
           newBuildId = probe.buildId
+          newGitSha = probe.gitSha || ''
           break
         }
         await new Promise((r) => setTimeout(r, pollMs))
@@ -7236,6 +7280,7 @@ const server = http.createServer(async (req, res) => {
       const recovery = await recoverPendingTasks({
         taskIds: body.taskIds,
         stagingBaseUrl: stagingBase,
+        stagingGitSha: newGitSha,
         forceQuietHours: Boolean(body.forceQuietHours)
       })
       return sendJson(res, 200, {
@@ -7247,6 +7292,7 @@ const server = http.createServer(async (req, res) => {
         cherryPickedCount,
         cherrySha,
         buildId: newBuildId,
+        gitSha: newGitSha || undefined,
         recovery,
         tokensUsed: 0
       })
@@ -7563,6 +7609,11 @@ const server = http.createServer(async (req, res) => {
         ...(body.localhostTestUrl !== undefined ? { localhostTestUrl: String(body.localhostTestUrl || '').trim() } : {}),
         ...(body.stagingTestUrl !== undefined ? { stagingTestUrl: String(body.stagingTestUrl || '').trim() } : {}),
         ...(body.qaVerdict !== undefined ? { qaVerdict: String(body.qaVerdict || '').trim() } : {}),
+        ...(body.commitSha !== undefined ? { commitSha: String(body.commitSha || '').trim() } : {}),
+        ...(body.testerApproved !== undefined ? { testerApproved: Boolean(body.testerApproved) } : {}),
+        ...(body.testerStatus !== undefined ? { testerStatus: String(body.testerStatus) } : {}),
+        ...(body.qaFailTotal !== undefined ? { qaFailTotal: Math.max(0, Number(body.qaFailTotal || 0)) } : {}),
+        ...(body.reworkCount !== undefined ? { reworkCount: Math.max(0, Number(body.reworkCount || 0)) } : {}),
         screenshotFile: resolvedShot,
         extraScreenshotFiles: resolvedExtraShots
       }
@@ -7728,6 +7779,12 @@ const server = http.createServer(async (req, res) => {
       store.tasks[idx] = { ...store.tasks[idx], screenshotFile: outName, updatedAt: new Date().toISOString() }
       const saved = writeTasksStore(store)
       const updatedTask = saved.tasks[idx]
+      if (updatedTask && (updatedTask.status === 'todo' || updatedTask.status === 'done')) {
+        try { resetOrchestratorAttempts(activeDataDir, updatedTask.id) } catch { }
+      }
+      if (patch.qaVerdict === 'fail' && updatedTask) {
+        try { recordOrchestratorAttempt(activeDataDir, updatedTask.id, 'fix', patch.qaNotes || '') } catch { }
+      }
       if (updatedTask && updatedTask.status === 'done') {
         try {
           const escFile = path.join(activeDataDir, 'escalations.json')
@@ -7792,6 +7849,28 @@ const server = http.createServer(async (req, res) => {
       }
       const patch = await readBody(req)
       const current = store.tasks[idx]
+      const cfgPatch = readConfig()
+      let hasGitDelta = null
+      const nextStCheck = patch.discordReacted === true ? 'done' : (patch.status !== undefined ? String(patch.status) : '')
+      if (nextStCheck === 'testing' && current.status !== 'testing' && patch.qaVerdict !== 'pass' && !patch.manual && !patch.force) {
+        const repoPath = String(cfgPatch.workspacePath || '').trim()
+        if (repoPath && fs.existsSync(path.join(repoPath, '.git'))) {
+          const hasMain = await execAsync('git', ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main'], repoPath)
+          if (hasMain.code === 0) {
+            const [stOut, aheadOut] = await Promise.all([
+              execAsync('git', ['status', '--porcelain'], repoPath),
+              execAsync('git', ['rev-list', '--count', 'origin/main..HEAD'], repoPath)
+            ])
+            const dirtyLines = String(stOut.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+            const aheadCount = Number(String(aheadOut.stdout || '').trim() || 0)
+            hasGitDelta = dirtyLines.length > 0 || aheadCount > 0
+          }
+        }
+      }
+      const smCheck = checkTaskPatchStateMachine({ current, patch, hasGitDelta })
+      if (!smCheck.ok) {
+        return sendJson(res, 409, { ok: false, blockedByStateMachine: true, ...smCheck })
+      }
       const shotsDir = getTaskShotsDir()
       const beforeShot = (patch.beforeImageUrl || patch.beforeScreenshotPath || patch.beforeScreenshotFile)
         ? await resolveTaskScreenshotFile({
@@ -7866,6 +7945,23 @@ const server = http.createServer(async (req, res) => {
         : (patch.qaVerdict === 'pass' || patch.status === 'done' || patch.discordReacted === true)
           ? 0
           : Number(current.qaFailCount || 0)
+      const nextQaFailTotal = patch.qaVerdict === 'fail'
+        ? Math.max(Number(current.qaFailTotal || 0), Number(current.qaFailCount || 0)) + 1
+        : Math.max(Number(current.qaFailTotal || 0), Number(current.qaFailCount || 0))
+      const nextReworkCount = (patch.testerStatus === 'rework' && current.testerStatus !== 'rework')
+        ? Number(current.reworkCount || 0) + 1
+        : Number(current.reworkCount || 0)
+      const statusChangedManually = Boolean(
+        (patch.manual === true || patch.force === true) &&
+        patch.status !== undefined &&
+        String(patch.status) !== String(current.status)
+      )
+      const nextManualInterventions = statusChangedManually
+        ? Number(current.manualInterventions || 0) + 1
+        : Number(current.manualInterventions || 0)
+      const nextAutoResumeCount = (patch.status === 'todo' || patch.status === 'done' || patch.discordReacted === true)
+        ? 0
+        : (patch.autoResumeCount !== undefined ? Math.max(0, Number(patch.autoResumeCount || 0)) : Number(current.autoResumeCount || 0))
       const circuitTripped = patch.qaVerdict === 'fail' && nextQaFailCount >= maxQaLoops
       const cbReason = circuitTripped
         ? `Auto-Circuit-Breaker: FAIL QA ${nextQaFailCount} vòng liên tiếp — tạm dừng tránh lặp vô hạn, cần Kiên chốt phương án A/B.`
@@ -7911,6 +8007,10 @@ const server = http.createServer(async (req, res) => {
         ...(patch.qaVerdict !== undefined ? { qaVerdict: String(patch.qaVerdict) } : {}),
         ...(patch.qaNotes !== undefined ? { qaNotes: String(patch.qaNotes) } : {}),
         qaFailCount: nextQaFailCount,
+        qaFailTotal: nextQaFailTotal,
+        reworkCount: nextReworkCount,
+        manualInterventions: nextManualInterventions,
+        autoResumeCount: nextAutoResumeCount,
         ...(patch.discordReacted !== undefined ? { discordReacted: Boolean(patch.discordReacted) } : {}),
         ...(patch.discordReactedAt !== undefined ? { discordReactedAt: String(patch.discordReactedAt) } : {}),
         ...(patch.testerApproved !== undefined ? {
@@ -7945,6 +8045,12 @@ const server = http.createServer(async (req, res) => {
       }
       const saved = writeTasksStore(store)
       const updatedTask = saved.tasks[idx]
+      if (updatedTask && (updatedTask.status === 'todo' || updatedTask.status === 'done')) {
+        try { resetOrchestratorAttempts(activeDataDir, updatedTask.id) } catch { }
+      }
+      if (patch.qaVerdict === 'fail' && updatedTask) {
+        try { recordOrchestratorAttempt(activeDataDir, updatedTask.id, 'fix', patch.qaNotes || '') } catch { }
+      }
       if (patch.qaVerdict === 'fail' && patch.qaNotes && updatedTask) {
         recordLesson(activeDataDir, {
           featureCode: updatedTask.featureCode,
@@ -8388,10 +8494,48 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, buildPmSnapshot(readConfig()))
     }
 
+    if (req.method === 'GET' && pathname === '/api/pm/kpi') {
+      const tasks = readTasksStore().tasks || []
+      return sendJson(res, 200, { ok: true, tokensUsed: 0, ...computeKpiScorecard(tasks) })
+    }
+
+    if (req.method === 'GET' && pathname === '/api/orchestrator/plan') {
+      const config = readConfig()
+      const tasks = readTasksStore().tasks || []
+      const orchestratorState = readOrchestratorState(activeDataDir)
+      const busyByRole = getLiveAgentsSnapshot().roles
+      return sendJson(res, 200, computeOrchestratorPlan({ tasks, config, busyByRole, orchestratorState }))
+    }
+
+    if (req.method === 'POST' && pathname === '/api/orchestrator/attempt') {
+      const body = await readBody(req)
+      const taskId = String(body.taskId || '').trim()
+      if (!taskId) return sendJson(res, 400, { error: 'taskId is required' })
+      const kind = body.kind === 'fix' ? 'fix' : 'resume'
+      const entry = recordOrchestratorAttempt(activeDataDir, taskId, kind, body.note || '')
+      if (kind === 'resume') {
+        const store = readTasksStore()
+        const idx = (store.tasks || []).findIndex((t) => t.id === taskId)
+        if (idx >= 0) {
+          store.tasks[idx] = { ...store.tasks[idx], autoResumeCount: entry.resumeCount, updatedAt: new Date().toISOString() }
+          writeTasksStore(store)
+        }
+      }
+      return sendJson(res, 200, { ok: true, entry })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/orchestrator/reset') {
+      const body = await readBody(req)
+      const taskId = String(body.taskId || '').trim()
+      const reset = resetOrchestratorAttempts(activeDataDir, taskId)
+      return sendJson(res, 200, { ok: true, reset })
+    }
+
     if (req.method === 'GET' && pathname === '/api/pm/daily-summary') {
       const snap = buildPmSnapshot(readConfig())
       const allTasks = readTasksStore().tasks || []
       const todayIso = new Date().toISOString().slice(0, 10)
+      const kpi = computeKpiScorecard(allTasks, { todayIso })
       const doneToday = allTasks.filter((t) => t.status === 'done' && String(t.discordReactedAt || t.updatedAt || '').startsWith(todayIso))
       const testingList = snap.openTasks.filter((t) => t.status === 'testing')
       const activeList = snap.openTasks.filter((t) => t.status === 'in_progress' || t.status === 'todo')
@@ -8400,12 +8544,15 @@ const server = http.createServer(async (req, res) => {
         `- **Hoàn thành:** ${snap.doneCount}/${snap.totalTasks} task (hôm nay: ${doneToday.length}${doneToday.length ? ` — ${doneToday.map((t) => t.code).join(', ')}` : ''})`,
         `- **Đang xử lý / QA:** ${activeList.length} đang làm, ${testingList.length} chờ QA`,
         `- **Đang bị chặn (Blocked):** ${snap.blockedCount}${snap.blockedTasks.length ? ` (${snap.blockedTasks.map((t) => t.code).join(', ')})` : ''}`,
-        `- **Chờ xác nhận (Escalation):** ${snap.pendingEscalations.length} mục`
+        `- **Chờ xác nhận (Escalation):** ${snap.pendingEscalations.length} mục`,
+        '',
+        formatKpiMarkdown(kpi)
       ]
       return sendJson(res, 200, {
         ok: true,
         tokensUsed: 0,
         date: todayIso,
+        kpi,
         metrics: {
           totalTasks: snap.totalTasks,
           doneTotal: snap.doneCount,

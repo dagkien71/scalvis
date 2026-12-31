@@ -66,3 +66,38 @@ export function checkEnsurePrGate({ branch, featureCode = '', tasks = [], normal
 
   return { ok: true, approvedCount: matching.length }
 }
+
+export function checkTaskPatchStateMachine({ current, patch = {}, hasGitDelta = null } = {}) {
+  if (!current || !patch || typeof patch !== 'object') return { ok: true }
+  if (patch.manual === true || patch.force === true) return { ok: true, bypassed: true }
+
+  const nextStatus = patch.discordReacted === true
+    ? 'done'
+    : (patch.status !== undefined ? String(patch.status) : '')
+
+  if (nextStatus === 'done' && current.status !== 'done') {
+    const byTester = patch.testerApproved === true || current.testerApproved === true
+    const byStaging =
+      (patch.qaVerdict === 'pass' || current.qaVerdict === 'pass') &&
+      (patch.stagingVerified === true || current.stagingVerified === true || current.status === 'staging_verified')
+    if (!byTester && !byStaging) {
+      return {
+        ok: false,
+        reason: 'done_requires_staging_or_tester',
+        error: `Từ chối chuyển ${current.code || current.id} sang Done: task chưa QA PASS + verify Staging (hoặc chưa được tester duyệt ✅). Thêm manual=true nếu chủ repo chỉnh tay.`
+      }
+    }
+  }
+
+  if (nextStatus === 'testing' && current.status !== 'testing' && patch.qaVerdict !== 'pass') {
+    if (hasGitDelta === false) {
+      return {
+        ok: false,
+        reason: 'testing_requires_code_delta',
+        error: `Từ chối chuyển ${current.code || current.id} sang Testing: chưa phát hiện thay đổi file hoặc commit mới trong Git workspace. Thêm manual=true nếu cập nhật thủ công.`
+      }
+    }
+  }
+
+  return { ok: true }
+}

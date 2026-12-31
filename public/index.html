@@ -13148,7 +13148,7 @@
                     <div class="field" style="margin:0;"><label>${tr('Chờ trigger build (phút)', 'Build trigger wait (min)')}</label><input id="sDeployWait" type="number" min="10" max="60" value="${Number(cfg.deployWaitMinutes || 12)}" /></div>
                     <div class="field" style="margin:0;"><label>${tr('Auto Ship (số task PASS)', 'Auto Ship (QA PASS batch)')}</label><input id="sAutoShipBatchSize" type="number" min="1" max="20" value="${Number(cfg.autoShipBatchSize || 1)}" /></div>
                   </div>
-                  <div class="field" style="margin:0;"><label>${tr('Tester được phép duyệt ✅ / 🔄 (tên hoặc Discord ID, cách nhau dấu phẩy)', 'Allowed Testers for ✅ / 🔄 (names or Discord IDs, comma-separated)')}</label><input id="sTesterNames" type="text" value="${escapeHtml((cfg.testerNames || []).join(', '))}" placeholder="Chị Vân, van (để trống = cho phép từ kênh liên hệ)" /></div>
+                  <div class="field" style="margin:0;"><label>${tr('Tester được phép duyệt ✅ / 🔄 (tên hoặc Discord ID, cách nhau dấu phẩy)', 'Allowed Testers for ✅ / 🔄 (names or Discord IDs, comma-separated)')}</label><input id="sTesterNames" type="text" value="${escapeHtml([...(cfg.testerNames || []), ...(cfg.testerUserIds || [])].join(', '))}" placeholder="Chị Vân, van, 1376... (để trống = cho phép từ kênh liên hệ)" /></div>
                   <div class="field" style="margin:0;"><label>${tr('Mật khẩu Quick-Login Staging (lưu local, không đẩy Git)', 'Preview Quick-Login Password (local only)')}</label><input id="sPreviewTestPassword" type="password" value="" placeholder="${cfg.hasPreviewTestPassword ? 'Đã lưu local (nhập để đổi)' : 'Để trống nếu dùng biến môi trường SCALVIS_PREVIEW_TEST_PASSWORD'}" /></div>
                   <div class="field" style="margin:0;"><label>Staging Base URL</label><input id="sStagingBase" type="url" value="${escapeHtml(cfg.stagingBaseUrl || 'https://test-membership.scalably.com')}" /></div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
@@ -13224,7 +13224,13 @@
               deployWaitMinutes: Math.max(10, Math.min(60, Number($('sDeployWait').value || 12))),
               autoShipBatchSize: Math.max(1, Math.min(20, Number($('sAutoShipBatchSize')?.value || 1))),
               autoShipCheckMain: Boolean($('sAutoShipCheckMain')?.checked),
-              testerNames: ($('sTesterNames')?.value || '').trim(),
+              ...(() => {
+                const rawTokens = ($('sTesterNames')?.value || '').split(/[,;\r\n]+/).map((s) => s.trim()).filter(Boolean)
+                return {
+                  testerUserIds: rawTokens.filter((x) => /^\d{15,22}$/.test(x)),
+                  testerNames: rawTokens.filter((x) => !/^\d{15,22}$/.test(x))
+                }
+              })(),
               ...((($('sPreviewTestPassword')?.value || '').trim()) ? { previewTestPassword: $('sPreviewTestPassword').value.trim() } : {}),
               stagingBaseUrl: $('sStagingBase').value.trim() || 'https://test-membership.scalably.com',
               opsReactStart: $('sOpsReactStart')?.value || cfg.opsReactStart || '09:00',
@@ -14367,7 +14373,7 @@
           if (existing) {
             const res = await apiJson(`/api/tasks/${encodeURIComponent(existing.id)}`, {
               method: 'PATCH',
-              body: JSON.stringify(payload)
+              body: JSON.stringify({ ...payload, manual: true })
             })
             if (res.store) state.tasksStore = res.store
           } else {
@@ -15197,13 +15203,13 @@
           if (act === 'cycle-status') {
             const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, {
               method: 'PATCH',
-              body: JSON.stringify({ status: nextStatus[t.status] || 'todo' })
+              body: JSON.stringify({ status: nextStatus[t.status] || 'todo', manual: true })
             })
             if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
           } else if (act === 'toggle-done') {
             const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, {
               method: 'PATCH',
-              body: JSON.stringify({ status: t.status === 'done' ? 'todo' : 'done' })
+              body: JSON.stringify({ status: t.status === 'done' ? 'todo' : 'done', manual: true })
             })
             if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
           } else if (act === 'edit') {
@@ -16634,12 +16640,23 @@
 
     function formatIncomingDiscordBatchForBa(msgs) {
       const raw = (msgs || []).map((m, idx) => {
+        const cleanBody = String(m.text || '').replace(/^↪[^\n]*\n?/, '').replace(/@[\p{L}\p{N}._-]+/gu, ' ').trim()
+        const hasImgs = Array.isArray(m.images) && m.images.length > 0
+        const hasUrlOrCode = /https?:\/\/|FEAT-\d|CR-\d|TASK-\d|\//i.test(String(m.text || ''))
+        const hasReply = Boolean(m.replyToUrl || m.replyToId || m.replyToText || m.replyTo)
+        const ctxNote = m.contextHint?.reason
+          || (cleanBody.length < 36 && !hasImgs && !hasUrlOrCode
+            ? (hasReply
+              ? 'Tin ngắn đang REPLY tin khác — PHẢI đọc đủ tin gốc (replyToUrl) + ảnh gốc rồi mới đánh giá; nếu tin gốc đủ chi tiết thì tạo/mở lại task bình thường'
+              : 'Tin ngắn đứng một mình chưa rõ vị trí/yêu cầu — tránh đoán mò, ưu tiên log Escalation hỏi lại nếu không tìm thấy task trùng')
+            : '')
         const lines = [
           `[Tin #${idx + 1}] Người gửi: ${m.author || 'Unknown'}${m.time ? ` (${m.time})` : ''}`,
           m.messageUrl ? `- messageUrl: ${m.messageUrl}` : '',
           m.replyTo ? `- Đang reply: ${m.replyTo}${m.replyToUrl ? ` (${m.replyToUrl})` : ''}${m.replyToText ? ` — "${m.replyToText}"` : ''}` : '',
           `- Nội dung: ${String(m.text || '(không có chữ)').trim()}`,
-          Array.isArray(m.images) && m.images.length ? `- Ảnh đính kèm (${m.images.length}): ${m.images.join(', ')}` : ''
+          hasImgs ? `- Ảnh đính kèm (${m.images.length}): ${m.images.join(', ')}` : '',
+          ctxNote ? `- Ngữ cảnh (Confidence Check): ${ctxNote}` : ''
         ].filter(Boolean)
         return lines.join('\n')
       }).join('\n\n')
@@ -17985,14 +18002,18 @@
     function scheduleAutoDepartmentWorkers() {
       clearTimeout(autoDeptTimer)
       state.autoResumeAttempts = state.autoResumeAttempts || {}
-      autoDeptTimer = setTimeout(() => {
+      autoDeptTimer = setTimeout(async () => {
+        const plan = await apiJson('/api/orchestrator/plan').catch(() => null)
+        if (plan?.ok) state.orchestratorPlan = plan
         const tasks = state.tasksStore?.tasks || []
         if ($('chkDevAutoWork')?.checked && !state.runningRunId && !state.stackAutoRunning && !state.baRunningRunId) {
-          const hasWork = tasks.some((t) =>
-            t.status === 'todo' ||
-            (t.status === 'in_progress' && t.qaVerdict === 'fail' && (state.autoFixAttempts[t.id] || 0) < 2) ||
-            (t.status === 'in_progress' && t.qaVerdict !== 'fail' && (state.autoResumeAttempts[t.id] || 0) < 2)
-          )
+          const hasWork = plan?.ok
+            ? Number(plan.counts?.devRunnable || 0) > 0
+            : tasks.some((t) =>
+              t.status === 'todo' ||
+              (t.status === 'in_progress' && t.qaVerdict === 'fail' && (state.autoFixAttempts[t.id] || 0) < 2) ||
+              (t.status === 'in_progress' && t.qaVerdict !== 'fail' && Math.max(Number(t.autoResumeCount || 0), (state.autoResumeAttempts[t.id] || 0)) < 2)
+            )
           if (hasWork) {
             runAllTaskStack({ includeQaFailed: true, silentNoQueue: true, keepTab: true })
           }
@@ -18338,7 +18359,7 @@
               return (state.autoFixAttempts[t.id] || 0) < 2
             }
             if (t.status === 'in_progress' && t.qaVerdict !== 'fail') {
-              return (state.autoResumeAttempts[t.id] || 0) < 2
+              return Math.max(Number(t.autoResumeCount || 0), (state.autoResumeAttempts[t.id] || 0)) < 2
             }
             return false
           }
@@ -18374,8 +18395,10 @@
           const wasInterrupted = latest.status === 'in_progress' && latest.qaVerdict !== 'fail'
           if (latest.status === 'in_progress' && latest.qaVerdict === 'fail') {
             state.autoFixAttempts[latest.id] = (state.autoFixAttempts[latest.id] || 0) + 1
+            apiJson('/api/orchestrator/attempt', { method: 'POST', body: JSON.stringify({ taskId: latest.id, kind: 'fix' }) }).catch(() => { })
           } else if (wasInterrupted) {
-            state.autoResumeAttempts[latest.id] = (state.autoResumeAttempts[latest.id] || 0) + 1
+            state.autoResumeAttempts[latest.id] = Math.max(Number(latest.autoResumeCount || 0), state.autoResumeAttempts[latest.id] || 0) + 1
+            apiJson('/api/orchestrator/attempt', { method: 'POST', body: JSON.stringify({ taskId: latest.id, kind: 'resume' }) }).catch(() => { })
           }
           if (latest.status === 'todo') {
             try {
@@ -20466,7 +20489,7 @@
                 try {
                   const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, {
                     method: 'PATCH',
-                    body: JSON.stringify({ status: 'done' })
+                    body: JSON.stringify({ status: 'testing' })
                   })
                   if (res.store) { state.tasksStore = res.store; renderTasksBoard() }
                 } catch { }

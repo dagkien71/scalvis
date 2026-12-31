@@ -2564,7 +2564,7 @@
           ...(uploadedPaths.length ? (isEdit ? { appendImages: uploadedPaths.map((x) => x.filePath) } : { images: uploadedPaths.map((x) => x.filePath) }) : {})
         };
         try {
-          if (isEdit) await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+          if (isEdit) await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ ...payload, manual: true }) });
           else await api('/api/tasks', { method: 'POST', body: JSON.stringify(payload) });
           toast(isEdit ? 'Đã cập nhật task' : 'Đã tạo task mới');
           closeSheet();
@@ -2732,7 +2732,7 @@
         b.onclick = async () => {
           const ns = b.dataset.setSt;
           if (ns === t.status) return;
-          const r = await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ status: ns }) });
+          const r = await api(`/api/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ status: ns, manual: true }) });
           toast(`${t.code} → ${ns}`); await refreshData();
           if (r?.task) openTaskSheet(r.task);
         };

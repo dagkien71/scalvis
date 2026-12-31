@@ -162,27 +162,68 @@ export async function fetchChannelMessages({ token, channelId, limit = 25, fetch
   return { ok: true, channelName: channel.ok ? channel.body?.name || '' : '', messages }
 }
 
-export async function fetchMessageReactions({ token, channelId, messageId, fetchImpl }) {
+export async function fetchReactionUsers({ token, channelId, messageId, emoji, limit = 25, fetchImpl } = {}) {
+  if (!token || !channelId || !messageId || !emoji) return { ok: false, userIds: [], users: [] }
+  const n = Math.min(100, Math.max(1, Number(limit) || 25))
+  const res = await discordFetch(token, `/channels/${channelId}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}?limit=${n}`, { fetchImpl })
+  if (!res.ok) return { ok: false, status: res.status, error: res.error, userIds: [], users: [] }
+  const users = Array.isArray(res.body) ? res.body : []
+  return {
+    ok: true,
+    userIds: users.map((u) => String(u?.id || '').trim()).filter(Boolean),
+    users: users.map((u) => ({
+      id: String(u?.id || ''),
+      username: String(u?.username || ''),
+      globalName: String(u?.global_name || ''),
+      bot: Boolean(u?.bot)
+    }))
+  }
+}
+
+export async function fetchMessageReactions({ token, channelId, messageId, allowedUserIds = [], fetchImpl }) {
   if (!token || !channelId || !messageId) return { ok: false, error: 'Missing token, channelId, or messageId' }
   const res = await discordFetch(token, `/channels/${channelId}/messages/${messageId}`, { fetchImpl })
   if (!res.ok) return { ok: false, status: res.status, error: res.error }
   const rawReactions = Array.isArray(res.body?.reactions) ? res.body.reactions : []
   const reactions = rawReactions.map((r) => {
     const name = String(r?.emoji?.name || '')
+    const id = r?.emoji?.id ? String(r.emoji.id) : ''
     return {
       name,
-      id: r?.emoji?.id ? String(r.emoji.id) : '',
+      id,
+      apiEmoji: id ? `${name}:${id}` : name,
       count: Number(r?.count || 0),
       kind: classifyReactionEmoji(name)
     }
   })
+
+  const allowSet = new Set((Array.isArray(allowedUserIds) ? allowedUserIds : []).map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
+  let checkAuthorized = reactions.some((r) => r.kind === 'check' && r.count > 0)
+  let reworkAuthorized = reactions.some((r) => r.kind === 'rework' && r.count > 0)
+
+  if (allowSet.size > 0 && (checkAuthorized || reworkAuthorized)) {
+    const verifyKind = async (kind) => {
+      const candidates = reactions.filter((r) => r.kind === kind && r.count > 0)
+      if (!candidates.length) return false
+      for (const c of candidates) {
+        const uRes = await fetchReactionUsers({ token, channelId, messageId, emoji: c.apiEmoji, fetchImpl })
+        if (uRes.ok && uRes.userIds.some((uid) => allowSet.has(uid.toLowerCase()))) {
+          return true
+        }
+      }
+      return false
+    }
+    if (checkAuthorized) checkAuthorized = await verifyKind('check')
+    if (reworkAuthorized) reworkAuthorized = await verifyKind('rework')
+  }
+
   return {
     ok: true,
     messageId: String(messageId),
     channelId: String(channelId),
     reactions,
-    hasCheck: reactions.some((r) => r.kind === 'check' && r.count > 0),
-    hasRework: reactions.some((r) => r.kind === 'rework' && r.count > 0),
+    hasCheck: checkAuthorized,
+    hasRework: reworkAuthorized,
     hasDevDone: reactions.some((r) => r.kind === 'dev_done' && r.count > 0),
     hasAck: reactions.some((r) => r.kind === 'ack' && r.count > 0)
   }

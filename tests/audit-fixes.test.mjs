@@ -9,8 +9,11 @@ import { execFileSync } from 'node:child_process'
 
 process.env.SCALVIS_EMBEDDED = '1'
 const { startServer, stopAllChildren, buildBaPrompt, recoverPendingTasks } = await import('../server.mjs')
-const { isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate } = await import('../workflow-guards.mjs')
+const { isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate, checkTaskPatchStateMachine } = await import('../workflow-guards.mjs')
 const { recordLesson, selectRelevantLessons, formatLessonsBlock } = await import('../lessons-learned.mjs')
+const { computeKpiScorecard, formatKpiMarkdown } = await import('../kpi-scorecard.mjs')
+const { classifyBaMessageContext, computeOrchestratorPlan } = await import('../orchestrator.mjs')
+const { fetchMessageReactions } = await import('../discord-bot.mjs')
 
 const active = []
 
@@ -285,7 +288,14 @@ test('Issue #7 & #8: Tester allowlist + server PR gate + auto-ship fast-fails wi
   await new Promise((r) => mockHttp.listen(0, '127.0.0.1', r))
   const mockBase = `http://127.0.0.1:${mockHttp.address().port}`
 
-  const srv = await startServer({ port: 0, userDataDir: dataDir })
+  const srv = await startServer({
+    port: 0,
+    userDataDir: dataDir,
+    headless: {
+      checkLocalhost: async (url) => ({ ok: true, url, title: 'Staging OK', textLength: 200 }),
+      reactDiscordMessage: async () => ({ ok: true, reacted: true, verified: true })
+    }
+  })
   active.push({ server: srv.server, mockHttp, dir: root })
   const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
   const tok = rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
@@ -330,7 +340,229 @@ test('Sec 6.2 & Issues #2-#5: BA UNTRUSTED_RULE, batch <untrusted_data>, Auto-St
   // Verify runAllTaskStack enforces ensureTaskGitBranch + code-delta check + scheduleAutoDepartmentWorkers resume
   assert.match(html, /runAllTaskStack[\s\S]*ensureTaskGitBranch\(latest/)
   assert.match(html, /hasCodeDelta && !agentStoppedOrAsked/)
-  assert.match(html, /autoResumeAttempts\[t\.id\] \|\| 0\) < 2/)
+  assert.match(html, /autoResumeAttempts\[t\.id\] \|\| 0\)\) < 2/)
   assert.match(html, /state\.config\?\.autoShipBatchSize \|\| 1/)
   assert.match(html, /hasSameBranchPending/)
+})
+
+// ── 6. State Machine Guard at PATCH /api/tasks/:id + Staging gitSha verification ──
+test('Backend state machine blocks unverified PATCH testing/done, allows manual override & verifies staging gitSha', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-sm-'))
+  const remoteDir = path.join(root, 'remote.git')
+  const repoDir = path.join(root, 'repo')
+  const dataDir = path.join(root, 'data')
+  fs.mkdirSync(remoteDir, { recursive: true })
+  fs.mkdirSync(repoDir, { recursive: true })
+  fs.mkdirSync(dataDir, { recursive: true })
+
+  git(remoteDir, ['init', '--bare'])
+  git(repoDir, ['init', '-b', 'main'])
+  git(repoDir, ['config', 'user.email', 'dev@local.test'])
+  git(repoDir, ['config', 'user.name', 'Dev'])
+  fs.writeFileSync(path.join(repoDir, 'a.js'), 'export const x = 1\n')
+  git(repoDir, ['add', '.'])
+  git(repoDir, ['commit', '-m', 'init'])
+  const initSha = git(repoDir, ['rev-parse', 'HEAD'])
+  git(repoDir, ['remote', 'add', 'origin', remoteDir])
+  git(repoDir, ['push', '-u', 'origin', 'main'])
+  git(repoDir, ['checkout', '-b', 'develop'])
+  git(repoDir, ['push', '-u', 'origin', 'develop'])
+  git(repoDir, ['checkout', '-b', 'feat/sm-1', 'origin/main'])
+
+  const srv = await startServer({
+    port: 0,
+    userDataDir: dataDir,
+    headless: {
+      checkLocalhost: async (url) => ({ ok: true, url, title: 'Staging OK', textLength: 200 }),
+      reactDiscordMessage: async () => ({ ok: true, reacted: true, verified: true })
+    }
+  })
+  active.push({ server: srv.server, dir: root })
+  const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
+  const tok = rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  const h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': tok }
+
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/config', method: 'POST', headers: h,
+    body: { workspacePath: repoDir }
+  })
+
+  const created = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'SM-1', title: 'State machine guard check', branchName: 'feat/sm-1', status: 'in_progress' }
+  })
+  const taskId = created.json.task.id
+
+  // 1. Refuse -> testing with zero git delta
+  const noCode = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${taskId}`, method: 'PATCH', headers: h,
+    body: { status: 'testing' }
+  })
+  assert.equal(noCode.status, 409)
+  assert.equal(noCode.json.blockedByStateMachine, true)
+  assert.equal(noCode.json.reason, 'testing_requires_code_delta')
+
+  // 2. Refuse -> done without stagingVerified / testerApproved
+  const earlyDone = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${taskId}`, method: 'PATCH', headers: h,
+    body: { status: 'done' }
+  })
+  assert.equal(earlyDone.status, 409)
+  assert.equal(earlyDone.json.reason, 'done_requires_staging_or_tester')
+
+  // 3. Make real code edit -> now -> testing succeeds!
+  fs.writeFileSync(path.join(repoDir, 'a.js'), 'export const x = 2\n')
+  const okTesting = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${taskId}`, method: 'PATCH', headers: h,
+    body: { status: 'testing' }
+  })
+  assert.equal(okTesting.status, 200)
+  assert.equal(okTesting.json.task.status, 'testing')
+
+  // 4. Manual override works & increments manualInterventions KPI counter
+  const manualDone = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${taskId}`, method: 'PATCH', headers: h,
+    body: { status: 'done', manual: true }
+  })
+  assert.equal(manualDone.status, 200)
+  assert.equal(manualDone.json.task.manualInterventions, 1)
+
+  // Commit change onto develop & test stagingGitSha ancestry verification
+  git(repoDir, ['add', 'a.js'])
+  git(repoDir, ['commit', '-m', 'feat: real change'])
+  const realSha = git(repoDir, ['rev-parse', 'HEAD'])
+  git(repoDir, ['checkout', 'develop'])
+  git(repoDir, ['cherry-pick', realSha])
+  const devSha = git(repoDir, ['rev-parse', 'HEAD'])
+  git(repoDir, ['push', 'origin', 'develop'])
+  git(repoDir, ['checkout', 'feat/sm-1'])
+
+  const t2 = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'SM-2', title: 'SHA verify check', branchName: 'feat/sm-1', commitSha: devSha, status: 'testing', qaVerdict: 'pass' }
+  })).json.task
+
+  // Mock server with stale gitSha (= initSha) vs updated gitSha (= devSha)
+  const recStale = await recoverPendingTasks({ taskIds: [t2.id], stagingGitSha: initSha, forceQuietHours: true })
+  assert.equal(recStale.recoveredCount, 0)
+  assert.match(recStale.details[0].reason || '', /Staging đang chạy commit/i)
+
+  const recFresh = await recoverPendingTasks({ taskIds: [t2.id], stagingGitSha: devSha, forceQuietHours: true })
+  assert.equal(recFresh.recoveredCount, 1)
+})
+
+// ── 7. Durable Backend Orchestrator + KPI Scorecard + Bot Reaction User-ID Check ──
+test('Durable orchestrator persists attempts across restart, KPI calculates first-pass rate & Bot checks reactor userId', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-orch-kpi-'))
+  let srv = await startServer({ port: 0, userDataDir: dir })
+  const entry = { server: srv.server, dir }
+  active.push(entry)
+  let tok = (await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })).text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  let h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': tok }
+
+  const tClean = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'K-1', title: 'Clean UI task', category: 'Bug UI', status: 'done', testerApproved: true }
+  })).json.task
+  const tRework = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'K-2', title: 'Buggy logic task', category: 'Bug Logic', status: 'done', testerApproved: true, qaFailTotal: 1, reworkCount: 1 }
+  })).json.task
+  const tResume = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'O-1', title: 'Interrupted dev task', status: 'in_progress' }
+  })).json.task
+
+  // KPI endpoint & Daily Summary inclusion
+  const kpiRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/pm/kpi', headers: h })
+  assert.equal(kpiRes.status, 200)
+  assert.equal(kpiRes.json.firstPassApproved, 1)
+  assert.equal(kpiRes.json.testerCheckedTotal, 2)
+  assert.equal(kpiRes.json.firstPassRate, 50)
+  assert.equal(kpiRes.json.reworkTotal, 1)
+
+  const summary = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/pm/daily-summary', headers: h })
+  assert.match(summary.json.markdown, /Tỷ lệ duyệt ngay lần đầu \(First-Pass\):\*\*\s*50%/)
+
+  // Record 2 interrupted resume attempts on server
+  await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/attempt', method: 'POST', headers: h, body: { taskId: tResume.id, kind: 'resume' } })
+  await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/attempt', method: 'POST', headers: h, body: { taskId: tResume.id, kind: 'resume' } })
+
+  // Simulate full server restart on same userDataDir -> capped task stays excluded!
+  await new Promise((r) => srv.server.close(r))
+  srv = await startServer({ port: 0, userDataDir: dir })
+  entry.server = srv.server
+  tok = (await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })).text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': tok }
+
+  const planAfterRestart = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/plan', headers: h })
+  assert.equal(planAfterRestart.status, 200)
+  assert.equal(planAfterRestart.json.counts.devRunnable, 0, '2 resume attempts must persist across restart and cap task')
+
+  // Bot REST reaction user-ID verification
+  const mockFetch = (reactors) => async (url) => {
+    if (String(url).includes('/reactions/')) {
+      return { ok: true, status: 200, json: async () => reactors.map((id) => ({ id })) }
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ id: '999', reactions: [{ count: 1, emoji: { name: '✅' } }] })
+    }
+  }
+  const strangerCheck = await fetchMessageReactions({
+    token: 'tok', channelId: '222', messageId: '999', allowedUserIds: ['van-id'], fetchImpl: mockFetch(['stranger-1'])
+  })
+  assert.equal(strangerCheck.hasCheck, false, 'Unauthorized reactor ID must NOT pass check')
+
+  const vanCheck = await fetchMessageReactions({
+    token: 'tok', channelId: '222', messageId: '999', allowedUserIds: ['van-id'], fetchImpl: mockFetch(['stranger-1', 'van-id'])
+  })
+  assert.equal(vanCheck.hasCheck, true, 'Authorized tester user ID MUST pass check')
+})
+
+// ── 8. Context-Aware BA Confidence Gate (reply-chain vs standalone ambiguous message) ──
+test('BA Confidence Gate traces reply parents ("sửa giúp chị chỗ này") instead of wrongly rejecting valid replies', () => {
+  const boardTasks = [
+    { id: 't1', code: 'TASK-70', title: 'Member Detail tooltip', discordUrl: 'https://discord.com/channels/@me/111/5550001' }
+  ]
+
+  // A. Standalone vague message -> low confidence (escalate, do NOT guess)
+  const standalone = classifyBaMessageContext({ id: '1', text: 'sửa giúp chị chỗ này' }, boardTasks, [])
+  assert.equal(standalone.confidence, 'low')
+  assert.equal(standalone.hasReplyContext, false)
+
+  // B. Exact user scenario: short phrase replying to an unscrolled/older Discord message -> needs_parent (MUST NOT block!)
+  const replyUnfetched = classifyBaMessageContext({
+    id: '2',
+    text: 'sửa giúp chị chỗ này',
+    replyTo: 'van',
+    replyToId: '4440001',
+    replyToUrl: 'https://discord.com/channels/@me/111/4440001'
+  }, boardTasks, [])
+  assert.equal(replyUnfetched.confidence, 'needs_parent')
+  assert.equal(replyUnfetched.hasReplyContext, true)
+
+  // C. Reply to rich parent message (or matching board task) -> high confidence immediately!
+  const replyRich = classifyBaMessageContext({
+    id: '3',
+    text: 'sửa giúp chị chỗ này',
+    replyTo: 'van',
+    replyToId: '5550001',
+    replyToUrl: 'https://discord.com/channels/@me/111/5550001'
+  }, boardTasks, [])
+  assert.equal(replyRich.confidence, 'high')
+  assert.equal(replyRich.matchedTaskCode, 'TASK-70')
+
+  // Verify frontend batch formatter emits matching safe instructions
+  const html = fs.readFileSync(path.join(process.cwd(), 'public', 'index.html'), 'utf8')
+  const mFn = html.match(/function formatIncomingDiscordBatchForBa\(msgs\)\s*\{[\s\S]*?\n\s{4}\}/)
+  const ctx = {}
+  vm.runInNewContext(mFn[0], ctx)
+  const outBatch = ctx.formatIncomingDiscordBatchForBa([
+    { author: 'van', text: 'sửa giúp chị chỗ này', replyTo: 'van', replyToUrl: 'https://discord.com/channels/@me/111/4440001' },
+    { author: 'van', text: 'check giúp c' }
+  ])
+  assert.match(outBatch, /PHẢI đọc đủ tin gốc \(replyToUrl\)/)
+  assert.match(outBatch, /Tin ngắn đứng một mình chưa rõ/)
 })
