@@ -108,6 +108,8 @@ test('Mobile /api/agy/run persists user turn immediately before completion witho
   const userMatchesMid = midHist.html.match(/Bạn \(Mobile\)/g) || []
   assert.equal(userMatchesMid.length, 1, 'User turn should appear in chat-history immediately on start')
   assert.ok(midHist.html.includes('Thực hiện **TASK-99**: Fix layout'))
+  assert.match(midHist.html, /data-ts="\d{4}-\d{2}-\d{2}T/)
+  assert.match(midHist.html, /class="msg-time"/)
 
   const done = await streamPromise
   assert.equal(done.status, 200)
@@ -119,7 +121,7 @@ test('Mobile /api/agy/run persists user turn immediately before completion witho
   assert.ok(endHist.html.includes('Handoff OK!'))
 })
 
-test('Desktop and Mobile Dev handoff compile cleanly and wire status update + queue + history safety', () => {
+test('Desktop and Mobile Dev handoff compile cleanly and wire status update + queue + history safety + timestamps', () => {
   const desktop = fs.readFileSync(path.join(process.cwd(), 'public/index.html'), 'utf8')
   const mobile = fs.readFileSync(path.join(process.cwd(), 'public/m/index.html'), 'utf8')
   for (const [name, html] of [['public/index.html', desktop], ['public/m/index.html', mobile]]) {
@@ -128,6 +130,11 @@ test('Desktop and Mobile Dev handoff compile cleanly and wire status update + qu
   }
   assert.ok(desktop.includes("submitOrQueueUserMessage('dev', prompt"))
   assert.ok(desktop.includes("task.status === 'blocked' || task.status === 'done'"))
+  assert.ok(desktop.includes("inner.insertAdjacentHTML('beforeend', h.html)"))
+  assert.ok(desktop.includes('chatSave.restoring'))
+  assert.ok(desktop.includes('formatMsgClockTime'))
   assert.ok(mobile.includes('await loadRoomHistory(targetRoom);'))
   assert.ok(mobile.includes('ĐANG CHỜ ${esc(rObj?.label'))
+  assert.ok(mobile.includes('fmtMsgTime('))
+  assert.ok(mobile.includes('msg-u-time'))
 })

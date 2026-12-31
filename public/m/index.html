@@ -306,6 +306,8 @@
     .msg-u code { background: rgba(255,255,255,0.18); color: #fff; padding: 1px 5px; border-radius: 5px; font-size: 13px; }
     .msg-u-imgs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
     .msg-u-imgs img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.35); }
+    .msg-u-time { font-size: 10.5px; line-height: 1.2; color: rgba(255,255,255,0.74); text-align: right; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .msg-a-time { font-size: 11px; color: var(--hint); font-variant-numeric: tabular-nums; margin-left: auto; white-space: nowrap; flex-shrink: 0; }
     .msg-a {
       width: 100%; max-width: 100%; min-width: 0; flex-shrink: 0; background: transparent; border: 0; padding: 2px 0;
       font-size: 15.5px; line-height: 1.62; color: var(--ink); overflow-wrap: break-word; word-break: normal;
@@ -1876,6 +1878,19 @@
       return String(clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
     }
 
+    function fmtMsgTime(ts) {
+      if (!ts) return '';
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return String(ts).slice(0, 16);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const now = new Date();
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+        return `${hh}:${mm}`;
+      }
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hh}:${mm}`;
+    }
+
     async function loadRoomHistory(roomKey, force = false) {
       const r = ROOMS.find((x) => x.key === roomKey);
       if (!r) return;
@@ -1895,6 +1910,7 @@
             const isUser = c.classList.contains('msg-user') || c.classList.contains('user');
             const body = c.querySelector('.msg-body');
             const headActor = (c.querySelector('.msg-head')?.textContent || '').trim();
+            const ts = c.getAttribute('data-ts') || c.querySelector('.msg-time')?.getAttribute('data-ts') || c.querySelector('.msg-time')?.textContent?.trim() || '';
             const text = extractBodyText(body);
             const hasRichBlocks = Boolean(body && body.querySelector('p, ul, ol, h1, h2, h3, h4, pre, table, blockquote, details, a, strong, code, div.md-h2, div.md-h3, div.md-table-wrap'));
             const safeHtml = (body && hasRichBlocks) ? sanitizeDesktopHtml(body) : '';
@@ -1906,7 +1922,7 @@
               const tkStat = (tk?.querySelector('.think-stat.timer')?.textContent || '').trim();
               if (tkNow || tkStat) think = [tkNow, tkStat].filter(Boolean).join(' · ');
             }
-            return { role: isUser ? 'user' : 'ai', isTrigger, text, safeHtml, think };
+            return { role: isUser ? 'user' : 'ai', isTrigger, text, safeHtml, think, ts };
           }).filter((m) => m.text || m.safeHtml);
           st.needsSyncRooms.delete(roomKey);
         }
@@ -2150,22 +2166,26 @@
         if (m.role === 'user' && m.isTrigger) {
           const prevLine = String(m.text || '').split(/\r?\n/).find((l) => l.trim()) || 'Trigger tự động';
           const bodyHtml = m.safeHtml || fmtMdBlock(m.text);
-          return `<details class="msg-trig"><summary><span class="msg-trig-tag">Auto</span><span class="msg-trig-preview">${esc(prevLine)}</span></summary><div class="msg-trig-body">${bodyHtml}</div></details>`;
+          const tm = fmtMsgTime(m.ts);
+          return `<details class="msg-trig"><summary><span class="msg-trig-tag">Auto</span><span class="msg-trig-preview">${esc(prevLine)}</span>${tm ? `<span class="msg-a-time">${esc(tm)}</span>` : ''}</summary><div class="msg-trig-body">${bodyHtml}</div></details>`;
         }
         if (m.role === 'user') {
           const imgsHtml = (m.imgs || []).length ? `<div class="msg-u-imgs">${m.imgs.map((u, ii) => `<img src="${esc(u)}" data-chat-img="${idx}:${ii}" alt="" />`).join('')}</div>` : '';
           const userFormatted = m.safeHtml ? m.safeHtml : fmtMdBlock(m.text);
-          return `<div class="msg-u">${imgsHtml}${userFormatted}</div>`;
+          const tm = fmtMsgTime(m.ts);
+          return `<div class="msg-u">${imgsHtml}${userFormatted}${tm ? `<div class="msg-u-time">${esc(tm)}</div>` : ''}</div>`;
         }
         const tkKey = `${st.room}:${idx}`, isOpen = st.openThinks.has(tkKey);
         const body = m.safeHtml ? m.safeHtml : (m.text ? fmtMd(m.text) : (m.streaming ? '<div class="chat-dots"><i></i><i></i><i></i></div>' : ''));
         const thinkHtml = m.think ? `<button class="think-pill" data-tk="${idx}">${m.streaming ? 'Đang suy nghĩ…' : 'Quá trình xử lý'} ${isOpen ? '▴' : '▾'}</button><div class="think-body${isOpen ? '' : ' hidden'}" id="tkb-${idx}">${esc(m.think)}</div>` : '';
         const actHtml = (!m.streaming && (m.text || m.safeHtml)) ? `<div class="msg-actions"><button type="button" class="msg-act-btn" data-copy-msg="${idx}">${I.copy(13)}<span>Sao chép</span></button></div>` : '';
-        return `<div class="msg-a"><div class="msg-a-head"><span class="msg-a-who"><img src="${rObj?.avatar}" alt="" /><span>${esc(m.label || rObj?.full)}</span></span>${m.badge ? `<span class="msg-a-badge">${esc(m.badge)}</span>` : ''}</div>${thinkHtml}<div>${body}</div>${actHtml}</div>`;
+        const tm = fmtMsgTime(m.ts);
+        return `<div class="msg-a"><div class="msg-a-head"><span class="msg-a-who"><img src="${rObj?.avatar}" alt="" /><span>${esc(m.label || rObj?.full)}</span></span>${tm ? `<span class="msg-a-time">${esc(tm)}</span>` : ''}${m.badge ? `<span class="msg-a-badge">${esc(m.badge)}</span>` : ''}</div>${thinkHtml}<div>${body}</div>${actHtml}</div>`;
       }).join('');
       const qHtml = queuedList.map((q) => {
         const body = fmtMdBlock(q.display || q.prompt || '');
-        return `<div class="msg-u" style="opacity:0.78;"><div style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;opacity:0.85;margin-bottom:3px;">⏳ ĐANG CHỜ ${esc(rObj?.label || 'AI')} RẢNH</div>${body}</div>`;
+        const tm = fmtMsgTime(q.ts);
+        return `<div class="msg-u" style="opacity:0.78;"><div style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;opacity:0.85;margin-bottom:3px;">⏳ ĐANG CHỜ ${esc(rObj?.label || 'AI')} RẢNH</div>${body}${tm ? `<div class="msg-u-time">${esc(tm)}</div>` : ''}</div>`;
       }).join('');
       box.innerHTML = msgHtml + qHtml;
       box.querySelectorAll('[data-tk]').forEach((b) => {
@@ -2281,8 +2301,9 @@
 
     async function sendChatMessage(prompt, fast = false, display = '', imgUrls = [], extraBody = {}) {
       const room = st.room, rObj = ROOMS.find((x) => x.key === room);
+      const nowIso = new Date().toISOString();
       if (isRoomBusy(room)) {
-        st.queues[room].push({ prompt, fast, display: display || prompt, imgUrls, extraBody });
+        st.queues[room].push({ prompt, fast, display: display || prompt, imgUrls, extraBody, ts: nowIso });
         renderChat(); toast(`Đã đưa vào hàng chờ ${rObj?.label || 'AI'}`); return;
       }
       if (extraBody?.taskId && room === 'dev') {
@@ -2291,16 +2312,16 @@
           if (r?.store?.tasks) { st.tasks = r.store.tasks; updateBadges(); }
         } catch { }
       }
-      st.messages[room].push({ role: 'user', text: display || prompt, imgs: imgUrls });
+      st.messages[room].push({ role: 'user', text: display || prompt, imgs: imgUrls, ts: nowIso });
       if (room === 'pm') {
         const instant = tryPmFast(prompt);
-        if (instant) { st.messages[room].push({ role: 'ai', label: 'SCALVIS PM', badge: '0 TOK', text: instant }); renderChatThread(); return; }
+        if (instant) { st.messages[room].push({ role: 'ai', label: 'SCALVIS PM', badge: '0 TOK', text: instant, ts: new Date().toISOString() }); renderChatThread(); return; }
       }
       const runId = `m_${room}_${Date.now()}`;
       st.stoppedByUser[room] = false;
       st.running[room] = runId;
       st.activeStreams[room] = runId;
-      const aiMsg = { role: 'ai', label: fast ? `${rObj.full} · Nhanh` : rObj.full, badge: fast ? 'LIGHT' : 'LIVE', text: '', think: '', streaming: true };
+      const aiMsg = { role: 'ai', label: fast ? `${rObj.full} · Nhanh` : rObj.full, badge: fast ? 'LIGHT' : 'LIVE', text: '', think: '', streaming: true, ts: nowIso };
       st.messages[room].push(aiMsg); renderChat();
       const model = fast ? await pickLightModel() : '';
       let detachedToBg = false;

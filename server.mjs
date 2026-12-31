@@ -252,25 +252,28 @@ function appendMobileTurnToHistory(role, { userText = '', assistantText = '', la
   let prev = { html: '', conversationId: '', chips: [] }
   try { prev = { ...prev, ...JSON.parse(fs.readFileSync(file, 'utf8')) } } catch { }
   const roleLabel = label || `SCALVIS ${key.toUpperCase()}`
+  const nowDate = new Date()
+  const nowIso = nowDate.toISOString()
+  const hhmm = `${String(nowDate.getHours()).padStart(2, '0')}:${String(nowDate.getMinutes()).padStart(2, '0')}`
+  const timeHtml = `<span class="msg-time" data-ts="${nowIso}">${hhmm}</span>`
   const parts = []
   if (userText) {
-    parts.push(`<div class="msg-card msg-user" data-origin="mobile"><div class="msg-head"><span>Bạn (Mobile)</span></div><div class="msg-body">${escHtmlSync(userText).replace(/\n/g, '<br/>')}</div></div>`)
+    parts.push(`<div class="msg-card msg-user" data-origin="mobile" data-ts="${nowIso}"><div class="msg-head"><span>Bạn (Mobile)</span>${timeHtml}</div><div class="msg-body">${escHtmlSync(userText).replace(/\n/g, '<br/>')}</div></div>`)
   }
   if (assistantText || !ok) {
     const bodyText = assistantText || (error ? `Lỗi: ${error}` : 'Đã dừng / không có phản hồi.')
-    parts.push(`<div class="msg-card ai" data-origin="mobile"><div class="msg-head"><span>${escHtmlSync(roleLabel)}</span></div><div class="msg-body">${escHtmlSync(bodyText).replace(/\n/g, '<br/>')}</div></div>`)
+    parts.push(`<div class="msg-card ai" data-origin="mobile" data-ts="${nowIso}"><div class="msg-head"><span>${escHtmlSync(roleLabel)}</span>${timeHtml}</div><div class="msg-body">${escHtmlSync(bodyText).replace(/\n/g, '<br/>')}</div></div>`)
   }
   if (!parts.length) return
   const nextHtml = trimStoredHistoryHtml(`${prev.html || ''}\n${parts.join('\n')}`)
-  const savedAt = new Date().toISOString()
   const payload = {
     ...prev,
     html: nextHtml,
     ...(key === 'dev' ? {} : { conversationId: conversationId || prev.conversationId || '' }),
-    savedAt
+    savedAt: nowIso
   }
   writeJsonAtomic(file, payload)
-  broadcastSync('chat_history', { role: key, origin: 'mobile', savedAt })
+  broadcastSync('chat_history', { role: key, origin: 'mobile', savedAt: nowIso })
 }
 
 function markRoleRunStart(role, runId) {

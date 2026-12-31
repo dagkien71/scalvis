@@ -7269,6 +7269,22 @@
     .msg-card .msg-status:empty {
       display: none !important;
     }
+    .msg-card .msg-time {
+      font-size: 11px;
+      font-weight: 500;
+      color: #94A3B8;
+      font-variant-numeric: tabular-nums;
+      margin-left: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .msg-card .msg-head .msg-time + .msg-status,
+    .msg-card .msg-meta .msg-time + .msg-status {
+      margin-left: 4px;
+    }
+    .msg-card.msg-user .msg-time {
+      color: rgba(255, 255, 255, 0.72);
+    }
     .msg-card:has(.think-panel.err) .msg-status {
       background: #FEF2F2 !important;
       color: #DC2626 !important;
@@ -11473,6 +11489,18 @@
       }
     }
 
+    function formatMsgClockTime(ts) {
+      const d = ts ? new Date(ts) : new Date()
+      if (Number.isNaN(d.getTime())) return ''
+      const hh = String(d.getHours()).padStart(2, '0')
+      const mm = String(d.getMinutes()).padStart(2, '0')
+      const now = new Date()
+      if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+        return `${hh}:${mm}`
+      }
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} ${hh}:${mm}`
+    }
+
     function appendMessage(role, title, htmlOrText, isRawText = true) {
       const hero = $('standbyHero')
       if (hero) hero.hidden = true
@@ -11480,13 +11508,15 @@
       const box = $('streamBox')
       const card = document.createElement('div')
       card.className = `msg-card ${role === 'user' ? 'msg-user' : 'msg-ai'}`
+      const nowIso = new Date().toISOString()
+      card.dataset.ts = nowIso
       const meta = document.createElement('div')
       meta.className = 'msg-meta'
       const avatarHtml = role === 'user'
         ? ''
         : `<img class="msg-avatar-mini" src="/avatars/scalvis-dev.jpg" alt="SCALVIS DEV" />`
       const displayTitle = role === 'user' ? title : (title === 'SCALVIS' ? 'SCALVIS DEV' : title)
-      meta.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${avatarHtml}<span>${escapeHtml(displayTitle)}</span></span><span class="msg-status"></span>`
+      meta.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${avatarHtml}<span>${escapeHtml(displayTitle)}</span></span><span class="msg-time" data-ts="${nowIso}">${formatMsgClockTime(nowIso)}</span><span class="msg-status"></span>`
       const trace = document.createElement('div')
       trace.className = 'msg-trace'
       const body = document.createElement('div')
@@ -11657,11 +11687,11 @@
     }
 
     /* ---- Persistent chat history (server file, survives refresh/restart until cleared) ---- */
-    const chatSave = { timer: null, pendingSince: 0, loaded: false }
+    const chatSave = { timer: null, pendingSince: 0, loaded: false, restoring: false, observing: false }
 
     function saveChatNow() {
       chatSave.pendingSince = 0
-      if (!chatSave.loaded) return
+      if (!chatSave.loaded || chatSave.restoring) return
       const cards = [...$('chatInner').querySelectorAll(':scope > .msg-card')].slice(-150)
       apiJson('/api/chat/history', {
         method: 'PUT',
@@ -11670,7 +11700,7 @@
     }
 
     function saveChatSoon() {
-      if (!chatSave.loaded) return
+      if (!chatSave.loaded || chatSave.restoring) return
       clearTimeout(chatSave.timer)
       if (!chatSave.pendingSince) chatSave.pendingSince = Date.now()
       // Keep saving during long streams instead of waiting for a quiet moment.
@@ -11678,24 +11708,36 @@
     }
 
     async function restoreChatHistory() {
+      chatSave.restoring = true
+      clearTimeout(chatSave.timer)
+      chatSave.pendingSince = 0
       try {
         const h = await apiJson('/api/chat/history')
-        if (h.html) {
-          const inner = $('chatInner')
-          if ($('standbyHero')) $('standbyHero').hidden = true
-          inner.insertAdjacentHTML('afterbegin', h.html)
-          inner.querySelectorAll('.think-panel.active').forEach((p) => {
-            p.classList.remove('active')
-            p.classList.add('err', 'interrupted')
-            const kicker = p.querySelector('.think-kicker')
-            const now = p.querySelector('.think-now')
-            if (kicker) kicker.textContent = 'Bị gián đoạn'
-            if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
-          })
-          normalizeLegacyThinkPanels(inner, { clearActive: true })
-          inner.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
-          inner.querySelectorAll('.think-note-actions, .continue-note').forEach((el) => el.remove())
-          scrollChatToBottom($('streamBox'))
+        const inner = $('chatInner')
+        if (inner) {
+          inner.querySelectorAll(':scope > .msg-card, :scope > .orbit-live-card').forEach((el) => el.remove())
+          if (h.html) {
+            if ($('standbyHero')) $('standbyHero').hidden = true
+            inner.insertAdjacentHTML('beforeend', h.html)
+            inner.querySelectorAll('.think-panel.active').forEach((p) => {
+              p.classList.remove('active')
+              p.classList.add('err', 'interrupted')
+              const kicker = p.querySelector('.think-kicker')
+              const now = p.querySelector('.think-now')
+              if (kicker) kicker.textContent = 'Bị gián đoạn'
+              if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
+            })
+            normalizeLegacyThinkPanels(inner, { clearActive: true })
+            inner.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
+            inner.querySelectorAll('.think-note-actions, .continue-note').forEach((el) => el.remove())
+            inner.querySelectorAll('.msg-time[data-ts]').forEach((el) => {
+              const t = formatMsgClockTime(el.dataset.ts)
+              if (t) el.textContent = t
+            })
+            scrollChatToBottom($('streamBox'))
+          } else if ($('standbyHero')) {
+            $('standbyHero').hidden = false
+          }
         }
         state.actionChips = (Array.isArray(h.chips) ? h.chips : [])
           .filter((c) => c && typeof c.label === 'string' && typeof c.prompt === 'string')
@@ -11703,7 +11745,11 @@
       } catch { }
       chatSave.loaded = true
       renderActionChips()
-      new MutationObserver(saveChatSoon).observe($('chatInner'), { childList: true, subtree: true, characterData: true })
+      if (!chatSave.observing && $('chatInner')) {
+        chatSave.observing = true
+        new MutationObserver(() => { if (!chatSave.restoring) saveChatSoon() }).observe($('chatInner'), { childList: true, subtree: true, characterData: true })
+      }
+      setTimeout(() => { chatSave.restoring = false }, 60)
     }
 
     async function loadLastRunInfo() {
@@ -16391,22 +16437,27 @@
       try {
         const h = await apiJson('/api/ba/history')
         if (h.conversationId) state.baConversationId = String(h.conversationId)
-        if (h.html) {
-          const box = $('baStreamBox')
-          const empty = $('baEmptyState')
-          if (empty) empty.style.display = 'none'
-          box.insertAdjacentHTML('beforeend', h.html)
-          box.querySelectorAll('.think-panel.active').forEach((p) => {
-            p.classList.remove('active')
-            p.classList.add('err', 'interrupted')
-            const k = p.querySelector('.think-kicker')
-            const n = p.querySelector('.think-now')
-            if (k) k.textContent = 'Bị gián đoạn'
-            if (n) n.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
-          })
-          normalizeLegacyThinkPanels(box, { clearActive: true })
-          attachDepartmentContinueAction('ba', box)
-          box.scrollTop = box.scrollHeight
+        const box = $('baStreamBox')
+        const empty = $('baEmptyState')
+        if (box) {
+          box.querySelectorAll(':scope > .msg-card, :scope > .qa-turn').forEach((n) => n.remove())
+          if (h.html) {
+            if (empty) empty.style.display = 'none'
+            box.insertAdjacentHTML('beforeend', h.html)
+            box.querySelectorAll('.think-panel.active').forEach((p) => {
+              p.classList.remove('active')
+              p.classList.add('err', 'interrupted')
+              const k = p.querySelector('.think-kicker')
+              const n = p.querySelector('.think-now')
+              if (k) k.textContent = 'Bị gián đoạn'
+              if (n) n.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
+            })
+            normalizeLegacyThinkPanels(box, { clearActive: true })
+            attachDepartmentContinueAction('ba', box)
+            box.scrollTop = box.scrollHeight
+          } else if (empty) {
+            empty.style.display = ''
+          }
         }
       } catch { }
       baChatSave.loaded = true
@@ -16419,15 +16470,22 @@
       const isUser = role === 'user'
       const card = document.createElement('div')
       card.className = `msg-card ${role} ${isUser ? 'ba-msg-user' : 'ba-msg-bot'}`
+      const nowIso = new Date().toISOString()
+      card.dataset.ts = nowIso
       const head = document.createElement('div')
       head.className = 'msg-head'
       const badge = document.createElement('span')
       badge.className = `qa-actor-badge ${isUser ? 'is-user' : 'is-ba'}`
       const baAvatar = isUser ? QA_ACTOR_ICONS.user : '<img class="msg-avatar-mini" src="/avatars/scalvis-ba.jpg" alt="SCALVIS BA" />'
       badge.innerHTML = `${baAvatar}<span>${escapeHtml(tag)}</span>`
+      const timeEl = document.createElement('span')
+      timeEl.className = 'msg-time'
+      timeEl.dataset.ts = nowIso
+      timeEl.textContent = formatMsgClockTime(nowIso)
       const statusEl = document.createElement('span')
       statusEl.className = 'msg-status'
       head.appendChild(badge)
+      head.appendChild(timeEl)
       head.appendChild(statusEl)
       const bodyEl = document.createElement('div')
       bodyEl.className = 'msg-body'
@@ -16644,12 +16702,17 @@
         if (h.conversationId) state.pmConversationId = String(h.conversationId)
         const box = $('pmStreamBox')
         const empty = $('pmEmptyState')
-        if (box && h.html && h.html.trim()) {
-          if (empty) empty.style.display = 'none'
-          box.insertAdjacentHTML('beforeend', h.html)
-          normalizeLegacyThinkPanels(box, { clearActive: true })
-          attachDepartmentContinueAction('pm', box)
-          scrollChatToBottom(box)
+        if (box) {
+          box.querySelectorAll(':scope > .msg-card, :scope > .qa-turn').forEach((n) => n.remove())
+          if (h.html && h.html.trim()) {
+            if (empty) empty.style.display = 'none'
+            box.insertAdjacentHTML('beforeend', h.html)
+            normalizeLegacyThinkPanels(box, { clearActive: true })
+            attachDepartmentContinueAction('pm', box)
+            scrollChatToBottom(box)
+          } else if (empty) {
+            empty.style.display = ''
+          }
         }
       } catch { }
     }
@@ -16666,11 +16729,14 @@
       if (empty) empty.style.display = 'none'
       const card = document.createElement('div')
       card.className = `msg-card ${role} ${role === 'user' ? 'pm-msg-user' : 'pm-msg-bot'}`
+      const nowIso = new Date().toISOString()
+      card.dataset.ts = nowIso
       card.innerHTML = `
         <div class="msg-head">
           <span class="qa-actor-badge ${role === 'user' ? 'is-user' : 'is-pm'}">${role === 'user'
             ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
             : '<img class="msg-avatar-mini" src="/avatars/scalvis-pm.jpg" alt="SCALVIS PM" />'}<span>${escapeHtml(tag)}</span></span>
+          <span class="msg-time" data-ts="${nowIso}">${formatMsgClockTime(nowIso)}</span>
           <span class="msg-status"></span>
         </div>
         <div class="msg-body"></div>
@@ -16945,6 +17011,8 @@
             ? 'qa-msg-dev'
             : 'qa-msg-qa'
       card.className = `msg-card ${role} ${cardCls}`
+      const nowIso = new Date().toISOString()
+      card.dataset.ts = nowIso
       const head = document.createElement('div')
       head.className = 'msg-head'
       const badge = document.createElement('span')
@@ -16957,9 +17025,14 @@
             ? QA_ACTOR_ICONS.dev
             : QA_ACTOR_ICONS.user
       badge.innerHTML = `${actorAvatar}<span>${escapeHtml(tag)}</span>`
+      const timeEl = document.createElement('span')
+      timeEl.className = 'msg-time'
+      timeEl.dataset.ts = nowIso
+      timeEl.textContent = formatMsgClockTime(nowIso)
       const statusEl = document.createElement('span')
       statusEl.className = 'msg-status'
       head.appendChild(badge)
+      head.appendChild(timeEl)
       head.appendChild(statusEl)
       const bodyEl = document.createElement('div')
       bodyEl.className = 'msg-body'
@@ -16999,23 +17072,28 @@
       try {
         const h = await apiJson('/api/qa/history')
         if (h.conversationId) state.qaConversationId = String(h.conversationId)
-        if (h.html) {
-          const box = $('qaStreamBox')
-          const empty = $('qaEmptyState')
-          if (empty) empty.style.display = 'none'
-          box.insertAdjacentHTML('beforeend', h.html)
-          box.querySelectorAll('.think-panel.active').forEach((p) => {
-            p.classList.remove('active')
-            p.classList.add('err', 'interrupted')
-            const kicker = p.querySelector('.think-kicker')
-            const now = p.querySelector('.think-now')
-            if (kicker) kicker.textContent = 'Bị gián đoạn'
-            if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
-          })
-          normalizeLegacyThinkPanels(box, { clearActive: true })
-          box.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
-          attachDepartmentContinueAction('qa', box)
-          box.scrollTop = box.scrollHeight
+        const box = $('qaStreamBox')
+        const empty = $('qaEmptyState')
+        if (box) {
+          box.querySelectorAll(':scope > .msg-card, :scope > .qa-turn').forEach((n) => n.remove())
+          if (h.html) {
+            if (empty) empty.style.display = 'none'
+            box.insertAdjacentHTML('beforeend', h.html)
+            box.querySelectorAll('.think-panel.active').forEach((p) => {
+              p.classList.remove('active')
+              p.classList.add('err', 'interrupted')
+              const kicker = p.querySelector('.think-kicker')
+              const now = p.querySelector('.think-now')
+              if (kicker) kicker.textContent = 'Bị gián đoạn'
+              if (now) now.textContent = 'Bị ngắt khi đóng hoặc tải lại app.'
+            })
+            normalizeLegacyThinkPanels(box, { clearActive: true })
+            box.querySelectorAll('.think-step.active').forEach((r) => r.classList.replace('active', 'error'))
+            attachDepartmentContinueAction('qa', box)
+            box.scrollTop = box.scrollHeight
+          } else if (empty) {
+            empty.style.display = ''
+          }
         }
       } catch { }
       qaChatSave.loaded = true
@@ -17286,21 +17364,26 @@
         const h = await apiJson('/api/ops/history')
         if (h?.conversationId) state.opsConversationId = String(h.conversationId)
         const box = $('opsStreamBox')
-        if (box && h?.html) {
-          if ($('opsEmptyState')) $('opsEmptyState').hidden = true
-          box.insertAdjacentHTML('beforeend', h.html)
-          box.querySelectorAll('.think-panel.active').forEach((p) => {
-            p.classList.remove('active')
-            p.classList.add('err', 'interrupted')
-            const k = p.querySelector('.think-kicker')
-            const n = p.querySelector('.think-now')
-            if (k) k.textContent = 'Bị gián đoạn'
-            if (n) n.textContent = 'Bị ngắt khi đóng hoặc cập nhật app.'
-          })
-          normalizeLegacyThinkPanels(box, { clearActive: true })
-          box.querySelectorAll('.msg-status').forEach((s) => { if (s.textContent.trim() === 'RUN') s.textContent = 'STOP' })
-          attachDepartmentContinueAction('ops', box)
-          scrollChatToBottom(box)
+        if (box) {
+          box.querySelectorAll(':scope > .msg-card, :scope > .qa-turn').forEach((n) => n.remove())
+          if (h?.html) {
+            if ($('opsEmptyState')) $('opsEmptyState').hidden = true
+            box.insertAdjacentHTML('beforeend', h.html)
+            box.querySelectorAll('.think-panel.active').forEach((p) => {
+              p.classList.remove('active')
+              p.classList.add('err', 'interrupted')
+              const k = p.querySelector('.think-kicker')
+              const n = p.querySelector('.think-now')
+              if (k) k.textContent = 'Bị gián đoạn'
+              if (n) n.textContent = 'Bị ngắt khi đóng hoặc cập nhật app.'
+            })
+            normalizeLegacyThinkPanels(box, { clearActive: true })
+            box.querySelectorAll('.msg-status').forEach((s) => { if (s.textContent.trim() === 'RUN') s.textContent = 'STOP' })
+            attachDepartmentContinueAction('ops', box)
+            scrollChatToBottom(box)
+          } else if ($('opsEmptyState')) {
+            $('opsEmptyState').hidden = false
+          }
         }
       } catch { }
       opsChatSave.loaded = true
@@ -17323,6 +17406,7 @@
       card.innerHTML = `
         <div class="msg-head">
           <span class="qa-actor-badge ${isUser ? 'is-user' : 'is-ops'}">${opsAvatar}<span>${escapeHtml(label)}</span></span>
+          <span class="msg-time" data-ts="${new Date().toISOString()}">${formatMsgClockTime()}</span>
           <span class="msg-status"></span>
         </div>
         <div class="msg-body"></div>
@@ -17592,12 +17676,15 @@
       const card = document.createElement('div')
       const isUser = role === 'user'
       card.className = `msg-card ${isUser ? 'msg-user lab-msg-user' : 'msg-ai lab-msg-bot'}`
+      const nowIso = new Date().toISOString()
+      card.dataset.ts = nowIso
       const labAvatar = isUser
         ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
         : '<img class="msg-avatar-mini" src="/icons/icon-256.png" alt="Xây App" />'
       card.innerHTML = `
         <div class="msg-head">
           <span class="qa-actor-badge ${isUser ? 'is-user' : 'is-ops'}">${labAvatar}<span>${escapeHtml(label)}</span></span>
+          <span class="msg-time" data-ts="${nowIso}">${formatMsgClockTime(nowIso)}</span>
           <span class="msg-status"></span>
         </div>
         <div class="msg-body"></div>
