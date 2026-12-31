@@ -973,3 +973,230 @@ test('KPI byCategory exposes firstPassRate, UIs use sourceRole/lesson/testerChec
   const lessonsAfter = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/lessons', headers: h })
   assert.ok(lessonsAfter.json.items.some((it) => /Nút Lưu vẫn bị lệch/.test(it.lesson)))
 })
+
+// ── 14. Round-3 Audit Fixes (#1 Orchestrator retry cap, #2 Agent boundary, #3 preDeployBuildId timeout, #4 cherry-pick SHA, #5 lab handoffContext) ──
+test('Round-3 #1 & #5: orchestrator caps todo/resume/qa at 2, PATCH->testing resets only qaCount, lab handoffContext persists', async () => {
+  const orchMod = await import('../orchestrator.mjs')
+  const crypto = await import('node:crypto')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-r3-orch-'))
+  const srv = await startServer({ port: 0, userDataDir: dir })
+  active.push({ server: srv.server, dir })
+  const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
+  const tok = rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  assert.ok(tok)
+  const h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': tok, 'Content-Type': 'application/json' }
+
+  const created = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'R3-CAP', title: 'Test retry cap', status: 'todo' }
+  })).json.task
+  assert.ok(created?.id)
+
+  // Todo attempt #1 still runnable as todo and as resumed in_progress; attempt #2 caps both
+  orchMod.recordOrchestratorAttempt(dir, created.id, 'todo', 'todo try 1')
+  let plan1 = orchMod.computeOrchestratorPlan({
+    tasks: [{ ...created, status: 'todo' }],
+    config: {},
+    orchestratorState: orchMod.readOrchestratorState(dir)
+  })
+  assert.equal(plan1.devNext?.id, created.id)
+  assert.equal(plan1.devNext?.todoCount, 1)
+
+  orchMod.recordOrchestratorAttempt(dir, created.id, 'resume', 'resume try 1')
+  let plan2 = orchMod.computeOrchestratorPlan({
+    tasks: [{ ...created, status: 'in_progress', qaVerdict: '' }],
+    config: {},
+    orchestratorState: orchMod.readOrchestratorState(dir)
+  })
+  assert.equal(plan2.devQueue.length, 0, 'combined todoCount + resumeCount >= 2 must stop infinite resume loop')
+
+  orchMod.recordOrchestratorAttempt(dir, created.id, 'fix', 'qa fail fix 1')
+  orchMod.recordOrchestratorAttempt(dir, created.id, 'qa', 'qa pass 1')
+  orchMod.recordOrchestratorAttempt(dir, created.id, 'qa', 'qa pass 2')
+  let planQaCap = orchMod.computeOrchestratorPlan({
+    tasks: [{ ...created, status: 'testing', qaVerdict: '' }],
+    config: {},
+    orchestratorState: orchMod.readOrchestratorState(dir)
+  })
+  assert.equal(planQaCap.qaQueue.length, 0, 'qaCount >= 2 must stop infinite QA loop')
+
+  // Moving task back to testing via PATCH resets qaCount to 0 while keeping fixCount
+  const patchTest = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${created.id}`, method: 'PATCH', headers: h,
+    body: { status: 'testing', manual: true }
+  })
+  assert.equal(patchTest.status, 200)
+  const afterReset = orchMod.readOrchestratorState(dir)
+  assert.equal(afterReset.attemptsByTask[created.id].qaCount, 0)
+  assert.equal(afterReset.attemptsByTask[created.id].fixCount, 1)
+
+  // App Studio (lab) handoffContext persistence & preservation when only html updates
+  const putLab = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/lab/history', method: 'PUT', headers: h,
+    body: {
+      html: '<div class="msg-card msg-ai"><div class="msg-body"><p>Handoff Ready</p></div></div>',
+      conversationId: '',
+      handoffContext: 'R3 context line 1'
+    }
+  })
+  assert.equal(putLab.status, 200)
+  const getLab1 = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/lab/history', headers: h })
+  assert.equal(getLab1.status, 200)
+  assert.equal(getLab1.json.handoffContext, 'R3 context line 1')
+  const putLabHtmlOnly = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/lab/history', method: 'PUT', headers: h,
+    body: { html: '<div class="msg-card msg-user"><div class="msg-body"><p>Hi</p></div></div>', conversationId: 'conv-1' }
+  })
+  assert.equal(putLabHtmlOnly.status, 200)
+  const getLab2 = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/lab/history', headers: h })
+  assert.equal(getLab2.json.handoffContext, 'R3 context line 1')
+
+  // Round-3 #2: AGENT_API_TOKEN boundary on POST /api/tasks & PATCH -> staging_verified
+  const agentTok = process.env.SCALVIS_AGENT_TOKEN || crypto.createHmac('sha256', tok).update('scalvis-agent-restricted-v1').digest('hex')
+  const ah = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': agentTok, 'Content-Type': 'application/json' }
+  for (const badBody of [
+    { code: 'A1', title: 'Spoof done', status: 'done' },
+    { code: 'A2', title: 'Spoof staging', status: 'staging_verified' },
+    { code: 'A3', title: 'Spoof approved', status: 'todo', testerApproved: true },
+    { code: 'A4', title: 'Bulk spoof', tasks: [{ code: 'B1', title: 'B1', status: 'todo' }] }
+  ]) {
+    const resBad = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: ah, body: badBody })
+    assert.equal(resBad.status, 403)
+    assert.equal(resBad.json.reason, 'agent_role_boundary')
+  }
+  const agentOk = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: ah,
+    body: { code: 'A-OK', title: 'Valid agent task', status: 'todo', qaVerdict: 'pass' }
+  })
+  assert.equal(agentOk.status, 200)
+  assert.equal(agentOk.json.task.qaVerdict, '', 'agent POST must strip protected qaVerdict')
+
+  const badStage = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${agentOk.json.task.id}`, method: 'PATCH', headers: ah,
+    body: { status: 'staging_verified' }
+  })
+  assert.equal(badStage.status, 409)
+  assert.equal(badStage.json.reason, 'staging_verified_requires_qa_pass')
+})
+
+test('Round-3 #3 & #4: auto-ship-pipeline 504 stamps preDeployBuildId & recoverPendingTasks matches cherry-picked developCommitSha', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-r3-ship-'))
+  const remoteDir = path.join(root, 'remote.git')
+  const repoDir = path.join(root, 'repo')
+  const dataDir = path.join(root, 'data')
+  fs.mkdirSync(remoteDir, { recursive: true })
+  fs.mkdirSync(dataDir, { recursive: true })
+  git(remoteDir, ['init', '--bare'])
+  git(root, ['clone', remoteDir, 'repo'])
+  git(repoDir, ['config', 'user.email', 'test@scalably.com'])
+  git(repoDir, ['config', 'user.name', 'Test User'])
+  fs.writeFileSync(path.join(repoDir, 'README.md'), 'init\n')
+  git(repoDir, ['add', '.'])
+  git(repoDir, ['commit', '-m', 'init'])
+  git(repoDir, ['branch', '-M', 'main'])
+  git(repoDir, ['push', '-u', 'origin', 'main'])
+  git(repoDir, ['checkout', '-b', 'develop'])
+  git(repoDir, ['push', '-u', 'origin', 'develop'])
+  git(repoDir, ['checkout', '-b', 'feat/r3-timeout'])
+  fs.writeFileSync(path.join(repoDir, 'feature.txt'), 'round3 feature\n')
+  git(repoDir, ['add', '.'])
+  git(repoDir, ['commit', '-m', 'feat: r3 timeout'])
+  const featSha = git(repoDir, ['rev-parse', 'HEAD'])
+
+  let servedBuildId = 'r3-old-build'
+  const mockHttp = http.createServer((req, res) => {
+    if (req.method === 'POST') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end('{"ok":true}')
+      return
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html' })
+    res.end(`<html><body><h1>Staging OK</h1><script id="__NEXT_DATA__">{"buildId":"${servedBuildId}"}</script></body></html>`)
+  })
+  await new Promise((resolve) => mockHttp.listen(0, '127.0.0.1', resolve))
+  const mockPort = mockHttp.address().port
+  const mockBase = `http://127.0.0.1:${mockPort}`
+  active.push({ server: mockHttp, dir: root })
+
+  const reacted = []
+  const srv = await startServer({
+    port: 0,
+    userDataDir: dataDir,
+    headless: {
+      checkLocalhost: async () => ({ ok: true, title: 'Staging OK', textLength: 100 }),
+      reactDiscordMessage: async ({ url, emoji }) => { reacted.push({ url, emoji }); return { ok: true, verified: true } }
+    }
+  })
+  active.push({ server: srv.server, dir: dataDir })
+  const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
+  const tok = rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  const h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': tok, 'Content-Type': 'application/json' }
+
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/config', method: 'POST', headers: h,
+    body: {
+      workspacePath: repoDir,
+      stagingBaseUrl: mockBase,
+      deployTriggerUrl: `${mockBase}/hook`,
+      deployTriggerToken: 'tok-r3',
+      testerNames: ['van'],
+      quietHoursStart: '00:00',
+      quietHoursEnd: '23:59'
+    }
+  })
+
+  const taskCreated = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: {
+      code: 'R3-TO',
+      title: 'Test 504 preDeployBuildId & cherry-pick SHA',
+      branch: 'feat/r3-timeout',
+      status: 'testing',
+      qaVerdict: 'pass',
+      commitSha: featSha,
+      discordUrl: 'https://discord.com/channels/@me/555123/1490000000000000099'
+    }
+  })).json.task
+
+  // Auto-ship hits 504 because mock buildId stays r3-old-build, yet MUST stamp preDeployBuildId
+  const shipRes = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/ops/auto-ship-pipeline', method: 'POST', headers: h,
+    body: { branch: 'feat/r3-timeout', stagingBaseUrl: mockBase, pollIntervalMs: 100, maxWaitMs: 3000 }
+  })
+  assert.equal(shipRes.status, 504)
+  assert.equal(shipRes.json.stage, 'deploy-wait')
+
+  const after504 = (await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${taskCreated.id}`, headers: h })).json.task
+  assert.equal(after504.preDeployBuildId, 'r3-old-build')
+  const cherrySha = after504.developCommitSha
+  assert.ok(cherrySha && cherrySha !== featSha, 'cherry-picked develop SHA differs from feature commitSha')
+
+  // Even when stagingGitSha reports the cherry-picked SHA, old buildId still blocks recovery
+  const recBlocked = await recoverPendingTasks({ taskIds: [taskCreated.id], stagingBaseUrl: mockBase, stagingGitSha: cherrySha, forceQuietHours: true })
+  assert.equal(recBlocked.recoveredCount, 0)
+  assert.equal(recBlocked.details[0].stage, 'staging-build')
+
+  // Once staging flips to new buildId AND reports cherry-picked develop SHA (different from task.commitSha!), recovery succeeds
+  servedBuildId = 'r3-new-build'
+  const recOk = await recoverPendingTasks({ taskIds: [taskCreated.id], stagingBaseUrl: mockBase, stagingGitSha: cherrySha, forceQuietHours: true })
+  assert.equal(recOk.recoveredCount, 1, `recOk failed: ${JSON.stringify(recOk)}`)
+  assert.equal(reacted.length, 1)
+  const afterDone = (await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${taskCreated.id}`, headers: h })).json.task
+  assert.equal(afterDone.status, 'done')
+  assert.equal(afterDone.preDeployBuildId, '')
+
+  // Round-3 #4 fallback check: task with ONLY commitSha (no developCommitSha stored) still matches cherry-picked stagingGitSha via git cherry!
+  const manualTask = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: {
+      code: 'R3-CP',
+      title: 'Manual external push cherry-pick check',
+      branch: 'feat/r3-timeout',
+      status: 'testing',
+      qaVerdict: 'pass',
+      commitSha: featSha
+    }
+  })).json.task
+  const recManual = await recoverPendingTasks({ taskIds: [manualTask.id], stagingBaseUrl: mockBase, stagingGitSha: cherrySha, forceQuietHours: true })
+  assert.equal(recManual.recoveredCount, 1, `recManual failed: ${JSON.stringify(recManual)}`)
+})

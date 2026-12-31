@@ -11,7 +11,7 @@ import { parseCursorUsage, checkCursorQuota, parseOpencodeUsage } from './engine
 import { parseIdentity, annotateMessagesForMe, identityRule, appendTurns, formatTranscript, canResume } from './chat-memory.mjs'
 import { recordLesson, deleteLesson, selectRelevantLessons, formatLessonsBlock, readLessonsStore } from './lessons-learned.mjs'
 import { computeKpiScorecard, formatKpiMarkdown } from './kpi-scorecard.mjs'
-import { readOrchestratorState, recordOrchestratorAttempt, resetOrchestratorAttempts, computeOrchestratorPlan, classifyBaMessageContext, markDesktopHeartbeat, clearDesktopHeartbeat, getDesktopHeartbeatAgeMs, isDesktopHeartbeatFresh } from './orchestrator.mjs'
+import { readOrchestratorState, recordOrchestratorAttempt, resetOrchestratorAttempts, resetOrchestratorQaAttempt, computeOrchestratorPlan, classifyBaMessageContext, markDesktopHeartbeat, clearDesktopHeartbeat, getDesktopHeartbeatAgeMs, isDesktopHeartbeatFresh } from './orchestrator.mjs'
 import { normalizeTesterList, isSocketLoopback, isLocalLoopbackRequest, isAuthorizedTesterReaction, checkEnsurePrGate, checkTaskPatchStateMachine } from './workflow-guards.mjs'
 import { DISCORD_MEDIA_ROUTE, cacheDiscordImages, isDiscordMediaFile, mediaMime } from './discord-media.mjs'
 import { AGENT_ENGINES, normalizeEngine, resolveCursorAgent, buildCursorArgs, buildCursorEnv, parseCursorModels, curateCursorModels, createCursorTranslator, resolveOpencodeCli, buildOpencodeArgs, buildOpencodeEnv, parseOpencodeModels, curateOpencodeModels, createOpencodeTranslator, resolveCodexCli, buildCodexArgs, parseCodexModels, createCodexTranslator } from './agent-cli.mjs'
@@ -1230,6 +1230,27 @@ function autoResolveEscalationsForTask(task) {
   }
 }
 
+async function isCommitInStagingSha(repoPath, fullCommitSha, stagingSha, developCommitSha = '') {
+  const stSha = String(stagingSha || '').trim()
+  if (!/^[0-9a-f]{7,40}$/i.test(stSha)) return true
+  const stExists = await execAsync('git', ['rev-parse', '--verify', `${stSha}^{commit}`], repoPath)
+  if (stExists.code !== 0) return false
+
+  const devSha = String(developCommitSha || '').trim()
+  if (devSha) {
+    const devAnc = await execAsync('git', ['merge-base', '--is-ancestor', devSha, stSha], repoPath)
+    if (devAnc.code === 0) return true
+  }
+  const srcSha = String(fullCommitSha || '').trim()
+  if (!srcSha) return false
+  const anc = await execAsync('git', ['merge-base', '--is-ancestor', srcSha, stSha], repoPath)
+  if (anc.code === 0) return true
+
+  const ch = await execAsync('git', ['cherry', stSha, srcSha], repoPath)
+  const lines = ch.code === 0 ? String(ch.stdout || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : []
+  return lines.some((l) => l === `- ${srcSha}`) && !lines.some((l) => l === `+ ${srcSha}`)
+}
+
 async function verifyTaskShippedToDevelop(task, config, options = {}) {
   if (!task || options.skipGitVerify === true) return { ok: true }
   const repoPath = String(config?.workspacePath || '').trim()
@@ -1275,11 +1296,11 @@ async function verifyTaskShippedToDevelop(task, config, options = {}) {
       }
     }
     if (stagingShaValid) {
-      const stAnc = await execAsync('git', ['merge-base', '--is-ancestor', fullSha, stagingSha], repoPath)
-      if (stAnc.code !== 0) {
+      const inStaging = await isCommitInStagingSha(repoPath, fullSha, stagingSha, task.developCommitSha || '')
+      if (!inStaging) {
         return {
           ok: false,
-          reason: `Staging đang chạy commit ${stagingSha.slice(0, 7)}, chưa chứa commit ${fullSha.slice(0, 7)} của ${task.code}.`
+          reason: `Staging đang chạy commit ${stagingSha.slice(0, 7)}, chưa chứa commit ${(task.developCommitSha || fullSha).slice(0, 7)} của ${task.code}.`
         }
       }
     }
@@ -1338,8 +1359,8 @@ async function verifyTaskShippedToDevelop(task, config, options = {}) {
         const hasRealCommits = Number(String(aheadMain.stdout || '').trim() || 0) > 0
         if (hasRealCommits && brHeadSha) {
           if (stagingShaValid) {
-            const stAnc = await execAsync('git', ['merge-base', '--is-ancestor', brHeadSha, stagingSha], repoPath)
-            if (stAnc.code !== 0) {
+            const inStaging = await isCommitInStagingSha(repoPath, brHeadSha, stagingSha, task.developCommitSha || '')
+            if (!inStaging) {
               return {
                 ok: false,
                 reason: `Staging đang chạy commit ${stagingSha.slice(0, 7)}, chưa chứa commit ${brHeadSha.slice(0, 7)} của nhánh "${br}".`
@@ -1400,6 +1421,21 @@ async function handleDeployWatchAndNotify(req, res) {
   const baselineProbe = await fetchStagingBuildId(stagingBase)
   const baselineBuildId = baselineProbe.buildId || ''
   send('step', { label: `Baseline staging buildId=${baselineBuildId || '(none)'} tại ${stagingBase}` })
+
+  if (baselineBuildId) {
+    try {
+      const tStorePre = readTasksStore()
+      const idSet = new Set(targets.map((x) => x.id))
+      let stamped = false
+      const nowPre = new Date().toISOString()
+      const nextPre = (tStorePre.tasks || []).map((t) => {
+        if (!idSet.has(t.id)) return t
+        stamped = true
+        return { ...t, preDeployBuildId: baselineBuildId, updatedAt: nowPre }
+      })
+      if (stamped) writeTasksStore({ ...tStorePre, tasks: nextPre })
+    } catch { }
+  }
 
   if (!baselineBuildId && !deployUrl && !deployContact) {
     send('done', {
@@ -1543,7 +1579,7 @@ async function handleDeployWatchAndNotify(req, res) {
       const idx = latest.tasks.findIndex((x) => x.id === t.id)
       if (idx >= 0) {
         const nowIso = new Date().toISOString()
-        latest.tasks[idx] = { ...latest.tasks[idx], status: 'done', progress: 100, stagingVerified: true, discordReacted: true, discordReactedAt: nowIso, updatedAt: nowIso }
+        latest.tasks[idx] = { ...latest.tasks[idx], status: 'done', progress: 100, stagingVerified: true, preDeployBuildId: '', discordReacted: true, discordReactedAt: nowIso, updatedAt: nowIso }
         writeTasksStore(latest)
         autoResolveEscalationsForTask(latest.tasks[idx])
       }
@@ -1570,7 +1606,7 @@ async function handleDeployWatchAndNotify(req, res) {
       const idx = latest.tasks.findIndex((x) => x.id === t.id)
       if (idx >= 0) {
         const nowIso = new Date().toISOString()
-        latest.tasks[idx] = { ...latest.tasks[idx], status: 'done', progress: 100, stagingVerified: true, discordReacted: true, discordReactedAt: nowIso, updatedAt: nowIso }
+        latest.tasks[idx] = { ...latest.tasks[idx], status: 'done', progress: 100, stagingVerified: true, preDeployBuildId: '', discordReacted: true, discordReactedAt: nowIso, updatedAt: nowIso }
         writeTasksStore(latest)
         autoResolveEscalationsForTask(latest.tasks[idx])
       }
@@ -4078,6 +4114,56 @@ async function prepareTaskFeatureBranch(repoPath, branchOrTask, { allowDirty = f
   return { ok: true, branch: rawBranch, created: existsLocal.code !== 0, head: String(shaRes.stdout || '').trim() }
 }
 
+function tripBackendWorkerGuard({ taskId, taskCode = '', title = '', role = 'DEV', reason = '' } = {}) {
+  const id = String(taskId || '').trim()
+  if (!id) return
+  const nowIso = new Date().toISOString()
+  try {
+    const store = readTasksStore()
+    const idx = (store.tasks || []).findIndex((t) => t.id === id)
+    if (idx >= 0) {
+      store.tasks[idx] = {
+        ...store.tasks[idx],
+        status: 'blocked',
+        blockedReason: reason,
+        updatedAt: nowIso
+      }
+      const saved = writeTasksStore(store)
+      broadcastSync('tasks', saved)
+    }
+  } catch { }
+  try {
+    const escFile = path.join(activeDataDir, 'escalations.json')
+    const escStore = fs.existsSync(escFile) ? JSON.parse(fs.readFileSync(escFile, 'utf8')) : { items: [] }
+    escStore.items = Array.isArray(escStore.items) ? escStore.items : []
+    const already = escStore.items.find((x) => x.status === 'pending' && x.taskId === id && /tạm dừng.*tránh lặp/i.test(String(x.missingInfo || x.question || '')))
+    if (!already) {
+      escStore.items.unshift({
+        id: `esc_${Date.now()}_bg`,
+        fromRole: String(role || 'DEV').toUpperCase(),
+        taskCode: taskCode || id,
+        taskId: id,
+        title: `${taskCode || id}: Auto-${String(role || 'DEV').toUpperCase()} tạm dừng (quá 2 lượt chạy ngầm)`,
+        question: reason,
+        missingInfo: `tạm dừng tránh lặp vô hạn — ${reason}`,
+        options: [
+          'A: Kiểm tra lịch sử phòng chat rồi mở lại task chạy tiếp',
+          'B: Giữ Blocked và chỉnh tay / bổ sung thông tin cho task'
+        ],
+        askWho: 'dagkien',
+        status: 'pending',
+        answer: '',
+        repeatCount: 1,
+        createdAt: nowIso,
+        resolvedAt: ''
+      })
+      escStore.updatedAt = nowIso
+      writeJsonAtomic(escFile, escStore)
+      broadcastSync('escalations', escStore)
+    }
+  } catch { }
+}
+
 async function runBackendOrchestratorTick({ force = false, dryRun = false } = {}) {
   const config = readConfig()
   const tasks = readTasksStore().tasks || []
@@ -4105,21 +4191,38 @@ async function runBackendOrchestratorTick({ force = false, dryRun = false } = {}
   const allowDev = Boolean(at.dev || force)
   const allowOps = Boolean(at.ops || at.autoShip)
 
-  // Priority 1: Verify completed task waiting in QA Testing
+  // Priority 1: Verify completed task waiting in QA Testing (capped at 2 unproductive rounds!)
   if (allowQa && !isRoleBusy('qa') && plan.qaNext) {
-    const t = plan.qaNext
+    const t = tasks.find((x) => x.id === plan.qaNext.id) || plan.qaNext
     if (dryRun) return { ok: true, action: 'would_dispatch', role: 'qa', mode: 'verify', taskId: t.id, taskCode: t.code, plan }
+    const agyExe = resolveAgyExe(config.agyExePath)
+    const missing = agentMissingError(config, agyExe)
+    if (missing) return { ok: false, action: 'cli_missing', role: 'qa', mode: 'verify', taskId: t.id, taskCode: t.code, error: missing, plan }
+
+    const attempt = recordOrchestratorAttempt(activeDataDir, t.id, 'qa', 'backend-auto-qa')
     const qaPrompt = [
       `Verify task ${t.code} (${t.title || ''}) đang ở trạng thái testing.`,
-      t.gitBranch ? `Branch: ${t.gitBranch}` : '',
+      t.branchName ? `Branch: ${t.branchName}` : '',
       t.localhostTestUrl ? `Localhost Test URL: ${t.localhostTestUrl}` : '',
-      'Kiểm tra code/diff + build/typecheck, rồi PATCH /api/tasks/' + t.id + ' thành qaVerdict=pass (status=staging_verified nếu đã verify staging) hoặc fail kèm qaNotes.'
+      `Kiểm tra code/diff + build/typecheck trên localhost, rồi PATCH /api/tasks/${t.id} thành status='testing', qaVerdict='pass' nếu ĐẠT (KHÔNG tự đổi sang staging_verified), hoặc status='in_progress', qaVerdict='fail' kèm qaNotes nếu LỖI.`
     ].filter(Boolean).join('\n')
     const out = await executeHeadlessRoleTurn({ role: 'qa', prompt: qaPrompt, headerLabel: `Auto QA · ${t.code}`, taskId: t.id })
+
+    const afterStore = readTasksStore()
+    const afterTask = (afterStore.tasks || []).find((x) => x.id === t.id)
+    if (afterTask && afterTask.status === 'testing' && afterTask.qaVerdict !== 'pass' && Number(attempt?.qaCount || 0) >= 2) {
+      tripBackendWorkerGuard({
+        taskId: afterTask.id,
+        taskCode: afterTask.code,
+        title: afterTask.title,
+        role: 'QA',
+        reason: `Auto-QA chạy ngầm đã kiểm tra ${afterTask.code} 2 lần nhưng agent chưa cập nhật PASS/FAIL — tạm dừng tránh đốt token và đưa vào "Chờ dagkien".`
+      })
+    }
     return { ...out, taskCode: t.code, mode: 'verify', plan }
   }
 
-  // Priority 2: Execute next Dev item (QA FAIL fix > todo > stale in_progress resume)
+  // Priority 2: Execute next Dev item (QA FAIL fix > todo > stale in_progress resume; moves todo -> in_progress & caps retries at 2!)
   if (allowDev && !isRoleBusy('dev') && plan.devNext) {
     const item = plan.devNext
     const t = tasks.find((x) => x.id === item.id) || item
@@ -4139,9 +4242,20 @@ async function runBackendOrchestratorTick({ force = false, dryRun = false } = {}
       }
     }
 
-    if (devMode === 'fix' || devMode === 'resume') {
-      recordOrchestratorAttempt(activeDataDir, t.id, devMode === 'fix' ? 'fix' : 'resume', `backend-auto-${devMode}`)
+    if (devMode === 'todo' && t.status === 'todo') {
+      try {
+        const st = readTasksStore()
+        const idx = (st.tasks || []).findIndex((x) => x.id === t.id)
+        if (idx >= 0) {
+          st.tasks[idx] = { ...st.tasks[idx], status: 'in_progress', progress: Math.max(25, Number(st.tasks[idx].progress || 0)), updatedAt: new Date().toISOString() }
+          const saved = writeTasksStore(st)
+          broadcastSync('tasks', saved)
+        }
+      } catch { }
     }
+    const attemptKind = devMode === 'fix' ? 'fix' : (devMode === 'todo' ? 'todo' : 'resume')
+    const devAttempt = recordOrchestratorAttempt(activeDataDir, t.id, attemptKind, `backend-auto-${devMode}`)
+
     const modeNote = devMode === 'fix'
       ? `Task này vừa FAIL QA. Lỗi QA ghi nhận:\n${String(t.qaNotes || '').slice(0, 1200)}\nHãy sửa triệt để nguyên nhân gốc.`
       : devMode === 'resume'
@@ -4156,6 +4270,23 @@ async function runBackendOrchestratorTick({ force = false, dryRun = false } = {}
       `Sau khi xong + test + tsc, PATCH /api/tasks/${t.id} (status=testing, progress=100, branchName=...).`
     ].filter(Boolean).join('\n\n')
     const out = await executeHeadlessRoleTurn({ role: 'dev', prompt: devPrompt, headerLabel: `Auto DEV · ${t.code} (${devMode})`, taskId: t.id })
+
+    const afterStore = readTasksStore()
+    const afterDev = (afterStore.tasks || []).find((x) => x.id === t.id)
+    const maxQaLoops = Math.max(2, Number(config?.maxQaFailLoops || 2))
+    const totalDevStuck = Number(devAttempt?.todoCount || 0) + Number(devAttempt?.resumeCount || 0)
+    const hitCap = devMode === 'fix'
+      ? (Number(devAttempt?.fixCount || 0) >= maxQaLoops && afterDev?.status === 'in_progress')
+      : (totalDevStuck >= 2 && afterDev?.status === 'in_progress')
+    if (afterDev && hitCap) {
+      tripBackendWorkerGuard({
+        taskId: afterDev.id,
+        taskCode: afterDev.code,
+        title: afterDev.title,
+        role: 'DEV',
+        reason: `Auto-Dev chạy ngầm đã xử lý ${afterDev.code} 2 lần nhưng task vẫn ở trạng thái dở (${afterDev.status}) — tạm dừng tránh đốt token và đưa vào "Chờ dagkien".`
+      })
+    }
     return { ...out, taskCode: t.code, mode: devMode, plan }
   }
 
@@ -5020,6 +5151,14 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
 function buildLabPrompt(cfg, rawPrompt, conversationId = '', selfSourceDir = '', opts = {}) {
   const prodPath = String(cfg?.workspacePath || '').trim() || '(unrelated product repo)'
   const isMob = Boolean(opts?.isMobileOrigin)
+  let handoffBlock = ''
+  if (!conversationId) {
+    try {
+      const labData = JSON.parse(fs.readFileSync(roleHistoryPath('lab'), 'utf8'))
+      const hTxt = String(labData?.handoffContext || '').trim()
+      if (hTxt) handoffBlock = `[CONTEXT BÀN GIAO GẦN NHẤT CHO CHẾ ĐỘ XÂY APP]\n${hTxt}`
+    } catch { }
+  }
   const lines = [
     '[SCALVIS APP STUDIO · PHÒNG XÂY APP ĐỘC LẬP]',
     conversationId
@@ -5042,8 +5181,9 @@ function buildLabPrompt(cfg, rawPrompt, conversationId = '', selfSourceDir = '',
   return [
     UNTRUSTED_RULE,
     lines.join('\n'),
+    handoffBlock,
     '[USER REQUEST — SCALVIS APP STUDIO]\n' + rawPrompt
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
 
 function roleHistoryPath(role) {
@@ -6812,16 +6952,20 @@ const server = http.createServer(async (req, res) => {
         if (String(body.html || '').length > 8 * 1024 * 1024) return sendJson(res, 413, { error: 'Chat history too large' })
         const nextConvId = String(body.conversationId || '')
         let existingSession = null
+        let existingHandoff = ''
         try {
           const prev = JSON.parse(fs.readFileSync(file, 'utf8'))
           if (nextConvId && prev?.session?.conversationId === nextConvId) existingSession = prev.session
+          if (prev?.handoffContext) existingHandoff = String(prev.handoffContext)
         } catch { }
         const savedAt = new Date().toISOString()
         const roleKey = pathname === '/api/pm/history' ? 'pm' : pathname === '/api/ba/history' ? 'ba' : pathname === '/api/ops/history' ? 'ops' : pathname === '/api/lab/history' ? 'lab' : 'qa'
+        const nextHandoff = body.handoffContext !== undefined ? String(body.handoffContext || '').slice(0, 12000) : existingHandoff
         writeJsonAtomic(file, {
           html,
           conversationId: nextConvId,
           session: existingSession,
+          ...(roleKey === 'lab' && nextHandoff ? { handoffContext: nextHandoff } : {}),
           savedAt
         })
         broadcastSync('chat_history', { role: roleKey, origin: 'desktop', savedAt })
@@ -7634,10 +7778,35 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // 3. Trigger staging build webhook & wait for new buildId (fail fast when probe/trigger fails!)
+      // 3. Read baseline staging buildId & stamp shipped commit/baseline BEFORE waiting so timeout never leaks stale staging!
       const stagingBase = String(body.stagingBaseUrl || config.stagingBaseUrl || 'https://test-membership.scalably.com').replace(/\/$/, '')
       const baselineProbe = await fetchStagingBuildId(stagingBase)
       const baselineBuildId = baselineProbe.buildId || ''
+
+      // Stamp commit + preDeployBuildId immediately after cherry-pick (before webhook/wait)
+      try {
+        const headShaRes = await execAsync('git', ['rev-parse', 'HEAD'], repoPath)
+        const pushedCommitSha = String(headShaRes.stdout || '').trim()
+        const tStore = readTasksStore()
+        const idSet = Array.isArray(body.taskIds) && body.taskIds.length ? new Set(body.taskIds.map(String)) : null
+        let changed = false
+        const nowIso = new Date().toISOString()
+        const nextTasks = (tStore.tasks || []).map((t) => {
+          const match = idSet ? idSet.has(String(t.id)) : (t.branchName === branch && (t.status === 'testing' || t.qaVerdict === 'pass') && !t.discordReacted)
+          if (!match) return t
+          changed = true
+          return {
+            ...t,
+            commitSha: t.commitSha || pushedCommitSha,
+            developCommitSha: cherrySha || t.developCommitSha || '',
+            ...(baselineBuildId ? { preDeployBuildId: baselineBuildId } : {}),
+            deployedAt: nowIso,
+            updatedAt: nowIso
+          }
+        })
+        if (changed) writeTasksStore({ ...tStore, tasks: nextTasks })
+      } catch { }
+
       if (!baselineProbe.ok || !baselineBuildId) {
         return sendJson(res, 502, {
           ok: false,
@@ -7688,33 +7857,11 @@ const server = http.createServer(async (req, res) => {
           prCreated,
           cherryPickedCount,
           cherrySha,
+          baselineBuildId,
           triggerOk: Boolean(trig.ok),
-          error: 'Đã push PR & cherry-pick develop nhưng hết thời gian chờ staging đổi buildId.'
+          error: 'Đã push PR & cherry-pick develop nhưng hết thời gian chờ staging đổi buildId (đã lưu preDeployBuildId để chặn recovery sớm).'
         })
       }
-
-      // Stamp shipped commit metadata on targeted tasks before verifying/marking Done
-      try {
-        const headShaRes = await execAsync('git', ['rev-parse', 'HEAD'], repoPath)
-        const pushedCommitSha = String(headShaRes.stdout || '').trim()
-        const tStore = readTasksStore()
-        const idSet = Array.isArray(body.taskIds) && body.taskIds.length ? new Set(body.taskIds.map(String)) : null
-        let changed = false
-        const nowIso = new Date().toISOString()
-        const nextTasks = (tStore.tasks || []).map((t) => {
-          const match = idSet ? idSet.has(String(t.id)) : (t.branchName === branch && (t.status === 'testing' || t.qaVerdict === 'pass') && !t.discordReacted)
-          if (!match) return t
-          changed = true
-          return {
-            ...t,
-            commitSha: t.commitSha || pushedCommitSha,
-            developCommitSha: cherrySha || t.developCommitSha || '',
-            deployedAt: nowIso,
-            updatedAt: nowIso
-          }
-        })
-        if (changed) writeTasksStore({ ...tStore, tasks: nextTasks })
-      } catch { }
 
       // 4. Verify live staging + react 😇 + mark Done + auto-resolve escalations
       const recovery = await recoverPendingTasks({
@@ -7994,8 +8141,26 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/tasks') {
       const body = await readBody(req)
+      const createActor = req._scalvisActor || 'human'
+      if (createActor === 'agent' && (
+        ['done', 'staging_verified'].includes(String(body.status || '').toLowerCase()) ||
+        body.testerApproved === true ||
+        String(body.testerStatus || '').toLowerCase() === 'approved' ||
+        body.mergedToMain === true ||
+        body.stagingVerified === true
+      )) {
+        return sendJson(res, 403, {
+          ok: false,
+          blockedByRoleBoundary: true,
+          reason: 'agent_role_boundary',
+          error: 'Agent token chỉ được tạo task mới ở trạng thái todo hoặc blocked — không được tự đặt done, staging_verified hoặc testerApproved.'
+        })
+      }
       const store = readTasksStore()
       if (Array.isArray(body.tasks)) {
+        if (createActor === 'agent') {
+          return sendJson(res, 403, { ok: false, blockedByRoleBoundary: true, reason: 'agent_role_boundary', error: 'Agent token không được phép ghi đè hàng loạt bảng tasks.' })
+        }
         const saved = writeTasksStore({ ...store, ...body })
         return sendJson(res, 200, saved)
       }
@@ -8013,7 +8178,10 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const futureSched = parseFutureScheduleDate(`${body.title || ''} ${body.description || ''}`)
-      const requestedStatus = ['todo', 'in_progress', 'testing', 'staging_verified', 'done', 'blocked'].includes(body.status) ? body.status : 'todo'
+      const allowedCreateStatuses = createActor === 'agent'
+        ? ['todo', 'blocked', 'in_progress']
+        : ['todo', 'in_progress', 'testing', 'staging_verified', 'done', 'blocked']
+      const requestedStatus = allowedCreateStatuses.includes(body.status) ? body.status : 'todo'
       const effectiveStatus = (requestedStatus === 'todo' && futureSched) ? 'blocked' : requestedStatus
       const normCategory = normalizeTaskCategory(body.category || 'New Design')
       let autoFeaturePatch = {}
@@ -8034,7 +8202,7 @@ const server = http.createServer(async (req, res) => {
         title: String(body.title || '').trim() || 'New Task',
         ...autoFeaturePatch,
         ...(body.featureCode !== undefined ? { featureCode: normalizeFeatureCode(body.featureCode) } : {}),
-        ...(body.branchName !== undefined ? { branchName: sanitizeBranchName(body.branchName) } : {}),
+        ...((body.branchName !== undefined || body.branch !== undefined) ? { branchName: sanitizeBranchName(body.branchName !== undefined ? body.branchName : body.branch) } : {}),
         category: normCategory,
         priority: String(body.priority || 'medium'),
         status: effectiveStatus,
@@ -8048,13 +8216,13 @@ const server = http.createServer(async (req, res) => {
         ...(body.testPath !== undefined ? { testPath: String(body.testPath || '').trim() } : {}),
         ...(body.localhostTestUrl !== undefined ? { localhostTestUrl: String(body.localhostTestUrl || '').trim() } : {}),
         ...(body.stagingTestUrl !== undefined ? { stagingTestUrl: String(body.stagingTestUrl || '').trim() } : {}),
-        ...(body.qaVerdict !== undefined ? { qaVerdict: String(body.qaVerdict || '').trim() } : {}),
+        ...(createActor !== 'agent' && body.qaVerdict !== undefined ? { qaVerdict: String(body.qaVerdict || '').trim() } : {}),
         ...(body.commitSha !== undefined ? { commitSha: String(body.commitSha || '').trim() } : {}),
-        ...(body.preDeployBuildId !== undefined ? { preDeployBuildId: String(body.preDeployBuildId || '').trim() } : {}),
-        ...(body.testerApproved !== undefined ? { testerApproved: Boolean(body.testerApproved) } : {}),
-        ...(body.testerStatus !== undefined ? { testerStatus: String(body.testerStatus) } : {}),
-        ...(body.qaFailTotal !== undefined ? { qaFailTotal: Math.max(0, Number(body.qaFailTotal || 0)) } : {}),
-        ...(body.reworkCount !== undefined ? { reworkCount: Math.max(0, Number(body.reworkCount || 0)) } : {}),
+        ...(createActor !== 'agent' && body.preDeployBuildId !== undefined ? { preDeployBuildId: String(body.preDeployBuildId || '').trim() } : {}),
+        ...(createActor !== 'agent' && body.testerApproved !== undefined ? { testerApproved: Boolean(body.testerApproved) } : {}),
+        ...(createActor !== 'agent' && body.testerStatus !== undefined ? { testerStatus: String(body.testerStatus) } : {}),
+        ...(createActor !== 'agent' && body.qaFailTotal !== undefined ? { qaFailTotal: Math.max(0, Number(body.qaFailTotal || 0)) } : {}),
+        ...(createActor !== 'agent' && body.reworkCount !== undefined ? { reworkCount: Math.max(0, Number(body.reworkCount || 0)) } : {}),
         screenshotFile: resolvedShot,
         extraScreenshotFiles: resolvedExtraShots
       }
@@ -8287,7 +8455,7 @@ const server = http.createServer(async (req, res) => {
         const code = smCheck.reason === 'agent_role_boundary' ? 403 : 409
         return sendJson(res, code, { ok: false, blockedByStateMachine: true, ...smCheck })
       }
-      if (actor === 'agent' && (nextStCheck === 'done' || patch.stagingVerified === true) && !current.stagingVerified && !current.testerApproved) {
+      if (actor === 'agent' && (nextStCheck === 'done' || nextStCheck === 'staging_verified' || patch.stagingVerified === true) && !current.stagingVerified && !current.testerApproved) {
         const mergedView = {
           ...current,
           ...(patch.commitSha !== undefined ? { commitSha: String(patch.commitSha).trim() } : {}),
@@ -8475,6 +8643,8 @@ const server = http.createServer(async (req, res) => {
       const updatedTask = saved.tasks[idx]
       if (updatedTask && (updatedTask.status === 'todo' || updatedTask.status === 'done')) {
         try { resetOrchestratorAttempts(activeDataDir, updatedTask.id) } catch { }
+      } else if (updatedTask && updatedTask.status === 'testing' && current.status !== 'testing') {
+        try { resetOrchestratorQaAttempt(activeDataDir, updatedTask.id) } catch { }
       }
       if (patch.qaVerdict === 'fail' && patch.qaNotes && updatedTask) {
         recordLesson(activeDataDir, {

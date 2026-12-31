@@ -105,6 +105,17 @@ export function checkTaskPatchStateMachine({ current, patch = {}, hasGitDelta = 
     }
   }
 
+  if (nextStatus === 'staging_verified' && current.status !== 'staging_verified') {
+    const passedQa = patch.qaVerdict === 'pass' || current.qaVerdict === 'pass'
+    if (!passedQa) {
+      return {
+        ok: false,
+        reason: 'staging_verified_requires_qa_pass',
+        error: `Từ chối chuyển ${current.code || current.id} sang staging_verified: task chưa có qaVerdict=pass.`
+      }
+    }
+  }
+
   if (nextStatus === 'testing' && current.status !== 'testing' && patch.qaVerdict !== 'pass') {
     if (hasGitDelta === false) {
       return {

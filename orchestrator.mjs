@@ -39,8 +39,14 @@ export function recordOrchestratorAttempt(dataDir, taskId, kind = 'resume', note
   const id = String(taskId || '').trim()
   if (!id) return null
   const st = readOrchestratorState(dataDir)
-  const prev = st.attemptsByTask[id] || { resumeCount: 0, fixCount: 0 }
-  const field = kind === 'fix' ? 'fixCount' : 'resumeCount'
+  const prev = st.attemptsByTask[id] || { resumeCount: 0, fixCount: 0, todoCount: 0, qaCount: 0 }
+  const field = kind === 'fix'
+    ? 'fixCount'
+    : kind === 'qa'
+      ? 'qaCount'
+      : kind === 'todo'
+        ? 'todoCount'
+        : 'resumeCount'
   const updatedEntry = {
     ...prev,
     [field]: Number(prev[field] || 0) + 1,
@@ -51,6 +57,17 @@ export function recordOrchestratorAttempt(dataDir, taskId, kind = 'resume', note
   st.attemptsByTask[id] = updatedEntry
   writeOrchestratorState(dataDir, st)
   return updatedEntry
+}
+
+export function resetOrchestratorQaAttempt(dataDir, taskId) {
+  const id = String(taskId || '').trim()
+  if (!id) return false
+  const st = readOrchestratorState(dataDir)
+  if (!st.attemptsByTask[id]) return false
+  if (!st.attemptsByTask[id].qaCount) return true
+  st.attemptsByTask[id] = { ...st.attemptsByTask[id], qaCount: 0, updatedAt: new Date().toISOString() }
+  writeOrchestratorState(dataDir, st)
+  return true
 }
 
 export function resetOrchestratorAttempts(dataDir, taskId) {
@@ -72,16 +89,20 @@ export function computeOrchestratorPlan({ tasks = [], config = {}, busyByRole = 
     .filter((t) => {
       const a = attempts[t.id] || {}
       const resumeCount = Math.max(Number(t.autoResumeCount || 0), Number(a.resumeCount || 0))
+      const todoCount = Number(a.todoCount || 0)
       const fixCount = Number(a.fixCount || 0)
-      if (t.status === 'todo') return true
+      if (t.status === 'todo') return todoCount < 2
       if (t.status === 'in_progress' && t.qaVerdict === 'fail') return fixCount < maxQaLoops
-      if (t.status === 'in_progress' && t.qaVerdict !== 'fail') return resumeCount < 2
+      if (t.status === 'in_progress' && t.qaVerdict !== 'fail') return (resumeCount + todoCount) < 2
       return false
     })
     .sort((a, b) => (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999))
 
   const qaQueue = [...list]
-    .filter((t) => t.status === 'testing' && t.qaVerdict !== 'pass')
+    .filter((t) => {
+      const a = attempts[t.id] || {}
+      return t.status === 'testing' && t.qaVerdict !== 'pass' && Number(a.qaCount || 0) < 2
+    })
     .sort((a, b) => (Number(a.stackOrder) || 9999) - (Number(b.stackOrder) || 9999))
 
   const opsQueue = [...list]
@@ -102,6 +123,8 @@ export function computeOrchestratorPlan({ tasks = [], config = {}, busyByRole = 
       branchName: t.branchName || '',
       qaVerdict: t.qaVerdict || '',
       resumeCount: Math.max(Number(t.autoResumeCount || 0), Number(a.resumeCount || 0)),
+      todoCount: Number(a.todoCount || 0),
+      qaCount: Number(a.qaCount || 0),
       fixCount: Number(a.fixCount || 0),
       stagingVerified: Boolean(t.stagingVerified || t.status === 'staging_verified')
     }
