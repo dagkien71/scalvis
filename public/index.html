@@ -13155,6 +13155,10 @@
                 </div>
                 <div class="set-toggles">
                   ${toggle('sMobileEnabled', Boolean(cfg.remoteAccess?.enabled), tr('Cho phép truy cập từ điện thoại (mở cổng LAN / Tailscale)', 'Allow remote phone access (bind LAN / Tailscale)'))}
+                  ${toggle('sAoTray', cfg.alwaysOn?.closeToTray !== false, tr('Bấm X ẩn xuống System Tray (chạy nền 24/7, không tắt server)', 'Close button hides to System Tray (keep 24/7 server alive)'))}
+                  ${toggle('sAoSleep', cfg.alwaysOn?.preventSleep !== false, tr('Chống PC tự Sleep khi cắm điện (vẫn cho tắt màn hình bình thường)', 'Prevent PC sleep on AC power (display can still turn off)'))}
+                  ${toggle('sAoBoot', cfg.alwaysOn?.autoStart !== false, tr('Tự động mở ẩn cùng Windows (sau khởi động lại / cúp điện)', 'Auto-start hidden with Windows'))}
+                  ${toggle('sAoWatch', cfg.alwaysOn?.watchdog !== false, tr('Watchdog tự bật lại trong ≤1 phút nếu app tắt đột ngột', '1-min Watchdog auto-revive on crash'))}
                 </div>
                 <div class="set-card-group">
                   <div class="field" style="margin:0;">
@@ -13291,6 +13295,24 @@
         }
         if (mUrlsEl) apiJson('/api/mobile/pairing').then(renderMobilePairing).catch(() => { mUrlsEl.textContent = 'Không tải được thông tin Mobile.' })
         const btnSaveMobile = $('btnSaveMobile')
+        const syncAlwaysOnFromSettings = async () => {
+          const aoPayload = {
+            closeToTray: Boolean($('sAoTray')?.checked),
+            preventSleep: Boolean($('sAoSleep')?.checked),
+            autoStart: Boolean($('sAoBoot')?.checked),
+            watchdog: Boolean($('sAoWatch')?.checked)
+          }
+          try {
+            const aoRes = await apiJson('/api/system/always-on', { method: 'POST', body: JSON.stringify(aoPayload) })
+            if (aoRes?.alwaysOn) state.config.alwaysOn = aoRes.alwaysOn
+            if (mStatusEl) mStatusEl.textContent = aoRes?.supported ? '✓ Đã cập nhật chế độ treo máy 24/7.' : '✓ Đã lưu cấu hình (cần bản Desktop để chạy Tray/Watchdog).'
+          } catch (err) {
+            if (mStatusEl) mStatusEl.textContent = 'Lỗi 24/7: ' + err.message
+          }
+        }
+        for (const id of ['sAoTray', 'sAoSleep', 'sAoBoot', 'sAoWatch']) {
+          if ($(id)) $(id).onchange = syncAlwaysOnFromSettings
+        }
         if (btnSaveMobile) {
           btnSaveMobile.onclick = async () => {
             const payload = { enabled: Boolean($('sMobileEnabled')?.checked) }

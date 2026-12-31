@@ -3362,6 +3362,14 @@
           <button class="group-row" id="sysChgPin"><div class="group-row-l">${icoBox(I.lock(16), 'var(--amber-bg)', 'var(--amber-tx)')}<span>Đổi mã PIN</span></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
         </div>
 
+        <div class="section-kicker">Treo máy 24/7 trên PC (chống tắt từ xa)</div>
+        <div class="group-list">
+          ${swRow('sysAoTray', cfg.alwaysOn?.closeToTray !== false, 'Bấm X ẩn xuống Tray (không tắt server)', 'Chạy nền liên tục cả khi đóng cửa sổ Desktop')}
+          ${swRow('sysAoSleep', cfg.alwaysOn?.preventSleep !== false, 'Chống PC tự Sleep khi cắm điện', 'Màn hình vẫn tự tắt sau 10 phút, máy không ngủ')}
+          ${swRow('sysAoBoot', cfg.alwaysOn?.autoStart !== false, 'Tự bật ẩn khi mở máy Windows', 'Tự chạy nền sau restart hoặc có điện lại')}
+          ${swRow('sysAoWatch', cfg.alwaysOn?.watchdog !== false, 'Watchdog tự bật lại ≤1 phút nếu crash', 'Trừ khi bạn bấm "Thoát hẳn SCALVIS" ở khay đồng hồ')}
+        </div>
+
         <div class="section-kicker">Bộ nhớ AI & Cập nhật SCALVIS PC</div>
         <div class="group-list">
           ${swRow('sysLiveUi', cfg.liveUiFromSource !== false, 'Tải UI Mobile nóng từ source (0s)', 'Sửa public/m/* xong bấm Tải lại UI xem ngay không cần build')}
@@ -3400,6 +3408,24 @@
         try { const r = await api('/api/mobile/setup', { method: 'POST', body: JSON.stringify({ enabled: $('sysRaEnabled').checked }) }); st.pairing = r; toast('Đã cập nhật trạng thái truy cập'); }
         catch (err) { toast(err.message); }
       };
+      const saveMobileAlwaysOn = async () => {
+        try {
+          const r = await api('/api/system/always-on', {
+            method: 'POST',
+            body: JSON.stringify({
+              closeToTray: Boolean($('sysAoTray')?.checked),
+              preventSleep: Boolean($('sysAoSleep')?.checked),
+              autoStart: Boolean($('sysAoBoot')?.checked),
+              watchdog: Boolean($('sysAoWatch')?.checked)
+            })
+          });
+          if (r?.alwaysOn) st.config.alwaysOn = r.alwaysOn;
+          toast('Đã lưu chế độ Treo máy 24/7');
+        } catch (err) { toast(err.message); }
+      };
+      for (const id of ['sysAoTray', 'sysAoSleep', 'sysAoBoot', 'sysAoWatch']) {
+        if ($(id)) $(id).onchange = saveMobileAlwaysOn;
+      }
       $('scrSettings').querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => { const ok = await copyText(b.dataset.copy); toast(ok ? 'Đã copy ' + b.dataset.copy : 'Giữ để sao chép'); }; });
       $('sysChgPin').onclick = () => {
         openSheet(

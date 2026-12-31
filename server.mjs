@@ -2475,9 +2475,24 @@ function maskToken(token) {
 }
 
 // Never expose the bot token to the renderer.
+export function normalizeAlwaysOnConfig(raw) {
+  const obj = raw && typeof raw === 'object' ? raw : {}
+  return {
+    closeToTray: obj.closeToTray !== false,
+    autoStart: obj.autoStart !== false,
+    preventSleep: obj.preventSleep !== false,
+    watchdog: obj.watchdog !== false
+  }
+}
+
 function publicConfig(config) {
   const bot = getDiscordBotConfig(config)
-  return { ...config, discordBot: { enabled: bot.enabled, hasToken: Boolean(bot.token), tokenHint: maskToken(bot.token) }, remoteAccess: publicRemoteAccess(config) }
+  return {
+    ...config,
+    alwaysOn: normalizeAlwaysOnConfig(config?.alwaysOn),
+    discordBot: { enabled: bot.enabled, hasToken: Boolean(bot.token), tokenHint: maskToken(bot.token) },
+    remoteAccess: publicRemoteAccess(config)
+  }
 }
 
 function discordContactChannels(config) {
@@ -6269,10 +6284,48 @@ const server = http.createServer(async (req, res) => {
         body.autoToggles = nextAt
       }
       const current = readConfig()
+      const mergedAlwaysOn = body.alwaysOn !== undefined
+        ? normalizeAlwaysOnConfig({ ...normalizeAlwaysOnConfig(current.alwaysOn), ...(body.alwaysOn && typeof body.alwaysOn === 'object' ? body.alwaysOn : {}) })
+        : normalizeAlwaysOnConfig(current.alwaysOn)
       // The renderer only ever sees a masked discordBot object; the token is managed via /api/discord/bot.
-      const merged = writeConfig({ ...current, ...body, discordBot: current.discordBot, discordWatch: current.discordWatch, remoteAccess: current.remoteAccess })
+      const merged = writeConfig({ ...current, ...body, alwaysOn: mergedAlwaysOn, discordBot: current.discordBot, discordWatch: current.discordWatch, remoteAccess: current.remoteAccess })
+      if (body.alwaysOn !== undefined && headlessHooks?.applyAlwaysOnSettings) {
+        try { headlessHooks.applyAlwaysOnSettings(mergedAlwaysOn) } catch { }
+      }
       syncDiscordWatchers(merged)
       return sendJson(res, 200, publicConfig(merged))
+    }
+
+    if (req.method === 'GET' && pathname === '/api/system/always-on') {
+      const cfg = readConfig()
+      const alwaysOn = normalizeAlwaysOnConfig(cfg.alwaysOn)
+      const runtime = headlessHooks?.getAlwaysOnStatus ? headlessHooks.getAlwaysOnStatus() : {}
+      return sendJson(res, 200, {
+        ok: true,
+        supported: Boolean(headlessHooks?.applyAlwaysOnSettings || headlessHooks?.getAlwaysOnStatus),
+        alwaysOn,
+        ...runtime
+      })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/system/always-on') {
+      const body = await readBody(req)
+      const current = readConfig()
+      const prevAo = normalizeAlwaysOnConfig(current.alwaysOn)
+      const nextAo = normalizeAlwaysOnConfig({
+        closeToTray: body.closeToTray !== undefined ? Boolean(body.closeToTray) : prevAo.closeToTray,
+        autoStart: body.autoStart !== undefined ? Boolean(body.autoStart) : prevAo.autoStart,
+        preventSleep: body.preventSleep !== undefined ? Boolean(body.preventSleep) : prevAo.preventSleep,
+        watchdog: body.watchdog !== undefined ? Boolean(body.watchdog) : prevAo.watchdog
+      })
+      writeConfig({ ...current, alwaysOn: nextAo })
+      const runtime = headlessHooks?.applyAlwaysOnSettings ? headlessHooks.applyAlwaysOnSettings(nextAo) : null
+      return sendJson(res, 200, {
+        ok: true,
+        supported: Boolean(headlessHooks?.applyAlwaysOnSettings),
+        alwaysOn: nextAo,
+        ...(runtime || {})
+      })
     }
 
     if (req.method === 'GET' && pathname === '/api/app/update') {

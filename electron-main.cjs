@@ -1,43 +1,265 @@
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const { spawn } = require('node:child_process')
+const { spawn, execFile } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
-const { app, BrowserWindow, Menu, dialog, shell, nativeImage } = require('electron')
+const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, powerSaveBlocker } = require('electron')
 const headless = require('./electron-headless.cjs')
 
 process.env.SCALVIS_EMBEDDED = '1'
 
+// Keep the 24/7 host alive on transient async errors instead of silently crashing.
+process.on('uncaughtException', (err) => {
+  try { console.error('[SCALVIS uncaughtException]', err?.stack || err) } catch { }
+})
+process.on('unhandledRejection', (err) => {
+  try { console.error('[SCALVIS unhandledRejection]', err?.stack || err) } catch { }
+})
+
 let mainWindow = null
+let tray = null
 let httpServer = null
 let stopChildrenFn = null
 let localBaseUrl = ''
 let shuttingDown = false
+let isQuitting = false
+let shownTrayTip = false
+let psbId = null
+let alwaysOnState = {
+  closeToTray: true,
+  autoStart: true,
+  preventSleep: true,
+  watchdog: true
+}
+
+function normalizeAlwaysOn(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {}
+  return {
+    closeToTray: o.closeToTray !== false,
+    autoStart: o.autoStart !== false,
+    preventSleep: o.preventSleep !== false,
+    watchdog: o.watchdog !== false
+  }
+}
+
+function manualQuitFlagPath() {
+  return path.join(app.getPath('userData'), 'manual-quit.flag')
+}
+
+function clearManualQuitFlag() {
+  try {
+    const fp = manualQuitFlagPath()
+    if (fs.existsSync(fp)) fs.unlinkSync(fp)
+  } catch { }
+}
+
+function writeManualQuitFlag() {
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true })
+    fs.writeFileSync(manualQuitFlagPath(), new Date().toISOString(), 'utf8')
+  } catch { }
+}
+
+function readSavedAlwaysOn() {
+  try {
+    const fp = path.join(app.getPath('userData'), 'config.json')
+    if (fs.existsSync(fp)) {
+      const cfg = JSON.parse(fs.readFileSync(fp, 'utf8'))
+      return normalizeAlwaysOn(cfg?.alwaysOn)
+    }
+  } catch { }
+  return normalizeAlwaysOn({})
+}
+
+function persistAlwaysOnToConfig(next) {
+  try {
+    const fp = path.join(app.getPath('userData'), 'config.json')
+    const cfg = fs.existsSync(fp) ? JSON.parse(fs.readFileSync(fp, 'utf8')) : {}
+    cfg.alwaysOn = normalizeAlwaysOn(next)
+    fs.mkdirSync(path.dirname(fp), { recursive: true })
+    fs.writeFileSync(fp, JSON.stringify(cfg, null, 2), 'utf8')
+  } catch { }
+}
+
+function syncPowerSaveBlocker(enabled) {
+  if (enabled) {
+    if (psbId === null || !powerSaveBlocker.isStarted(psbId)) {
+      psbId = powerSaveBlocker.start('prevent-app-suspension')
+    }
+  } else if (psbId !== null) {
+    try {
+      if (powerSaveBlocker.isStarted(psbId)) powerSaveBlocker.stop(psbId)
+    } catch { }
+    psbId = null
+  }
+}
+
+function syncWindowsSleepSetting(enabled) {
+  if (process.platform !== 'win32' || !enabled) return
+  try {
+    execFile('powercfg.exe', ['/change', 'standby-timeout-ac', '0'], { windowsHide: true }, () => {})
+    execFile('powercfg.exe', ['/change', 'hibernate-timeout-ac', '0'], { windowsHide: true }, () => {})
+  } catch { }
+}
+
+function syncLoginItem(enabled) {
+  if (!app.isPackaged) return
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: Boolean(enabled),
+      ...(process.platform === 'win32'
+        ? { path: process.execPath, args: ['--hidden'] }
+        : { openAsHidden: true })
+    })
+  } catch { }
+}
+
+function watchdogVbsPath() {
+  return path.join(app.getPath('userData'), 'watchdog-24x7.vbs')
+}
+
+function syncWatchdogTask(enabled) {
+  if (process.platform !== 'win32' || !app.isPackaged) return
+  const taskName = 'SCALVIS-24x7-Watchdog'
+  const exeName = path.basename(process.execPath)
+  try {
+    if (enabled) {
+      const vbsPath = watchdogVbsPath()
+      const quitPath = manualQuitFlagPath().replace(/"/g, '""')
+      const exePath = process.execPath.replace(/"/g, '""')
+      const vbs = [
+        'On Error Resume Next',
+        'Set fso = CreateObject("Scripting.FileSystemObject")',
+        `If fso.FileExists("${quitPath}") Then WScript.Quit 0`,
+        'Set wmi = GetObject("winmgmts:\\\\.\\root\\cimv2")',
+        `Set procs = wmi.ExecQuery("SELECT ProcessId FROM Win32_Process WHERE Name='${exeName}'")`,
+        'If procs.Count > 0 Then WScript.Quit 0',
+        'Set sh = CreateObject("WScript.Shell")',
+        `sh.Run """${exePath}"" --hidden", 0, False`
+      ].join('\r\n')
+      fs.mkdirSync(path.dirname(vbsPath), { recursive: true })
+      fs.writeFileSync(vbsPath, vbs, 'utf8')
+      execFile(
+        'schtasks.exe',
+        ['/Create', '/F', '/SC', 'MINUTE', '/MO', '1', '/TN', taskName, '/TR', `wscript.exe //B "${vbsPath}"`],
+        { windowsHide: true },
+        () => {}
+      )
+    } else {
+      execFile('schtasks.exe', ['/Delete', '/TN', taskName, '/F'], { windowsHide: true }, () => {})
+    }
+  } catch { }
+}
+
+function getAlwaysOnStatus() {
+  let openAtLogin = Boolean(alwaysOnState.autoStart)
+  if (app.isPackaged) {
+    try {
+      openAtLogin = Boolean(app.getLoginItemSettings(process.platform === 'win32' ? { path: process.execPath, args: ['--hidden'] } : undefined)?.openAtLogin)
+    } catch { }
+  }
+  return {
+    supported: true,
+    isPackaged: Boolean(app.isPackaged),
+    alwaysOn: { ...alwaysOnState },
+    powerSaveBlocking: psbId !== null && powerSaveBlocker.isStarted(psbId),
+    openAtLogin,
+    windowVisible: Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible())
+  }
+}
+
+function applyAlwaysOnSettings(next = {}) {
+  alwaysOnState = normalizeAlwaysOn({ ...alwaysOnState, ...(next && typeof next === 'object' ? next : {}) })
+  syncPowerSaveBlocker(alwaysOnState.preventSleep)
+  syncWindowsSleepSetting(alwaysOnState.preventSleep)
+  syncLoginItem(alwaysOnState.autoStart)
+  syncWatchdogTask(alwaysOnState.watchdog)
+  refreshTrayMenu()
+  return getAlwaysOnStatus()
+}
+
+function showMainWindow() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+    return
+  }
+  if (localBaseUrl) {
+    createMainWindow(true).catch(() => {})
+  }
+}
+
+function refreshTrayMenu() {
+  if (!tray) return
+  const toggleItem = (label, key) => ({
+    label,
+    type: 'checkbox',
+    checked: Boolean(alwaysOnState[key]),
+    click: (menuItem) => {
+      const next = { ...alwaysOnState, [key]: Boolean(menuItem.checked) }
+      persistAlwaysOnToConfig(next)
+      applyAlwaysOnSettings(next)
+    }
+  })
+  const menu = Menu.buildFromTemplate([
+    { label: 'Mở cửa sổ SCALVIS', click: () => showMainWindow() },
+    { label: 'Ẩn xuống khay (chạy nền 24/7)', click: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide() } },
+    { type: 'separator' },
+    toggleItem('Ẩn khay khi bấm X', 'closeToTray'),
+    toggleItem('Chống Sleep (vẫn tắt màn hình)', 'preventSleep'),
+    toggleItem('Tự bật ẩn cùng Windows', 'autoStart'),
+    toggleItem('Watchdog tự bật lại (≤ 1 phút)', 'watchdog'),
+    { type: 'separator' },
+    {
+      label: 'Thoát hẳn SCALVIS',
+      click: () => {
+        writeManualQuitFlag()
+        isQuitting = true
+        shutdown()
+      }
+    }
+  ])
+  tray.setContextMenu(menu)
+}
+
+function createTray() {
+  if (tray) return tray
+  const winIco = path.join(__dirname, 'assets', 'scalably-hub.ico')
+  const pngIco = path.join(__dirname, 'public', 'icons', 'icon-32.png')
+  let img = nativeImage.createFromPath(process.platform === 'win32' && fs.existsSync(winIco) ? winIco : pngIco)
+  if (process.platform === 'darwin' && !img.isEmpty()) img = img.resize({ width: 18, height: 18 })
+  tray = new Tray(img)
+  tray.setToolTip('SCALVIS · Đang chạy nền 24/7 (Desktop + Mobile /m)')
+  tray.on('click', () => showMainWindow())
+  tray.on('double-click', () => showMainWindow())
+  refreshTrayMenu()
+  return tray
+}
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-      mainWindow.webContents.executeJavaScript('window.playScalvisPortal?.(950)').catch(() => {})
-    } else if (localBaseUrl) {
-      createMainWindow().catch(() => {})
-    }
+    showMainWindow()
+    mainWindow?.webContents.executeJavaScript('window.playScalvisPortal?.(950)').catch(() => {})
+  })
+
+  app.on('before-quit', () => {
+    isQuitting = true
   })
 
   const iconPng = () => nativeImage.createFromPath(path.join(__dirname, 'public', 'icons', 'icon-256.png'))
 
-  async function createMainWindow() {
+  async function createMainWindow(forceShow = false) {
+    const startHidden = !forceShow && (process.argv.includes('--hidden') || process.argv.includes('--tray'))
     mainWindow = new BrowserWindow({
       width: 1460,
       height: 920,
       minWidth: 380,
       minHeight: 560,
-      show: true,
+      show: !startHidden,
       title: 'SCALVIS',
       backgroundColor: '#F2F7FF',
       autoHideMenuBar: true,
@@ -45,7 +267,8 @@ if (!gotLock) {
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: true
+        sandbox: true,
+        backgroundThrottling: false
       }
     })
 
@@ -56,7 +279,7 @@ if (!gotLock) {
     })
 
     mainWindow.setMenuBarVisibility(false)
-    mainWindow.maximize()
+    if (!startHidden) mainWindow.maximize()
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
       if (
@@ -70,10 +293,35 @@ if (!gotLock) {
       return { action: 'allow' }
     })
 
-    // The hidden headless worker window would otherwise keep the app alive with no visible UI.
+    mainWindow.webContents.on('render-process-gone', () => {
+      if (!isQuitting && !shuttingDown && mainWindow && !mainWindow.isDestroyed()) {
+        setTimeout(() => {
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(`${localBaseUrl}/`).catch(() => {})
+        }, 800)
+      }
+    })
+
+    // Hide to System Tray on X when closeToTray is enabled so PC keeps serving /m 24/7.
+    mainWindow.on('close', (event) => {
+      if (!isQuitting && alwaysOnState.closeToTray) {
+        event.preventDefault()
+        mainWindow.hide()
+        if (!shownTrayTip && process.platform === 'win32' && tray) {
+          shownTrayTip = true
+          try {
+            tray.displayBalloon({
+              title: 'SCALVIS đang chạy ngầm 24/7',
+              content: 'Cổng điện thoại /m và các tác vụ nền vẫn hoạt động. Chuột phải icon khay để Thoát hẳn.'
+            })
+          } catch { }
+        }
+        return
+      }
+    })
+
     mainWindow.on('closed', () => {
       mainWindow = null
-      shutdown()
+      if (isQuitting || !alwaysOnState.closeToTray) shutdown()
     })
 
     const startPage = process.argv.includes('--settings') ? '#settings' : ''
@@ -83,6 +331,9 @@ if (!gotLock) {
   function shutdown() {
     if (shuttingDown) return
     shuttingDown = true
+    isQuitting = true
+    try { syncPowerSaveBlocker(false) } catch { }
+    try { tray?.destroy(); tray = null } catch { }
     try {
       headless.destroyHeadlessWorker()
       stopChildrenFn?.()
@@ -147,11 +398,14 @@ if (!gotLock) {
       try { fs.appendFileSync(logPath, `${new Date().toISOString()} spawn helper error ${err?.message || err}\n`) } catch { }
     })
     helper.unref()
+    isQuitting = true
     setTimeout(() => shutdown(), 900)
     return { ok: true, scriptPath }
   }
 
   app.whenReady().then(async () => {
+    clearManualQuitFlag()
+    alwaysOnState = readSavedAlwaysOn()
     if (process.platform === 'darwin') {
       if (app.dock) {
         const dockImg = nativeImage.createFromPath(path.join(__dirname, 'public', 'icons', 'icon-512.png'))
@@ -213,7 +467,9 @@ if (!gotLock) {
         saveVaultEntry: headless.saveVaultEntry,
         pingDiscordKeepAlive: headless.pingDiscordKeepAlive,
         startDiscordKeepAlive: headless.startDiscordKeepAlive,
-        stopDiscordKeepAlive: headless.stopDiscordKeepAlive
+        stopDiscordKeepAlive: headless.stopDiscordKeepAlive,
+        getAlwaysOnStatus,
+        applyAlwaysOnSettings
       },
       updateApp: installUpdate
     })
@@ -223,8 +479,12 @@ if (!gotLock) {
     httpServer = started.server
     localBaseUrl = started.url
 
+    createTray()
+    applyAlwaysOnSettings(alwaysOnState)
     await createMainWindow()
   })
 
-  app.on('window-all-closed', shutdown)
+  app.on('window-all-closed', () => {
+    if (isQuitting || !alwaysOnState.closeToTray) shutdown()
+  })
 }
