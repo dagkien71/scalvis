@@ -39,6 +39,7 @@
       "orchestrator.mjs",
       "workflow-guards.mjs",
       "discord-bot.mjs",
+      "web-push-notify.mjs",
       "public/**/*",
       "assets/scalably-hub.ico",
       "assets/scalvis.icns",
@@ -97,5 +98,8 @@
     "dmg": {
       "title": "SCALVIS ${version}"
     }
+  },
+  "dependencies": {
+    "web-push": "^4.0.0"
   }
 }

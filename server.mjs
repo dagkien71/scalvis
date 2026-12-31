@@ -26,6 +26,64 @@ import {
   verifyBotToken,
   messageAnchor
 } from './discord-bot.mjs'
+import { getPushStatus, savePushSubscription, removePushSubscription, sendWebPushToAll } from './web-push-notify.mjs'
+
+const AI_ROOM_PUSH_LABELS = {
+  lab: '🛠️ Xây App',
+  ba: '📋 SCALVIS BA',
+  dev: '💻 SCALVIS DEV',
+  qa: '🧪 SCALVIS QA',
+  ops: '🚀 SCALVIS OPS',
+  pm: '🧭 SCALVIS PM'
+}
+
+export function buildAiRoomPushPayload({ role = 'dev', ok = true, text = '', error = '', fromRole = '', headerLabel = '' } = {}) {
+  const roleKey = AI_ROOM_PUSH_LABELS[String(role || '').toLowerCase()] ? String(role).toLowerCase() : 'dev'
+  const roleUpper = roleKey.toUpperCase()
+  const roleLabel = AI_ROOM_PUSH_LABELS[roleKey]
+  const fromClean = String(fromRole || '').trim().toUpperCase()
+  const headerClean = String(headerLabel || '').trim()
+  const preview = String(text || '')
+    .split(/---DETAILS---/i)[0]
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140)
+  const errPreview = String(error || '').replace(/\s+/g, ' ').trim().slice(0, 140)
+  const title = fromClean
+    ? (ok ? `✅ ${fromClean} → ${roleUpper} đã xong` : `⚠️ ${fromClean} → ${roleUpper} gặp lỗi`)
+    : headerClean
+      ? (ok ? `✅ ${headerClean} đã xong` : `⚠️ ${headerClean} gặp lỗi`)
+      : (ok ? `${roleLabel} đã trả lời` : `⚠️ ${roleLabel} gặp lỗi`)
+  const body = ok
+    ? (preview || (fromClean ? `Tin nhắn gửi về phòng ${roleUpper} đã xử lý xong.` : `Mở phòng ${roleUpper} để xem kết quả.`))
+    : (errPreview || `Kiểm tra lại phòng ${roleUpper}.`)
+  const tag = fromClean
+    ? `inter-${fromClean.toLowerCase()}-${roleKey}`
+    : headerClean
+      ? `auto-${roleKey}`
+      : (roleKey === 'lab' ? 'lab-reply' : `room-${roleKey}`)
+  return {
+    kind: roleKey === 'lab' ? 'app_studio' : 'ai_room_reply',
+    title,
+    body,
+    tag,
+    url: `/m#chat?room=${roleKey}`
+  }
+}
+
+function fireWebPush(payload) {
+  try {
+    if (typeof onWebPushHook === 'function') {
+      void Promise.resolve(onWebPushHook(payload)).catch(() => { })
+    }
+    void sendWebPushToAll(activeDataDir, payload)
+  } catch { }
+}
+
+function notifyAiRoomDone(opts) {
+  fireWebPush(buildAiRoomPushPayload(opts))
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DEFAULT_CONFIG_PATH = path.join(__dirname, 'data', 'config.json')
@@ -67,12 +125,76 @@ const DEFAULT_PREVIEW_MEMBERSHIP_API = 'https://api-test-membership.scalably.com
 
 let activeDataDir = path.join(__dirname, 'data')
 let activeConfigPath = DEFAULT_CONFIG_PATH
+const PENDING_BUILD_NOTIFY_FILE = 'pending-build-notify.json'
+let activeBuildState = {
+  running: false,
+  phase: 'idle',
+  startedAt: '',
+  finishedAt: '',
+  installerName: '',
+  version: '',
+  error: '',
+  lastCompletedBuild: null
+}
+
+function pendingBuildNotifyPath() {
+  return path.join(activeDataDir, PENDING_BUILD_NOTIFY_FILE)
+}
+
+function getBuildStatusSnapshot() {
+  return { ok: true, ...activeBuildState }
+}
+
+function emitBuildStatus() {
+  broadcastSync('build_status', getBuildStatusSnapshot())
+}
+
+function writePendingBuildNotify({ id = '', installerName = '', version = '', mode = 'install_restart', startedAt = '' } = {}) {
+  try {
+    writeJsonAtomic(pendingBuildNotifyPath(), {
+      id: id || `build_${Date.now()}`,
+      installerName: String(installerName || ''),
+      version: String(version || ''),
+      mode,
+      startedAt: startedAt || new Date().toISOString(),
+      createdAt: new Date().toISOString()
+    })
+  } catch { }
+}
+
+function consumePendingBuildNotify() {
+  const file = pendingBuildNotifyPath()
+  if (!fs.existsSync(file)) return null
+  let raw = null
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch { }
+  try { fs.rmSync(file, { force: true }) } catch { }
+  if (!raw || typeof raw !== 'object') return null
+  const name = String(raw.installerName || '').trim()
+  const ver = String(raw.version || '').trim()
+  const finishedAt = new Date().toISOString()
+  return {
+    id: String(raw.id || `build_${Date.now()}`),
+    mode: String(raw.mode || 'install_restart'),
+    installerName: name,
+    version: ver,
+    finishedAt,
+    title: '✅ SCALVIS đã Build & Khởi động lại xong!',
+    body: name
+      ? `Đã cài xong ${name} và mở lại SCALVIS thành công.`
+      : `Phiên bản mới${ver ? ` (${ver})` : ''} đã cài đặt và sẵn sàng sử dụng.`
+  }
+}
 let openExternalHook = null
 let pickFolderHook = null
 let pickFileHook = null
 let headlessHooks = null
 let updateAppHook = null
 let prProviderHook = null
+let tailscaleExecHook = null
+let onWebPushHook = null
+let bypassQuotaPreflightHook = false
 const mdReadCache = new Map()
 const MD_CACHE_TTL_MS = 2 * 60 * 60 * 1000
 let actualBaseUrl = `http://${PUBLIC_HOST}:${DEFAULT_PORT}`
@@ -473,22 +595,175 @@ function isMobileSessionAuthorized(req) {
   return verifyMobileSessionToken(tok, readConfig())
 }
 
+let tailscaleStatusCache = { at: 0, port: 0, data: null }
+
+function resolveTailscaleBin() {
+  if (process.platform === 'win32') {
+    const winBin = 'C:\\Program Files\\Tailscale\\tailscale.exe'
+    if (fs.existsSync(winBin)) return winBin
+  }
+  return 'tailscale'
+}
+
+async function runTailscaleCmd(args, timeout = 3000) {
+  if (typeof tailscaleExecHook === 'function') {
+    return await tailscaleExecHook(args, { timeout })
+  }
+  if (process.env.SCALVIS_EMBEDDED === '1') {
+    return { code: 1, stdout: '', stderr: 'Tailscale disabled in test mode' }
+  }
+  return await execAsync(resolveTailscaleBin(), args, process.cwd(), { timeout })
+}
+
+function parseTailscaleServeJson(rawText, dnsName, port) {
+  try {
+    const parsed = JSON.parse(String(rawText || '{}'))
+    const web = parsed?.Web || {}
+    const targets = [`127.0.0.1:${port}`, `localhost:${port}`, `:${port}`]
+    for (const [hostPort, cfg] of Object.entries(web)) {
+      if (dnsName && !hostPort.toLowerCase().startsWith(dnsName.toLowerCase())) continue
+      const handlers = cfg?.Handlers || {}
+      for (const h of Object.values(handlers)) {
+        const proxy = String(h?.Proxy || '')
+        if (targets.some((t) => proxy.includes(t))) {
+          return { serveActive: true, proxyTarget: proxy }
+        }
+      }
+    }
+  } catch { }
+  return { serveActive: false, proxyTarget: '' }
+}
+
+async function inspectTailscaleServeStatus(port = activePort, { force = false } = {}) {
+  if (process.env.SCALVIS_EMBEDDED === '1' && typeof tailscaleExecHook !== 'function') {
+    return { available: false, dnsName: '', httpsUrl: '', serveActive: false, proxyTarget: '' }
+  }
+  const now = Date.now()
+  if (!force && tailscaleStatusCache.data && tailscaleStatusCache.port === port && (now - tailscaleStatusCache.at) < 15000) {
+    return tailscaleStatusCache.data
+  }
+  let dnsName = ''
+  try {
+    const st = await runTailscaleCmd(['status', '--json'], 2500)
+    if (st.code === 0 && st.stdout) {
+      const parsed = JSON.parse(st.stdout)
+      dnsName = String(parsed?.Self?.DNSName || '').replace(/\.+$/, '').trim()
+    }
+  } catch { }
+  let serveActive = false
+  let proxyTarget = ''
+  if (dnsName) {
+    try {
+      const sv = await runTailscaleCmd(['serve', 'status', '--json'], 2500)
+      if (sv.code === 0 && sv.stdout) {
+        const res = parseTailscaleServeJson(sv.stdout, dnsName, port)
+        serveActive = res.serveActive
+        proxyTarget = res.proxyTarget
+      }
+    } catch { }
+  }
+  const data = {
+    available: Boolean(dnsName),
+    dnsName,
+    httpsUrl: dnsName ? `https://${dnsName}/m` : '',
+    serveActive,
+    proxyTarget
+  }
+  tailscaleStatusCache = { at: now, port, data }
+  return data
+}
+
+async function runTailscaleServeCmd(args, timeout = 8000) {
+  if (typeof tailscaleExecHook === 'function') {
+    return await tailscaleExecHook(args, { timeout })
+  }
+  if (process.env.SCALVIS_EMBEDDED === '1') {
+    return { code: 1, stdout: '', stderr: 'Tailscale disabled in test mode' }
+  }
+  return await new Promise((resolve) => {
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const finish = (code) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      clearTimeout(promptTimer)
+      resolve({ code, stdout, stderr })
+    }
+    let promptTimer = null
+    const child = spawn(resolveTailscaleBin(), args, { cwd: process.cwd(), windowsHide: true })
+    const timer = setTimeout(() => {
+      try { child.kill() } catch { }
+      finish(1)
+    }, timeout)
+    const onChunk = (chunk, isErr) => {
+      const txt = String(chunk || '')
+      if (isErr) stderr += txt
+      else stdout += txt
+      if (!promptTimer && /https:\/\/login\.tailscale\.com\/\S+/i.test(`${stdout}\n${stderr}`)) {
+        promptTimer = setTimeout(() => {
+          try { child.kill() } catch { }
+          finish(1)
+        }, 350)
+      }
+    }
+    child.stdout?.on('data', (d) => onChunk(d, false))
+    child.stderr?.on('data', (d) => onChunk(d, true))
+    child.on('error', (err) => { stderr += err?.message || ''; finish(1) })
+    child.on('close', (code) => finish(typeof code === 'number' ? code : 1))
+  })
+}
+
+async function configureTailscaleHttpsServe(port = activePort, enabled = true) {
+  const args = enabled ? ['serve', '--bg', '--yes', `http://127.0.0.1:${port}`] : ['serve', 'reset']
+  const res = await runTailscaleServeCmd(args, 8000)
+  tailscaleStatusCache = { at: 0, port: 0, data: null }
+  const status = await inspectTailscaleServeStatus(port, { force: true })
+  const combined = `${res.stdout || ''}\n${res.stderr || ''}`.trim()
+  const enableMatch = combined.match(/https:\/\/login\.tailscale\.com\/[^\s)\]]+/i)
+  const needsEnable = Boolean(enableMatch) || /serve is not enabled|https.*not enabled|enable https/i.test(combined)
+  const ok = enabled ? (res.code === 0 && status.serveActive) : res.code === 0
+  return {
+    ok,
+    ...status,
+    needsTailnetHttpsEnable: needsEnable,
+    enableUrl: enableMatch ? enableMatch[0] : '',
+    output: combined,
+    error: ok ? '' : (combined || 'Không bật được Tailscale HTTPS Serve.')
+  }
+}
+
 function publicRemoteAccess(cfg) {
   const ra = cfg?.remoteAccess || {}
   const net = listRemoteAccessUrls(activePort)
+  const ts = tailscaleStatusCache.port === activePort ? tailscaleStatusCache.data : null
   return {
     enabled: Boolean(ra.enabled),
     hasPin: Boolean(ra.pinHash),
     bindHost: String(ra.bindHost || '0.0.0.0'),
     port: activePort,
+    tailscaleAvailable: Boolean(ts?.available),
+    tailscaleDnsName: ts?.dnsName || '',
+    tailscaleHttpsUrl: ts?.httpsUrl || '',
+    tailscaleServeActive: Boolean(ts?.serveActive),
     ...net
   }
+}
+
+function isTailscaleDnsHost(hostHeader) {
+  const h = String(hostHeader || '').toLowerCase().trim()
+  return /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net(?::443)?$/.test(h)
 }
 
 function isAllowedHost(hostHeader, req = null) {
   const h = String(hostHeader || '').toLowerCase()
   if (h === `127.0.0.1:${activePort}` || h === `localhost:${activePort}`) {
     if (req && (!isSocketLoopback(req) || req.headers?.['x-forwarded-for'] || req.headers?.forwarded)) {
+      const fwdHost = String(req.headers?.['x-forwarded-host'] || '').split(',')[0].trim()
+      if (isRemoteAccessEnabled() && isSocketLoopback(req) && isTailscaleDnsHost(fwdHost)) {
+        return true
+      }
       return false
     }
     return true
@@ -496,6 +771,7 @@ function isAllowedHost(hostHeader, req = null) {
   if (isRemoteAccessEnabled()) {
     const portSuffix = `:${activePort}`
     if (h.endsWith(portSuffix) && isPrivateOrTailscaleHost(h)) return true
+    if (isTailscaleDnsHost(h)) return true
   }
   return false
 }
@@ -513,6 +789,9 @@ function isAllowedOrigin(origin, req = null) {
     try {
       const u = new URL(o)
       if ((u.protocol === 'http:' || u.protocol === 'https:') && String(u.port || '') === String(activePort) && isPrivateOrTailscaleHost(u.hostname)) {
+        return true
+      }
+      if (u.protocol === 'https:' && (u.port === '' || u.port === '443') && isTailscaleDnsHost(u.hostname)) {
         return true
       }
     } catch { return false }
@@ -969,6 +1248,7 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     acceptanceCriteria: Array.isArray(task?.acceptanceCriteria) ? task.acceptanceCriteria.map(String).filter(Boolean) : [],
     targetFiles: Array.isArray(task?.targetFiles) ? task.targetFiles.map(String).filter(Boolean) : [],
     figmaUrl: String(task?.figmaUrl || ''),
+    figmaFrameName: String(task?.figmaFrameName || ''),
     discordUrl: String(task?.discordUrl || '').trim(),
     screenshotFile: mainShot.file,
     screenshotUrl: mainShot.url,
@@ -1618,6 +1898,15 @@ async function handleDeployWatchAndNotify(req, res) {
     }
   }
 
+  if (targets.length) {
+    fireWebPush({
+      kind: 'task_shipped',
+      title: `🚀 Đã đẩy Staging xong (${targets.length} task)`,
+      body: `${targets.map((t) => t.code).join(', ')}${reactedCount ? ` · Đã thả 😇 ${reactedCount}/${targets.length}` : ''}`,
+      tag: 'deploy-done',
+      url: '/m#tasks'
+    })
+  }
   send('done', { ok: true, buildId: detectedBuildId, reactedCount, total: targets.length, tokensUsed: 0, details, store: readTasksStore() })
   res.end()
 }
@@ -1792,6 +2081,15 @@ export async function recoverPendingTasks(options = {}) {
     }
   }
 
+  if (recoveredCount > 0) {
+    fireWebPush({
+      kind: 'task_shipped',
+      title: `✅ Hoàn thành & đã báo Discord (${recoveredCount} task)`,
+      body: details.filter((d) => d.ok).map((d) => d.code).join(', '),
+      tag: 'recover-done',
+      url: '/m#tasks'
+    })
+  }
   return {
     ok: true,
     checked: targets.length,
@@ -2054,6 +2352,7 @@ async function getEngineUsage(engine, config, opts) {
 
 // Only consults a warm cache so a run is never delayed by a usage query; refreshes in the background otherwise.
 function preflightModelQuota(config, model) {
+  if (bypassQuotaPreflightHook) return { ok: true }
   const engine = normalizeEngine(config.agentEngine)
   if (engine === 'opencode' || engine === 'codex') return { ok: true }
   if (engine === 'cursor') {
@@ -3880,6 +4179,7 @@ const RESPONSE_FORMAT_RULE = [
   '1. ABOVE `---DETAILS---` (for Kiên — 5-second scan):',
   '   - Lead with 1 concise outcome line (what is done, passed, failed, or blocked) + 2–5 short bullets or a compact table.',
   '   - ALWAYS format URLs as short clickable Markdown links: `[Staging](https://...)`, `[Localhost](http://...)`, `[PR #123](https://...)`, `[Discord](https://...)`, `[Figma](https://...)` — NEVER paste long raw URLs.',
+  '   - **NEVER SEND LONG FILE LINKS OR DUMPS:** NEVER paste `file:///...` links, long local machine paths (`C:\\Users\\...` or `/Users/...`), or full file contents/logs above `---DETAILS---`. Cite files briefly by filename + line only (e.g. `` `electron-headless.cjs` (L240–320) ``).',
   '   - Keep links to finished/testable pages (`[Staging](...)`) clearly visible and easy to click.',
   '   - **STRICTLY NO TECHNICAL NOISE ABOVE `---DETAILS---`:** NEVER put commit SHAs (e.g. `cc0cda00a`, `5e5478c5e`), `buildId=...`, internal JSON flags (`alreadyReacted: true`, `queued: true`, `qaVerdict="pass"`, `stagingVerified=true`, `progress=100`), raw logs, or long command outputs in the main summary!',
   '   - **NO EMOJI SPAM:** Do NOT decorate bullets/headings with random mixed emojis. At most 1 plain status word/marker on the first line (e.g. `XONG:`, `FAIL:`, `CHỜ:`).',
@@ -3954,6 +4254,7 @@ async function executeHeadlessRoleTurn({ role = 'dev', prompt = '', headerLabel 
         writeTasksStore(store)
         broadcastSync('tasks', store)
       }
+      notifyAiRoomDone({ role: 'qa', ok: false, headerLabel: headerLabel || 'Auto QA', error: pre.failureSummary })
       return { ok: false, action: 'short_circuited_precheck', role: 'qa', taskId: targetTaskId, tokensUsed: 0, error: pre.failureSummary }
     }
   }
@@ -4062,6 +4363,7 @@ async function executeHeadlessRoleTurn({ role = 'dev', prompt = '', headerLabel 
 
   broadcastSync('chat_history', { role: roleKey, origin: 'backend_auto', savedAt })
   broadcastSync('tasks', readTasksStore())
+  notifyAiRoomDone({ role: roleKey, ok, text: replyText, error: errReason, headerLabel })
   return {
     ok,
     action: ok ? 'dispatched' : 'failed',
@@ -4467,6 +4769,8 @@ async function handleInterAgentMessage(req, res) {
       } catch { }
     }
 
+    const interSavedAt = new Date().toISOString()
+    broadcastSync('chat_history', { role: toRoleKey, origin: 'inter_agent', savedAt: interSavedAt })
     broadcastDiscord('inter_agent', {
       fromRole,
       toRole,
@@ -4475,8 +4779,9 @@ async function handleInterAgentMessage(req, res) {
       ok,
       error: ok ? '' : errReason,
       conversationId: nextConvId,
-      at: new Date().toISOString()
+      at: interSavedAt
     })
+    notifyAiRoomDone({ role: toRoleKey, ok, text: replyText, error: errReason, fromRole })
 
     // If an async task from PM/another agent still failed/stopped mid-way, alert the sender tab immediately.
     if (!ok && isAsyncDispatch && fromRole !== toRole) {
@@ -5103,7 +5408,8 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
     '5. PARALLEL DISPATCH: Use `async=$true` in `POST /api/agents/message` when delegating independent work so you never hit HTTP 5-min timeouts.',
     '6. HOTFIX & PR GATE: Group standalone ad-hoc Discord bugs into `featureCode="HOTFIX"` (separate `fix/hotfix-...` branch). NEVER merge or open PR to `main` unless the user explicitly approves.',
     '7. FINAL ANSWER ONLY: Do NOT narrate "I will now do X...". Present ONLY the clean result (compact Markdown table or 2–5 short bullets).',
-    '8. DISCORD SNAPSHOT REVIEW (0 TOKENS, READ-ONLY): When asked to capture/show Discord screenshots of recent or finished tasks for review, ALWAYS call `POST /api/tasks/capture-discord-snapshots` directly (pass `{ limit: 8 }` or `{ codes: [...] }`). It captures crisp 0-token PNGs and updates ONLY `discordShotFile` without touching task status or triggering DEV/QA. Always include clickable `discordUrl` links in review summaries.'
+    '8. DISCORD SNAPSHOT REVIEW (0 TOKENS, READ-ONLY): When asked to capture/show Discord screenshots of recent or finished tasks for review, ALWAYS call `POST /api/tasks/capture-discord-snapshots` directly (pass `{ limit: 8 }` or `{ codes: [...] }`). It captures crisp 0-token PNGs and updates ONLY `discordShotFile` without touching task status or triggering DEV/QA. Always include clickable `discordUrl` links in review summaries.',
+    '9. FIGMA SNAPSHOT AUDIT (READ-ONLY TEST): When asked to test-capture Figma screenshots across features or verify whether Figma captures the right screen, ALWAYS call `POST /api/tasks/capture-figma-snapshots` (pass `{ limit: 6, save: false }` or `{ codes: [...] }`). Compare each returned `frameName` & `nodeType` against the task title/feature, and embed `![<code/frameName>](<shotUrl>)` + clickable `figmaUrl` links in your answer.'
   ].join('\n')
 
   const isWin = process.platform === 'win32'
@@ -5116,6 +5422,9 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
     isWin
       ? `- Capture Discord message card PNGs (0 tokens, read-only on task status): $p = @{ limit=8 } | ConvertTo-Json; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/tasks/capture-discord-snapshots' ${authHeader} -ContentType 'application/json' -Body $p`
       : `- Capture Discord message card PNGs (0 tokens, read-only on task status): curl -sS -X POST '${actualBaseUrl}/api/tasks/capture-discord-snapshots' ${curlAuth} -H 'Content-Type: application/json' -d '{"limit":8}'`,
+    isWin
+      ? `- Audit/Test Figma screenshots across features (read-only, returns frameName + shotUrl): $p = @{ limit=6; save=$false } | ConvertTo-Json; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/tasks/capture-figma-snapshots' ${authHeader} -ContentType 'application/json' -Body $p`
+      : `- Audit/Test Figma screenshots across features (read-only, returns frameName + shotUrl): curl -sS -X POST '${actualBaseUrl}/api/tasks/capture-figma-snapshots' ${curlAuth} -H 'Content-Type: application/json' -d '{"limit":6,"save":false}'`,
     isWin
       ? `- Executive snapshot: Invoke-RestMethod -Method Get -Uri '${actualBaseUrl}/api/pm/snapshot' ${authHeader}`
       : `- Executive snapshot: curl -sS '${actualBaseUrl}/api/pm/snapshot' ${curlAuth}`,
@@ -5176,7 +5485,8 @@ function buildLabPrompt(cfg, rawPrompt, conversationId = '', selfSourceDir = '',
     '2. NEVER touch live user data files (tasks.json, config.json, escalations.json, knowledge.json). For tests, ALWAYS use temporary isolated userDataDir.',
     '3. Keep edits minimal and clean, preserve unrelated code/comments, validate inline <script> syntax in public/m/index.html & public/index.html with vm.Script, and run npm test in ' + selfSourceDir + ' after code changes.',
     '4. Do NOT run installer builds or kill the running SCALVIS app unless the user explicitly asks you to build/relaunch.',
-    '5. Reply concisely in Vietnamese: clearly mention whether they can tap "Tải lại UI" right away (if public/m/* changed) or "Build App" (if server.mjs changed).'
+    '5. Reply concisely in Vietnamese: clearly mention whether they can tap "Tải lại UI" right away (if public/m/* changed) or "Build App" (if server.mjs changed).',
+    '6. Keep chat clean on mobile & desktop: NEVER output `file:///...` markdown links, full `C:\\Users\\...` / `/Users/...` paths, or long file/log dumps in replies — refer to files only by short name (e.g. `public/m/index.html`, `electron-headless.cjs:L240-320`) and put technical details below `---DETAILS---`.'
   ]
   return [
     UNTRUSTED_RULE,
@@ -5303,6 +5613,7 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
     }
     const send = initSse(res)
     send('log', { stream: 'stderr', text: `⛔ [QA Precheck Short-Circuit · 0 token] Phát hiện lỗi compile/unit test — trả thẳng về DEV:\n${qaPrecheck.failureSummary}` })
+    notifyAiRoomDone({ role: 'qa', ok: false, error: qaPrecheck.failureSummary })
     send('done', { ok: false, shortCircuited: true, tokensUsed: 0, error: qaPrecheck.failureSummary })
     res.end()
     return
@@ -5468,6 +5779,11 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
         } catch { }
       }
       markRoleRunEnd(role, runId)
+      if (!abortedMidRun) {
+        const turnOk = code === 0 && !quota && !timedOut
+        const turnErr = quota ? quota.message : (timedOut ? `Hết thời gian chờ (${Math.round(timeoutMs / 60000)} phút)` : streamError)
+        notifyAiRoomDone({ role, ok: turnOk, text: fullResponseText, error: turnErr })
+      }
       if (!clientClosed) {
         send('done', {
           ok: code === 0 && !quota,
@@ -5834,16 +6150,21 @@ async function handleTasksDecompose(req, res) {
               (item.needsScreenshot === true && !explicitlyNonUi) ||
               (!explicitlyNonUi && /\b(ui|screen|page|modal|drawer|tab|card|table|form|button|layout)\b|giao diện|màn hình|bảng|nút/i.test(combinedTxt))
 
-        const itemFigma = isUiTask ? String(item.figmaUrl || effectiveFigma || '').trim() : ''
+        const specLevelFigma = figmaUrl || (discoveredFigmas.length === 1 ? discoveredFigmas[0] : '')
+        const hasSpecificNode = /node-id=/i.test(specLevelFigma)
+        const itemFigma = isUiTask ? String(item.figmaUrl || (hasSpecificNode ? specLevelFigma : '') || '').trim() : ''
         let screenshotFile = ''
+        let figmaFrameName = ''
 
         if (isUiTask && itemFigma && item.needsScreenshot !== false && i < 8 && !overviewSkippedUrls.has(itemFigma)) {
           const shotName = `${taskId}-${Date.now()}.png`
           const shotPath = path.join(shotsDir, shotName)
           const cachedShot = capturedFigmaCache.get(itemFigma)
-          if (cachedShot && fs.existsSync(cachedShot)) {
-            fs.copyFileSync(cachedShot, shotPath)
+          if (cachedShot && fs.existsSync(cachedShot.path || cachedShot)) {
+            const cachedPath = cachedShot.path || cachedShot
+            fs.copyFileSync(cachedPath, shotPath)
             screenshotFile = shotName
+            figmaFrameName = cachedShot.frameName || ''
           } else {
             send('step', { label: `Headless Figma capture ${code}...` })
             const cap = await headlessHooks
@@ -5851,10 +6172,11 @@ async function handleTasksDecompose(req, res) {
               .catch(() => null)
             if (cap?.ok && fs.existsSync(shotPath) && fs.statSync(shotPath).size > 0) {
               screenshotFile = shotName
-              capturedFigmaCache.set(itemFigma, shotPath)
+              figmaFrameName = cap.frameName || ''
+              capturedFigmaCache.set(itemFigma, { path: shotPath, frameName: figmaFrameName })
             } else if (cap?.isOverview) {
               overviewSkippedUrls.add(itemFigma)
-              send('log', { text: `${code}: Bỏ qua link Figma toàn cảnh (${cap.zoomPct}% zoom) vì chưa có node-id màn hình cụ thể.` })
+              send('log', { text: `${code}: Bỏ qua link Figma toàn cảnh (${cap.zoomPct ? `${cap.zoomPct}% zoom` : (cap.frameName || cap.nodeType || 'overview')}) vì chưa có node-id màn hình cụ thể.` })
             } else if (cap?.needsLogin) {
               send('log', { text: 'Figma sign-in required in Accounts to capture screenshots.' })
             }
@@ -5873,6 +6195,7 @@ async function handleTasksDecompose(req, res) {
           acceptanceCriteria: Array.isArray(item.acceptanceCriteria) ? item.acceptanceCriteria : [],
           targetFiles: Array.isArray(item.targetFiles) ? item.targetFiles : [],
           figmaUrl: itemFigma,
+          figmaFrameName,
           screenshotFile
         })
       }
@@ -6104,6 +6427,166 @@ function scheduleDiscordSnapshotInBackground(taskId, { force = false } = {}) {
   })
 }
 
+async function captureTasksFigmaSnapshots({ limit = 6, codes = [], status = 'all', save = false, skipOverview = true } = {}) {
+  if (!headlessHooks?.captureFigma) {
+    return { ok: false, supported: false, error: 'Chụp Figma cần chạy trong SCALVIS Desktop App (.exe / Electron).' }
+  }
+  const store = readTasksStore()
+  const codeSet = new Set(Array.isArray(codes) ? codes.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean) : [])
+  const statusFilter = String(status || 'all').toLowerCase()
+  const sorted = (store.tasks || [])
+    .filter((t) => {
+      if (codeSet.size > 0) return codeSet.has(String(t.code || '').toUpperCase()) || codeSet.has(String(t.id || '').toUpperCase())
+      if (statusFilter !== 'all' && String(t.status || '').toLowerCase() !== statusFilter) return false
+      return Boolean(String(t.figmaUrl || '').trim())
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.assignedAt || a.createdAt || 0).getTime() || 0
+      const tb = new Date(b.assignedAt || b.createdAt || 0).getTime() || 0
+      if (tb !== ta) return tb - ta
+      const na = Number(String(a.code || '').match(/(\d+)$/)?.[1] || 0)
+      const nb = Number(String(b.code || '').match(/(\d+)$/)?.[1] || 0)
+      return nb - na
+    })
+
+  let candidates = sorted
+  if (codeSet.size === 0) {
+    const maxN = Math.max(1, Math.min(15, Number(limit) || 6))
+    // Round-robin across distinct features first so test covers multiple features
+    const byFeature = new Map()
+    for (const t of sorted) {
+      const fk = String(t.featureCode || 'OTHER').trim().toUpperCase() || 'OTHER'
+      if (!byFeature.has(fk)) byFeature.set(fk, [])
+      byFeature.get(fk).push(t)
+    }
+    const picked = []
+    let round = 0
+    while (picked.length < maxN) {
+      let added = false
+      for (const list of byFeature.values()) {
+        if (round < list.length) {
+          picked.push(list[round])
+          added = true
+          if (picked.length >= maxN) break
+        }
+      }
+      if (!added) break
+      round++
+    }
+    candidates = picked
+  }
+
+  const shotsDir = getTaskShotsDir()
+  fs.mkdirSync(shotsDir, { recursive: true })
+  const captured = []
+  const skipped = []
+  const failed = []
+  const batchCache = new Map()
+  let storeChanged = false
+  let uncachedCount = 0
+
+  const normKeyFor = (u) => {
+    const m = String(u || '').match(/figma\.com\/(?:design|file)\/([a-zA-Z0-9]+)(?:\/branch\/([a-zA-Z0-9]+))?/i)
+    if (!m) return String(u || '').trim()
+    let nid = ''
+    try { nid = (new URL(String(u))).searchParams.get('node-id') || '' } catch {}
+    return `${m[2] || m[1]}:${decodeURIComponent(nid).replace(/-/g, ':')}`
+  }
+
+  for (const t of candidates) {
+    const figmaUrl = String(t.figmaUrl || '').trim()
+    if (!figmaUrl) {
+      skipped.push({ code: t.code, id: t.id, title: t.title, featureCode: t.featureCode || '', figmaUrl: '', reason: 'no_figma_url' })
+      continue
+    }
+    const fileName = `${save ? t.id : `figtest-${t.id}`}-${Date.now()}.png`
+    const outPath = path.join(shotsDir, fileName)
+    const cacheKey = normKeyFor(figmaUrl)
+    let cap = null
+    const cached = batchCache.get(cacheKey)
+    if (cached) {
+      if (cached.ok && cached.outPath && fs.existsSync(cached.outPath)) {
+        fs.copyFileSync(cached.outPath, outPath)
+        cap = { ...cached, outPath }
+      } else {
+        cap = cached
+      }
+    } else {
+      if (uncachedCount > 0) await new Promise((r) => setTimeout(r, 350))
+      uncachedCount++
+      cap = await headlessHooks.captureFigma({ url: figmaUrl, outPath, zoom: true, skipOverview: Boolean(skipOverview) }).catch((e) => ({ ok: false, error: e.message }))
+      if (cap) batchCache.set(cacheKey, { ...cap, outPath: cap.ok ? outPath : '' })
+    }
+    if (cap?.ok && fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+      const shotUrl = `/api/tasks/shots/${encodeURIComponent(fileName)}`
+      captured.push({
+        code: t.code,
+        id: t.id,
+        title: t.title,
+        featureCode: t.featureCode || '',
+        status: t.status,
+        figmaUrl,
+        via: cap.via || 'headless',
+        ...(cap.scale ? { scale: cap.scale } : {}),
+        ...(cap.apiError ? { apiError: cap.apiError } : {}),
+        frameName: cap.frameName || '',
+        fileName: cap.fileName || '',
+        nodeType: cap.nodeType || '',
+        nodeId: cap.nodeId || '',
+        shotUrl,
+        shotAbsolutePath: outPath
+      })
+      if (save) {
+        const idx = store.tasks.findIndex((x) => x.id === t.id)
+        if (idx >= 0) {
+          store.tasks[idx] = {
+            ...store.tasks[idx],
+            screenshotFile: fileName,
+            ...(cap.frameName ? { figmaFrameName: cap.frameName } : {}),
+            updatedAt: new Date().toISOString()
+          }
+          storeChanged = true
+        }
+      }
+    } else if (cap?.isOverview) {
+      skipped.push({
+        code: t.code,
+        id: t.id,
+        title: t.title,
+        featureCode: t.featureCode || '',
+        figmaUrl,
+        isOverview: true,
+        frameName: cap.frameName || '',
+        nodeType: cap.nodeType || '',
+        reason: cap.error || 'overview_node'
+      })
+    } else {
+      failed.push({
+        code: t.code,
+        id: t.id,
+        title: t.title,
+        featureCode: t.featureCode || '',
+        figmaUrl,
+        ...(cap?.apiError ? { apiError: cap.apiError } : {}),
+        error: cap?.error || 'Capture failed',
+        needsLogin: Boolean(cap?.needsLogin)
+      })
+    }
+  }
+  if (storeChanged) writeTasksStore(store)
+  return {
+    ok: failed.every((f) => !f.needsLogin),
+    total: candidates.length,
+    capturedCount: captured.length,
+    skippedCount: skipped.length,
+    failedCount: failed.length,
+    captured,
+    skipped,
+    failed,
+    ...(storeChanged ? { store: readTasksStore() } : {})
+  }
+}
+
 async function handleTaskCaptureFigma(req, res, taskId) {
   const body = await readBody(req)
   const config = readConfig()
@@ -6113,9 +6596,9 @@ async function handleTaskCaptureFigma(req, res, taskId) {
     return sendJson(res, 404, { error: 'Task not found' })
   }
   const task = store.tasks[idx]
-  const targetFigma = String(body.figmaUrl || task.figmaUrl || store.figmaUrl || config.figmaLinks?.[0]?.url || '').trim()
+  const targetFigma = String(body.figmaUrl || task.figmaUrl || store.figmaUrl || (body.allowDefaultLink ? config.figmaLinks?.[0]?.url : '') || '').trim()
   if (!targetFigma) {
-    return sendJson(res, 400, { error: 'No Figma URL available for this task.' })
+    return sendJson(res, 400, { error: 'Task này chưa có Figma URL riêng — hãy dán link Figma cần chụp.' })
   }
 
   const agyExe = resolveAgyExe(config.agyExePath)
@@ -6147,16 +6630,33 @@ async function handleTaskCaptureFigma(req, res, taskId) {
 
   if (headlessHooks?.captureFigma) {
     try {
-      const cap = await headlessHooks.captureFigma({ url: targetFigma, outPath, zoom: true })
+      const cap = await headlessHooks.captureFigma({ url: targetFigma, outPath, zoom: true, skipOverview: Boolean(body.skipOverview) })
       if (cap?.ok && fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
-        store.tasks[idx] = { ...task, figmaUrl: targetFigma, screenshotFile: outName, updatedAt: new Date().toISOString() }
+        store.tasks[idx] = {
+          ...task,
+          figmaUrl: targetFigma,
+          ...(cap.frameName ? { figmaFrameName: cap.frameName } : {}),
+          screenshotFile: outName,
+          updatedAt: new Date().toISOString()
+        }
         const saved = writeTasksStore(store)
         const updatedTask = saved.tasks.find((t) => t.id === taskId)
-        send('done', { ok: true, task: updatedTask, store: saved })
+        send('done', {
+          ok: true,
+          via: cap.via || 'headless',
+          ...(cap.scale ? { scale: cap.scale } : {}),
+          ...(cap.apiError ? { apiError: cap.apiError } : {}),
+          frameName: cap.frameName || '',
+          nodeType: cap.nodeType || '',
+          nodeId: cap.nodeId || '',
+          shotUrl: `/api/tasks/shots/${encodeURIComponent(outName)}`,
+          task: updatedTask,
+          store: saved
+        })
         res.end()
         return
       }
-      send('done', { ok: false, needsLogin: Boolean(cap?.needsLogin), error: cap?.error || 'Headless Figma capture failed.' })
+      send('done', { ok: false, isOverview: Boolean(cap?.isOverview), needsLogin: Boolean(cap?.needsLogin), ...(cap?.apiError ? { apiError: cap.apiError } : {}), error: cap?.error || 'Headless Figma capture failed.' })
       res.end()
       return
     } catch (err) {
@@ -6656,14 +7156,13 @@ const server = http.createServer(async (req, res) => {
       const cfg = readConfig()
       const ra = cfg?.remoteAccess || {}
       const authed = isLocalHostReq || isMobileSessionAuthorized(req) || tokenMatches(req.headers[TOKEN_HEADER])
+      void inspectTailscaleServeStatus(activePort)
       return sendJson(res, 200, {
         ok: true,
         local: isLocalHostReq,
-        enabled: Boolean(ra.enabled),
-        hasPin: Boolean(ra.pinHash),
+        ...publicRemoteAccess(cfg),
         authenticated: authed,
-        needsPin: !isLocalHostReq && Boolean(ra.pinHash) && !isMobileSessionAuthorized(req),
-        ...listRemoteAccessUrls(activePort)
+        needsPin: !isLocalHostReq && Boolean(ra.pinHash) && !isMobileSessionAuthorized(req)
       })
     }
 
@@ -6698,7 +7197,21 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/api/mobile/pairing') {
+      await inspectTailscaleServeStatus(activePort)
       return sendJson(res, 200, { ok: true, ...publicRemoteAccess(readConfig()) })
+    }
+
+    if (req.method === 'POST' && pathname === '/api/mobile/tailscale-https') {
+      const body = await readBody(req)
+      const enable = body?.enabled !== false
+      if (enable) {
+        const curCfg = ensureRemoteAccessSecrets(readConfig())
+        if (!curCfg.remoteAccess?.enabled) {
+          writeConfig({ ...curCfg, remoteAccess: { ...curCfg.remoteAccess, enabled: true } })
+        }
+      }
+      const result = await configureTailscaleHttpsServe(activePort, enable)
+      return sendJson(res, result.ok ? 200 : 400, { ...result, ...publicRemoteAccess(readConfig()) })
     }
 
     if (req.method === 'POST' && pathname === '/api/mobile/setup') {
@@ -6728,8 +7241,39 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, publicConfig(readConfig()))
     }
 
+    if (req.method === 'GET' && pathname === '/api/push/vapid-key') {
+      return sendJson(res, 200, getPushStatus(activeDataDir))
+    }
+
+    if (req.method === 'POST' && pathname === '/api/push/subscribe') {
+      const body = await readBody(req)
+      const out = savePushSubscription(activeDataDir, body?.subscription || body, { userAgent: req.headers['user-agent'] })
+      return sendJson(res, out.ok ? 200 : 400, out)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/push/unsubscribe') {
+      const body = await readBody(req)
+      const out = removePushSubscription(activeDataDir, body?.endpoint)
+      return sendJson(res, 200, out)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/push/test') {
+      const out = await sendWebPushToAll(activeDataDir, {
+        kind: 'test',
+        title: '🔔 SCALVIS Push hoạt động!',
+        body: 'Thông báo đẩy từ SCALVIS đã kết nối thành công với điện thoại của bạn.',
+        tag: 'scalvis-test',
+        url: '/m'
+      })
+      return sendJson(res, 200, out)
+    }
+
     if (req.method === 'GET' && pathname === '/api/app/source-update-status') {
       return sendJson(res, 200, inspectSelfSourceStatus(readConfig()))
+    }
+
+    if (req.method === 'GET' && pathname === '/api/app/build-status') {
+      return sendJson(res, 200, getBuildStatusSnapshot())
     }
 
     if (req.method === 'POST' && pathname === '/api/app/self-build') {
@@ -6750,6 +7294,17 @@ const server = http.createServer(async (req, res) => {
       const distScript = process.platform === 'darwin' ? 'dist:mac' : 'dist:win'
       let pkgVersion = '1.0.2'
       try { pkgVersion = JSON.parse(fs.readFileSync(path.join(sourceDir, 'package.json'), 'utf8')).version || pkgVersion } catch { }
+      activeBuildState = {
+        ...activeBuildState,
+        running: true,
+        phase: 'building',
+        startedAt: new Date().toISOString(),
+        finishedAt: '',
+        installerName: '',
+        version: pkgVersion,
+        error: ''
+      }
+      emitBuildStatus()
       const child = spawn(npmBin, ['run', distScript], {
         cwd: sourceDir,
         env,
@@ -6759,12 +7314,36 @@ const server = http.createServer(async (req, res) => {
       child.stdout?.on('data', (chunk) => send('log', { text: String(chunk) }))
       child.stderr?.on('data', (chunk) => send('log', { text: String(chunk) }))
       child.on('error', (err) => {
+        activeBuildState = {
+          ...activeBuildState,
+          running: false,
+          phase: 'error',
+          finishedAt: new Date().toISOString(),
+          error: err.message
+        }
+        emitBuildStatus()
         send('done', { ok: false, error: err.message })
         res.end()
       })
       child.on('close', (code) => {
         if (code !== 0) {
-          send('done', { ok: false, error: `npm run ${distScript} thoát với mã ${code}` })
+          const errMsg = `npm run ${distScript} thoát với mã ${code}`
+          activeBuildState = {
+            ...activeBuildState,
+            running: false,
+            phase: 'error',
+            finishedAt: new Date().toISOString(),
+            error: errMsg
+          }
+          emitBuildStatus()
+          fireWebPush({
+            kind: 'app_build',
+            title: '❌ Build App thất bại',
+            body: errMsg,
+            tag: 'app-build',
+            url: '/m#chat?room=lab'
+          })
+          send('done', { ok: false, error: errMsg })
           res.end()
           return
         }
@@ -6772,20 +7351,107 @@ const server = http.createServer(async (req, res) => {
           ? path.join(sourceDir, 'dist', `SCALVIS-${pkgVersion}-${process.arch}.dmg`)
           : path.join(sourceDir, 'dist', `SCALVIS-Setup-${pkgVersion}.exe`)
         if (!fs.existsSync(setupExe)) {
-          send('done', { ok: false, error: `Build xong nhưng không thấy ${path.relative(sourceDir, setupExe)}` })
+          const errMsg = `Build xong nhưng không thấy ${path.relative(sourceDir, setupExe)}`
+          activeBuildState = {
+            ...activeBuildState,
+            running: false,
+            phase: 'error',
+            finishedAt: new Date().toISOString(),
+            error: errMsg
+          }
+          emitBuildStatus()
+          fireWebPush({
+            kind: 'app_build',
+            title: '❌ Build App lỗi',
+            body: errMsg,
+            tag: 'app-build',
+            url: '/m#chat?room=lab'
+          })
+          send('done', { ok: false, error: errMsg })
           res.end()
           return
+        }
+        const buildId = `build_${Date.now()}`
+        const setupName = path.basename(setupExe)
+        if (installAndRestart) {
+          writePendingBuildNotify({
+            id: buildId,
+            installerName: setupName,
+            version: pkgVersion,
+            mode: 'install_restart',
+            startedAt: activeBuildState.startedAt
+          })
+          activeBuildState = {
+            ...activeBuildState,
+            running: true,
+            phase: 'installing',
+            installerName: setupName,
+            version: pkgVersion,
+            error: ''
+          }
+          emitBuildStatus()
+          fireWebPush({
+            kind: 'app_build',
+            title: '📦 Đã Build xong — Đang cài bản mới',
+            body: `Đang tự động cài ${setupName} và khởi động lại SCALVIS...`,
+            tag: 'app-build',
+            url: '/m#chat?room=lab'
+          })
+        } else {
+          const completed = {
+            id: buildId,
+            mode: 'build_only',
+            installerName: setupName,
+            version: pkgVersion,
+            finishedAt: new Date().toISOString(),
+            title: '✅ Build App đã xong!',
+            body: `Đã tạo xong ${setupName}`
+          }
+          activeBuildState = {
+            running: false,
+            phase: 'done',
+            startedAt: activeBuildState.startedAt,
+            finishedAt: completed.finishedAt,
+            installerName: setupName,
+            version: pkgVersion,
+            error: '',
+            lastCompletedBuild: completed
+          }
+          emitBuildStatus()
+          fireWebPush({
+            kind: 'app_build',
+            title: completed.title,
+            body: completed.body,
+            tag: 'app-build-ready',
+            url: '/m#chat?room=lab'
+          })
         }
         if (installAndRestart && process.platform === 'win32') {
           send('log', { text: '\nBuild thành công! Đang tự động cài đặt bản mới và khởi động lại SCALVIS...\n' })
           send('done', { ok: true, installing: true, setupExe })
           res.end()
+          if (typeof updateAppHook === 'function') {
+            setTimeout(() => {
+              Promise.resolve(updateAppHook({ installerPath: setupExe, installerName: path.basename(setupExe) })).catch(() => { })
+            }, 350)
+            return
+          }
+          const q = (s) => String(s).replace(/'/g, "''")
           const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'SCALVIS', 'SCALVIS.exe')
-          const psScript = `Start-Sleep -Seconds 2; Stop-Process -Name SCALVIS -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1; Start-Process -FilePath '${setupExe.replace(/'/g, "''")}' -ArgumentList '/S' -Wait; try { Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '"${installedExe.replace(/'/g, "''")}"' } | Out-Null } catch { Start-Process -FilePath '${installedExe.replace(/'/g, "''")}' }`
-          const helper = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
-            detached: true,
+          const scriptPath = path.join(os.tmpdir(), `scalvis-selfbuild-${Date.now()}.ps1`)
+          const psScript = [
+            'Start-Sleep -Seconds 2',
+            'Stop-Process -Name SCALVIS -Force -ErrorAction SilentlyContinue',
+            'Start-Sleep -Seconds 1',
+            `Start-Process -FilePath '${q(setupExe)}' -ArgumentList '/S' -Wait`,
+            `if (Test-Path -LiteralPath '${q(installedExe)}') { Start-Process -FilePath '${q(installedExe)}' -WorkingDirectory (Split-Path -Parent '${q(installedExe)}') }`
+          ].join('\r\n')
+          fs.writeFileSync(scriptPath, `\ufeff${psScript}`, 'utf8')
+          const cmdLine = `start "" /b powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`
+          const helper = spawn('cmd.exe', ['/d', '/s', '/c', `"${cmdLine}"`], {
             stdio: 'ignore',
-            windowsHide: true
+            windowsHide: true,
+            windowsVerbatimArguments: true
           })
           helper.unref()
           return
@@ -6876,6 +7542,13 @@ const server = http.createServer(async (req, res) => {
           resolvedAt: ''
         }
         const saved = writeEsc({ items: [item, ...store.items].slice(0, 200) })
+        fireWebPush({
+          kind: 'escalation',
+          title: `❓ Cần xác nhận (${fromRole})${taskCode ? ` · ${taskCode}` : ''}`,
+          body: questionStr || title,
+          tag: `esc-${item.id}`,
+          url: '/m#chat'
+        })
         return sendJson(res, 200, { ok: true, item, store: saved })
       }
       if (req.method === 'POST' && pathname === '/api/escalations/clear') {
@@ -7209,6 +7882,22 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 404, { error: 'Không tìm thấy file SCALVIS-Setup-*.exe. Hãy build lại bản mới hoặc chọn đúng thư mục dist.' })
       }
       const installer = found.installer
+      writePendingBuildNotify({
+        id: `upd_${Date.now()}`,
+        installerName: installer.filename,
+        version: installer.version || '',
+        mode: 'install_restart',
+        startedAt: new Date().toISOString()
+      })
+      activeBuildState = {
+        ...activeBuildState,
+        running: true,
+        phase: 'installing',
+        installerName: installer.filename,
+        version: installer.version || '',
+        error: ''
+      }
+      emitBuildStatus()
       // Respond first, then let Electron hand off to the detached helper that installs and relaunches.
       sendJson(res, 200, {
         ok: true,
@@ -7987,12 +8676,11 @@ const server = http.createServer(async (req, res) => {
       const shotsDir = getTaskShotsDir()
       fs.mkdirSync(shotsDir, { recursive: true })
       const requestedName = path.basename(String(body.outPath || '').trim())
-      const outPath = path.join(
-        shotsDir,
-        /^[\w.-]+\.png$/i.test(requestedName) ? requestedName : `figma-${Date.now()}.png`
-      )
-      const out = await headlessHooks.captureFigma({ url: targetUrl, outPath, zoom: body.zoom !== false })
-      return sendJson(res, 200, { supported: true, outPath, ...out })
+      const fileName = /^[\w.-]+\.png$/i.test(requestedName) ? requestedName : `figma-${Date.now()}.png`
+      const outPath = path.join(shotsDir, fileName)
+      const out = await headlessHooks.captureFigma({ url: targetUrl, outPath, zoom: body.zoom !== false, skipOverview: Boolean(body.skipOverview) })
+      const shotUrl = out?.ok && fs.existsSync(outPath) ? `/api/tasks/shots/${encodeURIComponent(fileName)}` : ''
+      return sendJson(res, 200, { supported: true, outPath, shotUrl, ...out })
     }
 
     // Persistent AI Memory & Tab Reuse helpers
@@ -8231,6 +8919,15 @@ const server = http.createServer(async (req, res) => {
       if (createdTask && hasDiscordMessagePermalink(createdTask.discordUrl) && !createdTask.discordShotFile) {
         scheduleDiscordSnapshotInBackground(createdTask.id)
       }
+      if (createdTask) {
+        fireWebPush({
+          kind: 'task_new',
+          title: `📥 Task mới: ${createdTask.code}`,
+          body: createdTask.title || 'Vừa lấy task mới về bảng việc',
+          tag: `task-new-${createdTask.id}`,
+          url: '/m#tasks'
+        })
+      }
       return sendJson(res, 200, { ok: true, task: createdTask, store: saved })
     }
 
@@ -8394,6 +9091,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/tasks/capture-discord-snapshots') {
       const body = await readBody(req)
       const out = await captureTasksDiscordSnapshots(body || {})
+      return sendJson(res, out.supported === false ? 400 : 200, out)
+    }
+
+    if (req.method === 'POST' && pathname === '/api/tasks/capture-figma-snapshots') {
+      const body = await readBody(req)
+      const out = await captureTasksFigmaSnapshots(body || {})
       return sendJson(res, out.supported === false ? 400 : 200, out)
     }
 
@@ -8641,6 +9344,15 @@ const server = http.createServer(async (req, res) => {
       }
       const saved = writeTasksStore(store)
       const updatedTask = saved.tasks[idx]
+      if (updatedTask && (updatedTask.status === 'done' || updatedTask.status === 'staging_verified') && current.status !== updatedTask.status) {
+        fireWebPush({
+          kind: 'task_done',
+          title: updatedTask.status === 'done' ? `✅ Hoàn thành ${updatedTask.code}` : `🚀 Đã đẩy lên Staging: ${updatedTask.code}`,
+          body: updatedTask.title || '',
+          tag: `task-done-${updatedTask.id}`,
+          url: '/m#tasks'
+        })
+      }
       if (updatedTask && (updatedTask.status === 'todo' || updatedTask.status === 'done')) {
         try { resetOrchestratorAttempts(activeDataDir, updatedTask.id) } catch { }
       } else if (updatedTask && updatedTask.status === 'testing' && current.status !== 'testing') {
@@ -9171,6 +9883,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/sync/events') {
       const send = initSse(res)
       send('agent_state', getLiveAgentsSnapshot())
+      if (activeBuildState.running || activeBuildState.lastCompletedBuild || activeBuildState.phase === 'error') {
+        send('build_status', getBuildStatusSnapshot())
+      }
       syncSubscribers.add(send)
       const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n') }, 20000)
       res.on('close', () => {
@@ -9378,7 +10093,10 @@ export function startServer(options = {}) {
     pickFile = null,
     headless = null,
     updateApp = null,
-    prProvider = null
+    prProvider = null,
+    tailscaleExec = null,
+    onWebPush = null,
+    bypassQuotaPreflight = false
   } = options
 
   if (userDataDir) {
@@ -9391,8 +10109,52 @@ export function startServer(options = {}) {
   headlessHooks = headless
   updateAppHook = updateApp
   prProviderHook = prProvider
+  tailscaleExecHook = tailscaleExec
+  onWebPushHook = onWebPush
+  bypassQuotaPreflightHook = Boolean(bypassQuotaPreflight)
+  tailscaleStatusCache = { at: 0, port: 0, data: null }
+  mobileLoginAttempts.clear()
+  activeBuildState = {
+    running: false,
+    phase: 'idle',
+    startedAt: '',
+    finishedAt: '',
+    installerName: '',
+    version: '',
+    error: '',
+    lastCompletedBuild: null
+  }
   ensureUserConfig()
   const resolvedHost = host || (readConfig()?.remoteAccess?.enabled ? String(readConfig()?.remoteAccess?.bindHost || '0.0.0.0') : HOST)
+
+  const handleServerReady = (actualPort, isEphemeral) => {
+    const url = `http://${PUBLIC_HOST}:${actualPort}`
+    actualBaseUrl = url
+    activePort = actualPort
+    console.log(`SCALVIS running at ${url}`)
+    startRealtimeDiscord(isEphemeral)
+    const completed = consumePendingBuildNotify()
+    if (completed) {
+      activeBuildState = {
+        ...activeBuildState,
+        running: false,
+        phase: 'done',
+        finishedAt: completed.finishedAt,
+        installerName: completed.installerName,
+        version: completed.version,
+        error: '',
+        lastCompletedBuild: completed
+      }
+      fireWebPush({
+        kind: 'app_build',
+        title: completed.title,
+        body: completed.body,
+        tag: 'app-build-ready',
+        url: '/m#chat?room=lab'
+      })
+    }
+    return url
+  }
 
   return new Promise((resolve, reject) => {
     const onError = (err) => {
@@ -9400,10 +10162,7 @@ export function startServer(options = {}) {
         server.removeListener('error', onError)
         server.listen(0, resolvedHost, () => {
           const addr = server.address()
-          const url = `http://${PUBLIC_HOST}:${addr.port}`
-          actualBaseUrl = url
-          activePort = addr.port
-          startRealtimeDiscord()
+          const url = handleServerReady(addr.port, false)
           resolve({
             server,
             port: addr.port,
@@ -9420,11 +10179,7 @@ export function startServer(options = {}) {
       server.removeListener('error', onError)
       const addr = server.address()
       const actualPort = typeof addr === 'object' && addr ? addr.port : port
-      const url = `http://${PUBLIC_HOST}:${actualPort}`
-      actualBaseUrl = url
-      activePort = actualPort
-      console.log(`SCALVIS running at ${url}`)
-      startRealtimeDiscord(port === 0)
+      const url = handleServerReady(actualPort, port === 0)
       resolve({ server, port: actualPort, url })
     })
   })

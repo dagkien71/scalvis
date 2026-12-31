@@ -210,52 +210,162 @@ async function tryAutoLoginInWindow(win, service, targetUrl) {
 
 function parseFigmaUrl(rawUrl) {
   const s = String(rawUrl || '').trim()
-  const fileMatch = s.match(/figma\.com\/(?:design|file)\/([a-zA-Z0-9]+)/i)
+  const fileMatch = s.match(/figma\.com\/(?:design|file)\/([a-zA-Z0-9]+)(?:\/branch\/([a-zA-Z0-9]+))?/i)
   if (!fileMatch) return null
+  const fileKey = fileMatch[1]
+  const branchKey = fileMatch[2] || ''
   let nodeId = ''
   try {
     const u = new URL(s)
     const rawNode = u.searchParams.get('node-id') || ''
     if (rawNode) nodeId = decodeURIComponent(rawNode).replace(/-/g, ':')
   } catch {}
-  return { fileKey: fileMatch[1], nodeId }
+  return { fileKey, branchKey, effectiveKey: branchKey || fileKey, nodeId }
 }
 
-async function captureFigmaViaApi({ url, outPath = '' }) {
-  const sec = readVaultSecret('figma')
+function normalizeFigmaComparableUrl(rawUrl) {
+  const parsed = parseFigmaUrl(rawUrl)
+  if (parsed) {
+    return `${parsed.effectiveKey}:${parsed.nodeId || 'root'}`
+  }
+  try {
+    const u = new URL(String(rawUrl || '').trim())
+    for (const k of ['t', 'm', 'mode', 'fuid', 'node_id']) u.searchParams.delete(k)
+    return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '')}${u.search}`
+  } catch {
+    return String(rawUrl || '').trim()
+  }
+}
+
+async function fetchFigmaWithRetry(fetchImpl, targetUrl, headers, sleepImpl = sleep, maxRetries = 2) {
+  let lastErr = null
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const opts = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? { headers, signal: AbortSignal.timeout(45000) }
+        : { headers }
+      const res = await fetchImpl(targetUrl, opts)
+      const retryable = res.status === 429 || (res.status >= 500 && res.status <= 504)
+      if (retryable && attempt < maxRetries) {
+        const ra = Number(res.headers?.get?.('retry-after') || 0)
+        const waitMs = ra > 0 ? Math.min(12000, Math.max(800, ra * 1000)) : 1200 * (attempt + 1)
+        await sleepImpl(waitMs)
+        continue
+      }
+      return res
+    } catch (err) {
+      lastErr = err
+      if (attempt < maxRetries) {
+        await sleepImpl(1000 * (attempt + 1))
+        continue
+      }
+    }
+  }
+  throw lastErr || new Error('Figma API request failed')
+}
+
+async function captureFigmaViaApi({ url, outPath = '', skipOverview = false }, deps = {}) {
+  const fetchImpl = deps.fetch || fetch
+  const sleepImpl = deps.sleep || sleep
+  const sec = deps.token ? { token: deps.token } : readVaultSecret('figma')
   if (!sec?.token) return null
   const parsed = parseFigmaUrl(url)
-  if (!parsed?.fileKey || !parsed?.nodeId) return null
+  if (!parsed?.effectiveKey || !parsed?.nodeId) return null
   try {
-    const imgApiUrl = `https://api.figma.com/v1/images/${encodeURIComponent(parsed.fileKey)}?ids=${encodeURIComponent(parsed.nodeId)}&format=png&scale=2`
-    const metaRes = await fetch(imgApiUrl, {
-      headers: { 'X-Figma-Token': sec.token }
-    })
-    if (!metaRes.ok) {
-      return { ok: false, apiStatus: metaRes.status, error: `Figma API HTTP ${metaRes.status}` }
+    const keyEnc = encodeURIComponent(parsed.effectiveKey)
+    const nodeEnc = encodeURIComponent(parsed.nodeId)
+    const nodesApiUrl = `https://api.figma.com/v1/files/${keyEnc}/nodes?ids=${nodeEnc}&depth=1`
+    const headers = { 'X-Figma-Token': sec.token }
+
+    // Fetch lightweight node metadata first so overviews skip render & we avoid simultaneous API burst
+    let nodeInfo = null
+    let nodesStatus = 0
+    try {
+      const nodesRes = await fetchFigmaWithRetry(fetchImpl, nodesApiUrl, headers, sleepImpl, 2)
+      nodesStatus = nodesRes.status
+      if (nodesRes.status === 401 || nodesRes.status === 403 || nodesRes.status === 404) {
+        return { ok: false, apiStatus: nodesRes.status, error: `Figma API HTTP ${nodesRes.status}` }
+      }
+      if (nodesRes.ok) nodeInfo = await nodesRes.json().catch(() => null)
+    } catch {}
+
+    const nodeEntry = nodeInfo?.nodes?.[parsed.nodeId] || Object.values(nodeInfo?.nodes || {})[0] || null
+    const nodeDoc = nodeEntry?.document || null
+    const frameName = String(nodeDoc?.name || '').trim()
+    const nodeType = String(nodeDoc?.type || '').trim()
+    const fileName = String(nodeInfo?.name || '').trim()
+
+    if (skipOverview && (nodeType === 'CANVAS' || nodeType === 'DOCUMENT')) {
+      return {
+        ok: false,
+        via: 'figma-api',
+        isOverview: true,
+        needsLogin: false,
+        frameName,
+        fileName,
+        nodeType,
+        nodeId: parsed.nodeId,
+        fileKey: parsed.fileKey,
+        branchKey: parsed.branchKey,
+        error: `Figma node ${parsed.nodeId} (${frameName || nodeType}) is a full ${nodeType} overview rather than a specific screen/frame.`
+      }
     }
-    const meta = await metaRes.json()
-    const imageUrl = meta?.images?.[parsed.nodeId] || Object.values(meta?.images || {}).find(Boolean)
+
+    // Try scale=2 first, then automatically fall back to scale=1 if heavy file render times out / fails
+    let metaRes = null
+    let meta = null
+    let imageUrl = ''
+    let usedScale = 2
+    let lastError = ''
+    let lastStatus = nodesStatus
+    for (const scale of [2, 1]) {
+      usedScale = scale
+      const imgApiUrl = `https://api.figma.com/v1/images/${keyEnc}?ids=${nodeEnc}&format=png&scale=${scale}`
+      try {
+        metaRes = await fetchFigmaWithRetry(fetchImpl, imgApiUrl, headers, sleepImpl, 2)
+        lastStatus = metaRes.status
+        if (!metaRes.ok) {
+          lastError = `Figma API HTTP ${metaRes.status} (scale=${scale})`
+          if (metaRes.status === 401 || metaRes.status === 403 || metaRes.status === 404) break
+          continue
+        }
+        meta = await metaRes.json().catch(() => null)
+        imageUrl = meta?.images?.[parsed.nodeId] || Object.values(meta?.images || {}).find(Boolean) || ''
+        if (imageUrl) break
+        lastError = meta?.err || `Figma API did not return an image URL (scale=${scale})`
+      } catch (err) {
+        lastError = String(err?.message || err)
+      }
+    }
+
     if (!imageUrl) {
-      return { ok: false, error: meta?.err || 'Figma API did not return an image URL for this node' }
+      return { ok: false, apiStatus: lastStatus || undefined, error: lastError || 'Figma API render failed' }
     }
-    const imgRes = await fetch(imageUrl)
+    const imgRes = await fetchFigmaWithRetry(fetchImpl, imageUrl, {}, sleepImpl, 1)
     if (!imgRes.ok) {
-      return { ok: false, error: `Figma CDN download HTTP ${imgRes.status}` }
+      return { ok: false, apiStatus: imgRes.status, error: `Figma CDN download HTTP ${imgRes.status}` }
     }
     const buf = Buffer.from(await imgRes.arrayBuffer())
     if (outPath) {
       fs.mkdirSync(path.dirname(outPath), { recursive: true })
       fs.writeFileSync(outPath, buf)
     }
-    setAuthFlag('figma', true)
+    if (!deps.skipAuthFlag) setAuthFlag('figma', true)
     return {
       ok: true,
       via: 'figma-api',
+      scale: usedScale,
       needsLogin: false,
-      title: `Figma (${parsed.nodeId})`,
+      title: frameName ? `${frameName} (${parsed.nodeId})` : `Figma (${parsed.nodeId})`,
+      frameName,
+      fileName,
+      nodeType,
+      nodeId: parsed.nodeId,
+      fileKey: parsed.fileKey,
+      branchKey: parsed.branchKey,
+      effectiveKey: parsed.effectiveKey,
       url,
-      anchor: `Figma API 2x (${parsed.nodeId})`,
+      anchor: `${frameName || `Figma API ${usedScale}x`} (${parsed.nodeId})`,
       outPath,
       byteLength: buf.length
     }
@@ -865,17 +975,19 @@ function readMd(input) {
 
 function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) {
   return enqueueJob(async () => {
-    // Fast path: if Figma Personal Access Token is stored in safeStorage vault, fetch 2x PNG via Figma REST API
-    const apiResult = await captureFigmaViaApi({ url, outPath })
-    if (apiResult?.ok) return apiResult
+    // Fast path: if Figma Personal Access Token is stored in safeStorage vault, fetch PNG + node metadata via Figma REST API
+    const apiResult = await captureFigmaViaApi({ url, outPath, skipOverview })
+    if (apiResult?.ok || apiResult?.isOverview) return apiResult
+    const apiError = apiResult?.error || ''
+    const apiStatus = apiResult?.apiStatus || 0
 
     const win = getWorkerWindow()
     const current = win.webContents.getURL()
-    const cleanTarget = String(url || '').replace(/[&?]t=[^&]+/g, '')
-    const cleanCurrent = String(current || '').replace(/[&?]t=[^&]+/g, '')
-    if (!cleanCurrent.startsWith(cleanTarget.split('&')[0])) {
+    const parsedTarget = parseFigmaUrl(url)
+    if (normalizeFigmaComparableUrl(current) !== normalizeFigmaComparableUrl(url)) {
       latestPaintImg = null
       win.loadURL(url).catch(() => {})
+      await sleep(1000)
     }
 
     const state = await waitForEval(
@@ -888,11 +1000,15 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
         const canvas = document.querySelector('canvas');
         const hasCanvas = !!(canvas && canvas.width > 200 && canvas.height > 200);
         const cleaned = txt.replace(/Screenreader support for the board.*?\\n?/g, '').trim();
-        const hasShare = !!document.querySelector('[data-testid*="share"], button[aria-label*="Share"], [class*="share_button"]');
-        const hasLeft = cleaned.includes('Layers') || cleaned.includes('Pages') || cleaned.includes('Assets') || cleaned.includes('Design');
-        const hasUiToggle = !!document.querySelector('button[aria-label="Show UI"], button[aria-label="Minimize UI"], button[aria-label*="UI"], [data-testid*="filename"], [class*="toolbar"]');
-        const hasFigmaTitle = /[-–]\\s*Figma\\s*$/i.test(document.title || '');
-        if (!hasCanvas || (!hasLeft && !hasShare && !hasUiToggle && !(hasFigmaTitle && cleaned.length > 0))) return { ready: false };
+        const hasLoadingUi = Boolean(
+          document.querySelector('[role="progressbar"], [class*="progress_bar" i], [class*="loading_bar" i], [class*="file_loading" i], [data-testid*="loading" i]') ||
+          /\\b(?:Loading|Đang tải)\\b/i.test(cleaned)
+        );
+        if (hasLoadingUi) return { ready: false };
+        const hasShare = !!document.querySelector('[data-testid*="share"], button[aria-label*="Share"]');
+        const hasLeft = /\\b(?:Layers|Pages|Assets|Design|Inspect|Dev Mode)\\b/.test(cleaned);
+        const hasUiToggle = !!document.querySelector('button[aria-label="Show UI"], button[aria-label="Minimize UI"], button[aria-label="Main menu"], [data-testid*="filename"]');
+        if (!hasCanvas || (!hasLeft && !hasShare && !hasUiToggle)) return { ready: false };
         return { ready: true, title: document.title, url: href };
       })()`,
       95000,
@@ -902,11 +1018,17 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
 
     if (!state || state.needsLogin || !state.ready) {
       if (state?.needsLogin) setAuthFlag('figma', false)
-      return { ok: false, needsLogin: Boolean(state?.needsLogin), site: 'figma', error: state?.needsLogin ? 'Figma sign-in required in Accounts' : 'Timed out loading Figma canvas' }
+      return {
+        ok: false,
+        needsLogin: Boolean(state?.needsLogin),
+        site: 'figma',
+        ...(apiError ? { apiError, apiStatus } : {}),
+        error: state?.needsLogin ? 'Figma sign-in required in Accounts' : `Timed out loading Figma canvas${apiError ? ` (API: ${apiError})` : ''}`
+      }
     }
     setAuthFlag('figma', true)
 
-    await sleep(1400)
+    await sleep(1600)
     win.webContents.focus()
     // Collapse Figma side panels via Minimize UI button + hide comment bubbles (Shift+C)
     const minRect = await Promise.race([
@@ -932,9 +1054,9 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
     if (zoom && String(url).includes('node-id=')) {
       win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '2', modifiers: ['shift'] })
       win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '2', modifiers: ['shift'] })
-      await sleep(1600)
+      await sleep(2200)
     } else {
-      await sleep(800)
+      await sleep(1000)
     }
 
     const readZoomPct = () => Promise.race([
@@ -965,6 +1087,7 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
         isOverview: true,
         zoomPct,
         needsLogin: false,
+        ...(apiError ? { apiError, apiStatus } : {}),
         error: `Figma URL points to board overview (${zoomPct}% zoom); skipped blurry overview screenshot.`
       }
     }
@@ -973,7 +1096,7 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
     if (outPath) {
       pngBuf = await capturePngBuffer(win)
       if (!pngBuf || pngBuf.length < 1000) {
-        return { ok: false, needsLogin: false, error: 'Captured Figma image buffer was empty' }
+        return { ok: false, needsLogin: false, ...(apiError ? { apiError, apiStatus } : {}), error: 'Captured Figma image buffer was empty' }
       }
       fs.mkdirSync(path.dirname(outPath), { recursive: true })
       fs.writeFileSync(outPath, pngBuf)
@@ -985,8 +1108,14 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
     ]).catch(() => state.title || 'Figma')
     return {
       ok: true,
+      via: 'headless',
       needsLogin: false,
       title,
+      frameName: '',
+      nodeId: parsedTarget?.nodeId || '',
+      fileKey: parsedTarget?.fileKey || '',
+      branchKey: parsedTarget?.branchKey || '',
+      ...(apiError ? { apiError, apiStatus } : {}),
       url: state.url || url,
       anchor: `${title} (${url.match(/node-id=[^&]+/)?.[0] || 'page'})`,
       outPath,
@@ -2032,6 +2161,8 @@ module.exports = {
   startDiscordKeepAlive,
   stopDiscordKeepAlive,
   _parseFigmaUrl: parseFigmaUrl,
+  _normalizeFigmaComparableUrl: normalizeFigmaComparableUrl,
+  _captureFigmaViaApi: captureFigmaViaApi,
   _captureUrlPng: (url, outPath) => enqueueJob(async () => {
     const win = getWorkerWindow()
     await navigateWorker(win, url, 10000)

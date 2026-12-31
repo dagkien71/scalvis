@@ -38,9 +38,9 @@ function reqHttp({ port, path: reqPath, method = 'GET', headers = {}, body = nul
   })
 }
 
-async function bootTempServer() {
+async function bootTempServer(extraOpts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-mobile-test-'))
-  const srv = await startServer({ port: 0, host: '127.0.0.1', userDataDir: dir })
+  const srv = await startServer({ port: 0, host: '127.0.0.1', userDataDir: dir, ...extraOpts })
   const root = await reqHttp({ port: srv.port, path: '/', headers: { Host: `localhost:${srv.port}` } })
   const tokenMatch = root.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)
   assert.ok(tokenMatch, 'desktop HTML should inject scalvis-token meta')
@@ -166,4 +166,136 @@ test('mobile PIN auth hashes secrets, preserves remoteAccess on POST /api/config
     body: { pin: '246810' }
   })
   assert.equal(locked.status, 429)
+})
+
+test('tailscale HTTPS (*.ts.net) host/origin allowlist enforces PIN and /api/mobile/tailscale-https configures Serve', async () => {
+  let serveOn = false
+  const { port, token } = await bootTempServer({
+    tailscaleExec: async (args) => {
+      if (args[0] === 'status') {
+        return { code: 0, stdout: JSON.stringify({ Self: { DNSName: 'pc-test.tail1234.ts.net.' } }), stderr: '' }
+      }
+      if (args[0] === 'serve' && args[1] === 'status') {
+        return {
+          code: 0,
+          stdout: serveOn
+            ? JSON.stringify({ Web: { 'pc-test.tail1234.ts.net:443': { Handlers: { '/': { Proxy: `http://127.0.0.1:${port}` } } } } })
+            : '{}',
+          stderr: ''
+        }
+      }
+      if (args[0] === 'serve' && args[1] === '--bg') {
+        serveOn = true
+        return { code: 0, stdout: 'Available within your tailnet:\nhttps://pc-test.tail1234.ts.net/', stderr: '' }
+      }
+      if (args[0] === 'serve' && args[1] === 'reset') {
+        serveOn = false
+        return { code: 0, stdout: '', stderr: '' }
+      }
+      return { code: 1, stdout: '', stderr: 'unknown command' }
+    }
+  })
+
+  // Blocked when remoteAccess.enabled=false
+  const tsBlocked = await reqHttp({
+    port, path: '/api/mobile/status',
+    headers: { Host: 'pc-test.tail1234.ts.net', 'X-Forwarded-For': '100.64.0.2' }
+  })
+  assert.equal(tsBlocked.status, 421)
+
+  const evilOriginBlocked = await reqHttp({
+    port, path: '/api/mobile/status',
+    headers: { Host: 'evil.ts.net.attacker.com', Origin: 'https://evil.ts.net.attacker.com' }
+  })
+  assert.equal(evilOriginBlocked.status, 421)
+
+  // Set PIN and enable Tailscale HTTPS via /api/mobile/tailscale-https
+  const auth = { Host: `localhost:${port}`, 'X-Scalvis-Token': token }
+  const pinRes = await reqHttp({
+    port, path: '/api/mobile/setup', method: 'POST', headers: auth,
+    body: { enabled: false, pin: '135790' }
+  })
+  assert.equal(pinRes.status, 200)
+
+  const enableTs = await reqHttp({
+    port, path: '/api/mobile/tailscale-https', method: 'POST', headers: auth,
+    body: { enabled: true }
+  })
+  assert.equal(enableTs.status, 200)
+  assert.equal(enableTs.json.ok, true)
+  assert.equal(enableTs.json.serveActive, true)
+  assert.equal(enableTs.json.tailscaleHttpsUrl, 'https://pc-test.tail1234.ts.net/m')
+
+  // Tailscale Serve HTTPS Host + Origin now allowed, yet local=false and needsPin=true
+  const tsStatus = await reqHttp({
+    port, path: '/api/mobile/status',
+    headers: {
+      Host: 'pc-test.tail1234.ts.net',
+      Origin: 'https://pc-test.tail1234.ts.net',
+      'X-Forwarded-For': '100.64.0.2'
+    }
+  })
+  assert.equal(tsStatus.status, 200)
+  assert.equal(tsStatus.json.local, false)
+  assert.equal(tsStatus.json.needsPin, true)
+
+  const unauthTsTasks = await reqHttp({
+    port, path: '/api/tasks',
+    headers: { Host: 'pc-test.tail1234.ts.net', 'X-Forwarded-For': '100.64.0.2' }
+  })
+  assert.equal(unauthTsTasks.status, 401)
+
+  const tsLogin = await reqHttp({
+    port, path: '/api/mobile/login', method: 'POST',
+    headers: {
+      Host: 'pc-test.tail1234.ts.net',
+      Origin: 'https://pc-test.tail1234.ts.net',
+      'X-Forwarded-For': '100.64.0.2'
+    },
+    body: { pin: '135790' }
+  })
+  assert.equal(tsLogin.status, 200)
+  const cookieHeader = String((tsLogin.headers['set-cookie'] || [])[0] || '').split(';')[0]
+  assert.match(cookieHeader, /scalvis_mobile_sid=/)
+
+  const tsPairing = await reqHttp({
+    port, path: '/api/mobile/pairing',
+    headers: { Host: 'pc-test.tail1234.ts.net', Cookie: cookieHeader, 'X-Forwarded-For': '100.64.0.2' }
+  })
+  assert.equal(tsPairing.status, 200)
+  assert.equal(tsPairing.json.tailscaleServeActive, true)
+  assert.equal(tsPairing.json.tailscaleHttpsUrl, 'https://pc-test.tail1234.ts.net/m')
+
+  // Verify mobile UI contains push diagnostics & Tailscale HTTPS setup
+  const mHtml = fs.readFileSync(path.join(process.cwd(), 'public', 'm', 'index.html'), 'utf8')
+  assert.match(mHtml, /openPushSetupSheet/)
+  assert.match(mHtml, /getPushDiagnostics/)
+  assert.match(mHtml, /\/api\/mobile\/tailscale-https/)
+})
+
+test('tailscale-https extracts enableUrl when Serve is not yet enabled on the tailnet', async () => {
+  const { port, token } = await bootTempServer({
+    tailscaleExec: async (args) => {
+      if (args[0] === 'status') {
+        return { code: 0, stdout: JSON.stringify({ Self: { DNSName: 'pc-test.tail1234.ts.net.' } }), stderr: '' }
+      }
+      if (args[0] === 'serve' && args[1] === '--bg') {
+        return {
+          code: 1,
+          stdout: '',
+          stderr: 'Serve is not enabled on your tailnet.\nTo enable, visit:\n\n         https://login.tailscale.com/f/serve?node=abc123\n'
+        }
+      }
+      return { code: 0, stdout: '{}', stderr: '' }
+    }
+  })
+  const res = await reqHttp({
+    port, path: '/api/mobile/tailscale-https', method: 'POST',
+    headers: { Host: `localhost:${port}`, 'X-Scalvis-Token': token },
+    body: { enabled: true }
+  })
+  assert.equal(res.status, 400)
+  assert.equal(res.json.ok, false)
+  assert.equal(res.json.needsTailnetHttpsEnable, true)
+  assert.equal(res.json.enableUrl, 'https://login.tailscale.com/f/serve?node=abc123')
 })

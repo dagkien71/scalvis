@@ -46,15 +46,16 @@
     }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
     .tabnum { font-variant-numeric: tabular-nums; }
-    button { font-family: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+    button { font-family: inherit; cursor: pointer; border: 0; background: none; color: inherit; transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, background-color 0.14s ease; }
     button:active { transform: scale(0.97); opacity: 0.92; }
+    .group-row:active, .feat-head:active, .hero-stat:active { transform: none; opacity: 1; background-color: rgba(15, 23, 42, 0.035); }
     input, textarea, select { font-family: inherit; font-size: 16px; color: var(--ink); }
     .hidden { display: none !important; }
 
-    #app { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; top: 0; height: 100%; height: 100dvh; overflow: hidden; }
+    #app { display: flex; flex-direction: column; position: fixed; left: 0; right: 0; top: 0; height: 100%; height: 100dvh; overflow: hidden; z-index: 1; }
     #app.in-chat .top-bar { display: none; }
     #app.in-chat .bottom-nav { display: none !important; }
-    #app.in-chat .chat-room-wrap { padding-top: calc(6px + var(--sat)); }
+    #app.in-chat .chat-room-wrap { padding-top: calc(8px + var(--sat)); }
     .top-bar {
       flex-shrink: 0; min-height: calc(52px + var(--sat)); padding: var(--sat) 16px 0;
       display: flex; align-items: center; justify-content: space-between;
@@ -73,21 +74,35 @@
       padding: 8px 16px; font-size: 12.5px; font-weight: 600;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
+    .build-banner {
+      background: #EEF2FF; color: #3730A3; border-bottom: 1px solid #C7D2FE;
+      padding: 9px 16px; font-size: 12.5px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-shrink: 0;
+    }
+    .build-banner.is-done { background: var(--teal-bg); color: var(--teal-tx); border-bottom-color: var(--teal-bd); }
+    .build-banner.is-err { background: var(--rose-bg); color: var(--rose-tx); border-bottom-color: var(--rose-bd); }
+    .build-banner-txt { min-width: 0; flex: 1; line-height: 1.35; }
+    .build-banner-sub { font-size: 11.5px; font-weight: 500; opacity: 0.88; margin-top: 2px; }
+    .build-banner-btn {
+      flex-shrink: 0; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: rgba(255, 255, 255, 0.72); color: inherit; border: 1px solid currentColor;
+    }
 
     .screen {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
-      padding: 16px 16px calc(var(--nav-h) + var(--sab-safe) + 22px);
+      padding: 16px 16px calc(var(--nav-h) + var(--sab-safe) + 28px);
     }
     .screen.is-chat { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-    .page-title { font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
-    .page-sub { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
-    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
-    .section-title { font-size: 14px; font-weight: 700; color: var(--ink-2); }
-    .section-kicker { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 18px 4px 8px; }
-    .section-link { font-size: 13px; font-weight: 600; color: var(--primary); padding: 4px 0; display: inline-flex; align-items: center; gap: 4px; }
+    .page-title { font-size: 24px; line-height: 1.22; font-weight: 800; letter-spacing: -0.025em; margin: 0; }
+    .page-sub { font-size: 13px; color: var(--muted); margin: 3px 0 0; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 22px 2px 10px; }
+    .section-title { font-size: 14px; font-weight: 700; color: var(--ink-2); letter-spacing: -0.005em; }
+    .section-kicker { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.055em; color: var(--muted); margin: 20px 6px 8px; }
+    .section-link { font-size: 13px; font-weight: 600; color: var(--primary); padding: 4px 2px; display: inline-flex; align-items: center; gap: 3px; }
 
-    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
     .btn-primary {
       height: 48px; width: 100%; border-radius: 12px; background: var(--primary); color: #fff;
       font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -120,50 +135,50 @@
     }
 
     .home-hero {
-      margin-top: 12px; border-radius: 20px; padding: 16px;
+      margin-top: 14px; border-radius: 22px; padding: 16px 16px 14px;
       background: linear-gradient(155deg, #FFFFFF 0%, #F4F7FF 100%);
       border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(15,23,42,0.04);
     }
     .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
     .hero-title { font-size: 13px; font-weight: 700; color: var(--ink-2); }
     .hero-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .hero-pct { font-size: 24px; line-height: 26px; font-weight: 800; letter-spacing: -0.03em; color: var(--primary); }
+    .hero-pct { font-size: 25px; line-height: 28px; font-weight: 800; letter-spacing: -0.03em; color: var(--primary); }
     .hero-kpi-pill {
-      display: inline-flex; align-items: center; gap: 5px; margin-top: 6px;
-      height: 25px; padding: 0 9px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 5px; margin-top: 8px;
+      height: 26px; padding: 0 10px; border-radius: 999px;
       background: rgba(79, 70, 229, 0.08); border: 1px solid var(--primary-border);
       color: var(--primary); font-size: 11.5px; font-weight: 700;
     }
     .hero-bar {
       height: 7px; border-radius: 999px; background: #E2E8F0;
-      overflow: hidden; display: flex; gap: 2px; margin: 12px 0 14px;
+      overflow: hidden; display: flex; gap: 2px; margin: 14px 0;
     }
     .hero-seg { height: 100%; border-radius: 999px; min-width: 4px; transition: width 0.25s ease; }
     .hero-stats {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-      border-top: 1px solid var(--line-soft); padding-top: 12px;
+      border-top: 1px solid var(--line-soft); padding-top: 11px;
     }
     .hero-stat {
-      text-align: center; padding: 2px 3px; border-right: 1px solid var(--line-soft);
+      text-align: center; padding: 4px 2px; border-right: 1px solid var(--line-soft); border-radius: 8px;
       display: flex; flex-direction: column; align-items: center; gap: 2px;
     }
     .hero-stat:last-child { border-right: 0; }
     .hero-stat-num { font-size: 20px; line-height: 24px; font-weight: 800; letter-spacing: -0.02em; }
-    .hero-stat-lbl { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .hero-stat-lbl { font-size: 10.5px; font-weight: 600; color: var(--muted); white-space: nowrap; letter-spacing: -0.01em; }
 
-    .home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 11px; }
+    .home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     .home-act {
-      height: 44px; padding: 0 12px; border-radius: 14px;
+      height: 46px; padding: 0 12px; border-radius: 15px;
       background: var(--card); border: 1px solid var(--line); color: var(--ink);
       font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       box-shadow: 0 1px 2px rgba(15,23,42,0.03); white-space: nowrap; min-width: 0;
     }
     .home-act.is-primary { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-press); }
 
-    .dec-list { display: flex; flex-direction: column; gap: 9px; }
+    .dec-list { display: flex; flex-direction: column; gap: 10px; }
     .dec-card {
-      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-      padding: 12px 13px; box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 13px 14px; box-shadow: 0 1px 3px rgba(15,23,42,0.04);
     }
     .dec-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .dec-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
@@ -184,10 +199,10 @@
       font-size: 13.5px; font-weight: 600;
     }
 
-    .team-panel { padding: 14px; }
+    .team-panel { padding: 14px 14px 13px; }
     .team-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .team-dock { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 12px 0 11px; }
-    .team-item { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 2px 0; }
+    .team-dock { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 8px 0 12px; }
+    .team-item { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 4px 2px; border-radius: 12px; }
     .agent-ava-wrap { position: relative; width: 40px; height: 40px; }
     .agent-ava { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; display: block; border: 1.5px solid #E2E8F0; background: #fff; }
     .team-item.is-busy .agent-ava { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37,99,235,0.16); }
@@ -197,10 +212,10 @@
     .agent-lbl { font-size: 11px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
     .team-item.is-busy .agent-lbl { color: var(--blue-tx); }
 
-    .auto-box { border-top: 1px solid var(--line-soft); padding-top: 10px; }
-    .auto-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 7px; }
+    .auto-box { border-top: 1px solid var(--line-soft); padding-top: 11px; }
+    .auto-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
     .auto-chip {
-      height: 32px; padding: 0 4px; border-radius: 10px; font-size: 11.5px; font-weight: 700;
+      height: 34px; padding: 0 4px; border-radius: 11px; font-size: 11.5px; font-weight: 700;
       border: 1px solid var(--line); background: var(--bg); color: var(--muted);
       display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; min-width: 0;
     }
@@ -208,44 +223,94 @@
 
     /* Triage Cards */
     .triage-card {
-      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-      padding: 14px; margin-bottom: 12px; position: relative; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,0.05);
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 15px 16px; margin-bottom: 12px; position: relative; overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15,23,42,0.05);
     }
-    .triage-card::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3.5px; border-radius: 0 4px 4px 0; background: var(--amber); }
-    .triage-card.is-rose::before { background: var(--rose); }
-    .triage-card.is-indigo::before { background: var(--primary); }
-    .triage-kicker { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
-    .triage-title { font-size: 14.5px; font-weight: 700; color: var(--ink); margin: 0 0 6px; line-height: 1.35; }
-    .triage-body { font-size: 13.5px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.45; }
+    .triage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .triage-kicker { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 700; color: var(--muted); min-width: 0; }
+    .triage-time { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+    .triage-role {
+      display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 6px;
+      background: var(--line-soft); color: var(--ink-2); font-size: 11px; font-weight: 700;
+    }
+    .triage-title { font-size: 15.5px; font-weight: 700; color: var(--ink); margin: 0 0 6px; line-height: 1.38; letter-spacing: -0.01em; }
+    .triage-body { font-size: 13.5px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.48; overflow-wrap: anywhere; }
+    .triage-body.is-clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 6px; }
+    .triage-more-btn { font-size: 12.5px; font-weight: 700; color: var(--primary); padding: 2px 0; margin: 0 0 10px; display: inline-flex; align-items: center; gap: 3px; }
     .triage-input {
-      width: 100%; min-height: 68px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
-      padding: 10px 12px; resize: none; outline: none; margin-bottom: 10px;
+      width: 100%; min-height: 44px; max-height: 132px; border-radius: 13px; border: 1px solid var(--line); background: var(--bg);
+      padding: 10px 12px; font-size: 14.5px; line-height: 1.42; resize: none; outline: none; margin-bottom: 10px;
     }
     .triage-input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 2px rgba(79,70,229,0.14); }
     .triage-actions { display: flex; gap: 8px; }
     .triage-actions > * { flex: 1; }
-    .opt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .opt-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 11px; }
     .opt-chip {
-      padding: 7px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+      padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
       background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border); text-align: left;
     }
+    .opt-chip.is-selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .opt-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .opt-card {
+      display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 11px 12px;
+      border-radius: 13px; background: #F8FAFC; border: 1px solid var(--line); text-align: left;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .opt-card.is-selected {
+      background: var(--primary-soft); border-color: var(--primary);
+      box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.16);
+    }
+    .opt-badge {
+      width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0; margin-top: 1px;
+      background: #E2E8F0; color: var(--ink-2); font-size: 11.5px; font-weight: 800;
+      display: grid; place-items: center;
+    }
+    .opt-card.is-selected .opt-badge { background: var(--primary); color: #fff; }
+    .opt-txt { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); line-height: 1.44; overflow-wrap: anywhere; }
+    .opt-card.is-selected .opt-txt { color: var(--ink); font-weight: 600; }
     .task-code-pill {
       display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
       background: var(--line-soft); color: var(--ink-2); font-size: 11.5px; font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0 4px 6px 0;
     }
+    .task-code-pill.is-clickable {
+      cursor: pointer; background: var(--primary-soft); color: var(--primary); border: 1px solid var(--primary-border);
+      -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease, opacity 0.1s ease;
+    }
+    .task-code-pill.is-clickable:active { transform: scale(0.96); opacity: 0.82; }
+    .task-ref-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 1px 7px; border-radius: 7px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; font-weight: 800;
+      color: var(--primary); background: var(--primary-soft); border: 1px solid var(--primary-border);
+      cursor: pointer; vertical-align: baseline; line-height: 1.35;
+      -webkit-tap-highlight-color: transparent; transition: transform 0.1s ease, opacity 0.1s ease;
+    }
+    .task-ref-pill:active { transform: scale(0.96); opacity: 0.82; }
+    .task-ref-pill.is-compact { font-size: 11px; padding: 1px 6px; border-radius: 999px; }
+    .task-ref-title {
+      color: inherit; font-weight: inherit;
+      text-decoration: underline; text-decoration-style: dotted;
+      text-decoration-color: rgba(79,70,229,0.55); text-underline-offset: 3px;
+      cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent;
+    }
+    .task-ref-title:active { background: var(--primary-soft); color: var(--primary); }
+    .msg-u .task-ref-pill { background: rgba(255,255,255,0.22); border-color: rgba(255,255,255,0.42); color: #fff; }
+    .msg-u .task-ref-title { text-decoration-color: rgba(255,255,255,0.75); }
+    .msg-u .task-ref-title:active { background: rgba(255,255,255,0.18); color: #fff; }
 
     /* Bottom Nav */
     .bottom-nav {
-      position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--nav-h) + var(--sab-safe)); padding: 6px 6px var(--sab-safe);
+      position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--nav-h) + var(--sab-safe)); padding: 6px 8px var(--sab-safe);
       display: grid; grid-template-columns: repeat(5, 1fr);
       background: rgba(255,255,255,0.94); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border-top: 0.5px solid var(--line); z-index: 40; transition: transform 0.2s ease;
+      border-top: 0.5px solid var(--line); z-index: 40; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .bottom-nav.kb-hidden { transform: translateY(110%); pointer-events: none; }
-    .chat-top-row { display: flex; align-items: center; gap: 6px; }
+    .bottom-nav.kb-hidden { transform: translateY(120%); pointer-events: none; }
+    .chat-top-row { display: flex; align-items: center; gap: 8px; }
     .chat-back-btn {
-      width: 34px; height: 34px; flex-shrink: 0; border-radius: 999px; position: relative;
+      width: 36px; height: 36px; flex-shrink: 0; border-radius: 999px; position: relative;
       background: var(--card); border: 1px solid var(--line); color: var(--ink);
       display: grid; place-items: center; box-shadow: 0 1px 2px rgba(15,23,42,0.05);
     }
@@ -253,8 +318,8 @@
       position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 999px;
       background: var(--rose); border: 1.5px solid #fff;
     }
-    .nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; position: relative; }
-    .nav-ico-wrap { width: 50px; height: 29px; border-radius: 999px; display: grid; place-items: center; position: relative; transition: background 0.16s ease; }
+    .nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: 10.5px; font-weight: 600; position: relative; }
+    .nav-ico-wrap { width: 52px; height: 30px; border-radius: 999px; display: grid; place-items: center; position: relative; transition: background 0.18s ease, box-shadow 0.18s ease; }
     .nav-btn.active { color: var(--primary); }
     .nav-btn.active .nav-ico-wrap { background: var(--primary-soft); }
     .nav-badge {
@@ -263,17 +328,17 @@
     }
 
     /* Chat */
-    .chat-room-wrap { padding: 6px 12px 5px; background: var(--bg); border-bottom: 0.5px solid var(--line); flex-shrink: 0; }
-    .seg-control { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; overflow-x: auto; scrollbar-width: none; background: #E2E8F0; padding: 3px; border-radius: 12px; }
+    .chat-room-wrap { padding: 6px 12px 7px; background: var(--bg); border-bottom: 0.5px solid var(--line); flex-shrink: 0; }
+    .seg-control { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; overflow-x: auto; scrollbar-width: none; background: #E2E8F0; padding: 3px; border-radius: 13px; }
     .seg-control::-webkit-scrollbar { display: none; }
-    .seg-btn { flex: 1 0 auto; min-width: 42px; height: 32px; border-radius: 9px; font-size: 12px; font-weight: 700; padding: 0 7px; white-space: nowrap; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+    .seg-btn { flex: 1 0 auto; min-width: 42px; height: 32px; border-radius: 10px; font-size: 12px; font-weight: 700; padding: 0 8px; white-space: nowrap; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
     .seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(15,23,42,0.1); }
-    .chat-subbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 2px 1px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .chat-subbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 2px 2px; font-size: 12px; color: var(--muted); white-space: nowrap; }
     .chat-subbar > button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    .lab-tools-bar { display: flex; align-items: center; gap: 6px; padding: 5px 0 2px; overflow-x: auto; scrollbar-width: none; }
+    .lab-tools-bar { display: flex; align-items: center; gap: 7px; margin: 0 -12px; padding: 6px 12px 2px; overflow-x: auto; scrollbar-width: none; }
     .lab-tools-bar::-webkit-scrollbar { display: none; }
     .lab-tool-btn {
-      flex-shrink: 0; height: 30px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      flex-shrink: 0; height: 31px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #fff; color: var(--ink-2);
       border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15,23,42,0.04); white-space: nowrap;
     }
@@ -284,7 +349,7 @@
     .chat-body-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
     .chat-thread {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain; padding: 12px 12px 24px; display: flex; flex-direction: column; gap: 14px;
+      overscroll-behavior-y: contain; padding: 14px 14px 24px; display: flex; flex-direction: column; gap: 16px;
     }
     .chat-thread > * { flex-shrink: 0; }
     .msg-trig {
@@ -422,6 +487,7 @@
     .c-btn.zap { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-bd); }
     .c-btn.zap.on { background: var(--amber); color: #fff; border-color: var(--amber); }
     .c-btn.send { background: var(--primary); color: #fff; }
+    .c-btn.queue { background: var(--amber); color: #fff; box-shadow: 0 2px 8px rgba(217,119,6,0.28); }
     .c-btn.stop { background: var(--rose); color: #fff; }
     .attach-prev { display: flex; gap: 8px; padding: 4px 6px 8px; overflow-x: auto; }
     .attach-item { position: relative; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); flex-shrink: 0; }
@@ -429,17 +495,17 @@
     .attach-x { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 99px; background: rgba(15,23,42,0.75); color: #fff; font-size: 11px; display: grid; place-items: center; }
 
     /* Tasks */
-    .filter-strip { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 10px 0 6px; }
+    .filter-strip { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -16px; padding: 12px 16px 8px; }
     .filter-strip::-webkit-scrollbar { display: none; }
-    .f-chip { flex-shrink: 0; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .f-chip { flex-shrink: 0; height: 34px; padding: 0 13px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
     .f-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .f-chip.active .dot { background: #fff !important; }
-    .feat-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
-    .feat-head { padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: #F8FAFC; }
+    .feat-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-bottom: 12px; }
+    .feat-head { padding: 13px 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: #F8FAFC; }
     .feat-name { font-size: 15px; font-weight: 800; color: var(--ink); }
     .feat-bar { height: 4px; border-radius: 99px; background: #E2E8F0; overflow: hidden; margin-top: 6px; }
     .feat-bar > div { height: 100%; border-radius: 99px; }
-    .task-row { display: flex; align-items: center; gap: 12px; padding: 13px 14px; width: 100%; text-align: left; border-top: 1px solid var(--line-soft); }
+    .task-row { display: flex; align-items: center; gap: 12px; padding: 13px 15px; width: 100%; text-align: left; border-top: 1px solid var(--line-soft); }
     .task-row-title { font-size: 14.5px; font-weight: 600; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .task-row-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
     .stage-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
@@ -472,16 +538,16 @@
     .ios-sw input:checked + span::after { transform: translateX(20px); }
 
     /* Settings & Grouped Lists */
-    .group-list { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-bottom: 14px; }
+    .group-list { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-bottom: 14px; }
     .group-row {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 13px 15px; min-height: 52px; width: 100%; text-align: left;
+      padding: 13px 15px; min-height: 54px; width: 100%; text-align: left;
       border-top: 1px solid var(--line-soft); font-size: 14.5px; font-weight: 600;
     }
     .group-row:first-child { border-top: 0; }
-    .group-row-l { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1; }
-    .group-row-sub { font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 1px; }
-    .group-ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: var(--line-soft); color: var(--ink-2); }
+    .group-row-l { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+    .group-row-sub { font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 2px; }
+    .group-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; background: var(--line-soft); color: var(--ink-2); }
     .group-r-val { font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: right; max-width: 96px; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sub-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .sub-back { height: 36px; padding: 0 12px 0 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 13.5px; font-weight: 700; color: var(--primary); display: inline-flex; align-items: center; gap: 4px; }
@@ -563,151 +629,322 @@
     .empty-s { font-size: 13.5px; margin-bottom: 14px; }
     /* ---- Apple Liquid Glass Theme (toggleable body.theme-glass) ---- */
     body.theme-glass {
+      --glass-card-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.52) 100%);
+      --glass-pill-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.58) 100%);
+      --glass-ring: inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 -0.5px 0 rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+      --glass-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.14);
+      background: #E8EFFD;
+    }
+    body.theme-glass::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
       background:
-        radial-gradient(120% 70% at 8% -5%, rgba(99, 102, 241, 0.16), transparent 55%),
-        radial-gradient(100% 60% at 96% 8%, rgba(14, 165, 233, 0.15), transparent 52%),
-        radial-gradient(90% 60% at 50% 105%, rgba(236, 72, 153, 0.10), transparent 55%),
-        #EBF0FA;
+        radial-gradient(85% 52% at 6% -2%, rgba(99, 102, 241, 0.25), transparent 62%),
+        radial-gradient(80% 50% at 96% 10%, rgba(14, 165, 233, 0.23), transparent 58%),
+        radial-gradient(75% 48% at 88% 58%, rgba(56, 189, 248, 0.16), transparent 60%),
+        radial-gradient(85% 55% at 14% 96%, rgba(168, 85, 247, 0.16), transparent 60%),
+        radial-gradient(70% 45% at 75% 98%, rgba(20, 184, 166, 0.13), transparent 58%);
     }
     body.theme-glass #scrChat { background: transparent; }
     body.theme-glass .top-bar {
-      background: rgba(255, 255, 255, 0.56);
-      backdrop-filter: blur(28px) saturate(210%);
-      -webkit-backdrop-filter: blur(28px) saturate(210%);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-      box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+      background: rgba(255, 255, 255, 0.52);
+      backdrop-filter: blur(30px) saturate(215%);
+      -webkit-backdrop-filter: blur(30px) saturate(215%);
+      border-bottom: 0.5px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.05), 0 8px 22px -12px rgba(15, 23, 42, 0.14);
     }
-    body.theme-glass .conn-pill,
-    body.theme-glass .f-chip:not(.active),
-    body.theme-glass .starter-chip,
-    body.theme-glass .sub-back {
-      background: rgba(255, 255, 255, 0.66);
+    body.theme-glass .offline-banner {
+      background: rgba(255, 241, 242, 0.78);
       backdrop-filter: blur(18px) saturate(180%);
       -webkit-backdrop-filter: blur(18px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.86);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 3px 10px -2px rgba(15, 23, 42, 0.06);
+      border-bottom-color: rgba(254, 205, 211, 0.75);
+    }
+    body.theme-glass .build-banner {
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+    }
+    body.theme-glass .conn-pill,
+    body.theme-glass .home-eng-pill,
+    body.theme-glass .f-chip:not(.active),
+    body.theme-glass .starter-chip,
+    body.theme-glass .sub-back,
+    body.theme-glass .chat-back-btn,
+    body.theme-glass .lab-tool-btn:not(.is-primary):not(.is-hot):not(.is-warn),
+    body.theme-glass .chat-jump-btm {
+      background: var(--glass-pill-bg);
+      backdrop-filter: blur(20px) saturate(195%);
+      -webkit-backdrop-filter: blur(20px) saturate(195%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: var(--glass-ring), 0 4px 12px -4px rgba(15, 23, 42, 0.10);
+    }
+    body.theme-glass .lab-tool-btn.is-hot {
+      background: linear-gradient(180deg, rgba(238, 242, 255, 0.88), rgba(224, 231, 255, 0.66));
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border-color: rgba(199, 210, 254, 0.85);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 10px -4px rgba(79, 70, 229, 0.22);
+    }
+    body.theme-glass .lab-tool-btn.is-warn {
+      background: linear-gradient(180deg, rgba(255, 251, 235, 0.88), rgba(254, 243, 199, 0.68));
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border-color: rgba(253, 230, 138, 0.9);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 10px -4px rgba(217, 119, 6, 0.20);
+    }
+    body.theme-glass .f-chip.active,
+    body.theme-glass .lab-tool-btn.is-primary,
+    body.theme-glass .dec-btn {
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.94), rgba(99, 102, 241, 0.88));
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 6px 16px -6px rgba(79, 70, 229, 0.48);
     }
     body.theme-glass .card,
-    body.theme-glass .home-hero,
     body.theme-glass .home-act:not(.is-primary),
     body.theme-glass .dec-card,
     body.theme-glass .triage-card,
     body.theme-glass .feat-card,
     body.theme-glass .group-list {
-      background: rgba(255, 255, 255, 0.64);
-      backdrop-filter: blur(26px) saturate(195%);
-      -webkit-backdrop-filter: blur(26px) saturate(195%);
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 8px 26px -10px rgba(15, 23, 42, 0.10);
+      background: var(--glass-card-bg);
+      backdrop-filter: blur(26px) saturate(200%);
+      -webkit-backdrop-filter: blur(26px) saturate(200%);
+      border: 1px solid rgba(255, 255, 255, 0.84);
+      box-shadow: var(--glass-ring), var(--glass-shadow);
     }
-    body.theme-glass .home-eng-pill {
-      background: rgba(255, 255, 255, 0.68);
+    body.theme-glass .home-hero {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.84) 0%, rgba(238, 242, 255, 0.62) 55%, rgba(224, 242, 254, 0.56) 100%);
+      backdrop-filter: blur(30px) saturate(210%);
+      -webkit-backdrop-filter: blur(30px) saturate(210%);
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      box-shadow: var(--glass-ring), 0 14px 34px -14px rgba(79, 70, 229, 0.20), 0 8px 22px -12px rgba(15, 23, 42, 0.12);
+    }
+    body.theme-glass .hero-kpi-pill {
+      background: rgba(79, 70, 229, 0.10);
+      border-color: rgba(165, 180, 252, 0.7);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    }
+    body.theme-glass .hero-bar { background: rgba(15, 23, 42, 0.08); }
+    body.theme-glass .hero-stats { border-top-color: rgba(15, 23, 42, 0.06); }
+    body.theme-glass .hero-stat { border-right-color: rgba(15, 23, 42, 0.06); }
+    body.theme-glass .home-act.is-primary {
+      background: linear-gradient(155deg, rgba(238, 242, 255, 0.90) 0%, rgba(224, 231, 255, 0.70) 100%);
+      backdrop-filter: blur(22px) saturate(195%);
+      -webkit-backdrop-filter: blur(22px) saturate(195%);
+      border: 1px solid rgba(165, 180, 252, 0.78);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 0.5px rgba(79, 70, 229, 0.10), 0 8px 20px -8px rgba(79, 70, 229, 0.22);
+    }
+    body.theme-glass .home-calm {
+      background: linear-gradient(155deg, rgba(240, 253, 250, 0.82), rgba(204, 251, 241, 0.62));
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+      border-color: rgba(153, 246, 228, 0.8);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 6px 18px -8px rgba(13, 148, 136, 0.18);
+    }
+    body.theme-glass .dec-chip,
+    body.theme-glass .opt-chip:not(.is-selected) {
+      background: rgba(238, 242, 255, 0.78);
+      border-color: rgba(199, 210, 254, 0.8);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    body.theme-glass .triage-role {
+      background: rgba(15, 23, 42, 0.06);
+    }
+    body.theme-glass .opt-card {
+      background: rgba(255, 255, 255, 0.56);
       border-color: rgba(255, 255, 255, 0.86);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 0 0 0.5px rgba(15, 23, 42, 0.05);
     }
+    body.theme-glass .opt-card.is-selected {
+      background: rgba(238, 242, 255, 0.90);
+      border-color: rgba(79, 70, 229, 0.65);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 4px 12px -4px rgba(79, 70, 229, 0.22);
+    }
+    body.theme-glass .opt-badge { background: rgba(15, 23, 42, 0.08); }
+    body.theme-glass .opt-card.is-selected .opt-badge { background: var(--primary); color: #fff; }
     body.theme-glass .feat-head {
-      background: rgba(255, 255, 255, 0.45);
+      background: rgba(255, 255, 255, 0.40);
     }
     body.theme-glass .task-row,
     body.theme-glass .group-row {
       border-top-color: rgba(15, 23, 42, 0.06);
     }
-    body.theme-glass .auto-chip:not(.on) {
-      background: rgba(255, 255, 255, 0.56);
-      border-color: rgba(255, 255, 255, 0.82);
+    body.theme-glass .group-row:active,
+    body.theme-glass .feat-head:active,
+    body.theme-glass .hero-stat:active {
+      background-color: rgba(255, 255, 255, 0.48);
     }
-    body.theme-glass .auto-pill.on {
-      background: rgba(209, 250, 229, 0.72);
+    body.theme-glass .auto-box { border-top-color: rgba(15, 23, 42, 0.06); }
+    body.theme-glass .auto-chip:not(.on) {
+      background: rgba(15, 23, 42, 0.035);
+      border-color: rgba(255, 255, 255, 0.72);
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    body.theme-glass .auto-chip.on {
+      background: linear-gradient(180deg, rgba(209, 250, 229, 0.86), rgba(167, 243, 208, 0.64));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-color: rgba(16, 185, 129, 0.38);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 3px 10px -4px rgba(16, 185, 129, 0.28);
+    }
+    body.theme-glass .search-input,
+    body.theme-glass .f-input,
+    body.theme-glass .f-select,
+    body.theme-glass .f-textarea,
+    body.theme-glass .triage-input {
+      background-color: rgba(255, 255, 255, 0.56);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      border-color: rgba(16, 185, 129, 0.35);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(15, 23, 42, 0.06);
+    }
+    body.theme-glass .search-input:focus,
+    body.theme-glass .f-input:focus,
+    body.theme-glass .f-select:focus,
+    body.theme-glass .f-textarea:focus,
+    body.theme-glass .triage-input:focus {
+      background-color: rgba(255, 255, 255, 0.90);
+      border-color: rgba(79, 70, 229, 0.6);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
     }
     body.theme-glass .btn-primary {
-      background: linear-gradient(135deg, rgba(79, 70, 229, 0.92), rgba(99, 102, 241, 0.88));
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 8px 20px -6px rgba(79, 70, 229, 0.45);
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.94), rgba(99, 102, 241, 0.88));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 8px 20px -6px rgba(79, 70, 229, 0.45);
+    }
+    body.theme-glass .btn-soft {
+      background: rgba(238, 242, 255, 0.78);
+      border-color: rgba(199, 210, 254, 0.85);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+    body.theme-glass .btn-ghost {
+      background: rgba(255, 255, 255, 0.66);
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: var(--glass-ring);
     }
     body.theme-glass .bottom-nav {
-      left: 12px; right: 12px; bottom: var(--sab-safe);
-      height: 58px; padding: 5px 6px;
+      left: 14px; right: 14px; bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+      height: 60px; padding: 5px 8px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.68);
-      backdrop-filter: blur(30px) saturate(210%);
-      -webkit-backdrop-filter: blur(30px) saturate(210%);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.56) 100%);
+      backdrop-filter: blur(32px) saturate(220%);
+      -webkit-backdrop-filter: blur(32px) saturate(220%);
       border: 1px solid rgba(255, 255, 255, 0.88);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.96), 0 12px 32px -6px rgba(15, 23, 42, 0.16);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(15, 23, 42, 0.04), 0 0 0 0.5px rgba(15, 23, 42, 0.06), 0 14px 34px -8px rgba(15, 23, 42, 0.22);
     }
     body.theme-glass .nav-btn.active .nav-ico-wrap {
-      background: rgba(79, 70, 229, 0.13);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      background: linear-gradient(180deg, rgba(79, 70, 229, 0.16), rgba(99, 102, 241, 0.10));
+      border: 0.5px solid rgba(79, 70, 229, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 2px 8px -2px rgba(79, 70, 229, 0.25);
     }
     body.theme-glass .screen:not(.is-chat) {
-      padding-bottom: calc(var(--nav-h) + var(--sab-safe) + 28px);
+      padding-bottom: calc(60px + max(env(safe-area-inset-bottom, 0px), 12px) + 28px);
     }
     body.theme-glass .screen.is-chat {
       padding: 0;
     }
     body.theme-glass .chat-room-wrap {
-      background: rgba(255, 255, 255, 0.44);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.65);
+      background: rgba(255, 255, 255, 0.46);
+      backdrop-filter: blur(26px) saturate(200%);
+      -webkit-backdrop-filter: blur(26px) saturate(200%);
+      border-bottom: 0.5px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.04);
     }
     body.theme-glass .seg-control {
-      background: rgba(148, 163, 184, 0.22);
-      border: 1px solid rgba(255, 255, 255, 0.55);
+      background: rgba(15, 23, 42, 0.065);
+      border: 0.5px solid rgba(255, 255, 255, 0.65);
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
     }
     body.theme-glass .seg-btn.active {
-      background: rgba(255, 255, 255, 0.9);
-      box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(15, 23, 42, 0.08);
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: inset 0 1px 0 #fff, 0 0 0 0.5px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.09);
     }
     body.theme-glass .composer-dock {
-      background: transparent; border-top: 0;
-      padding: 6px 10px var(--sab-safe);
+      background: linear-gradient(180deg, rgba(232, 239, 253, 0) 0%, rgba(232, 239, 253, 0.72) 52%, rgba(232, 239, 253, 0.92) 100%);
+      border-top: 0;
+      padding: 8px 12px max(env(safe-area-inset-bottom, 0px), 10px);
     }
     body.theme-glass .composer-dock.kb-open {
       padding-bottom: 6px;
     }
     body.theme-glass .composer-box {
-      background: rgba(255, 255, 255, 0.74);
-      backdrop-filter: blur(24px) saturate(200%);
-      -webkit-backdrop-filter: blur(24px) saturate(200%);
-      border: 1px solid rgba(255, 255, 255, 0.9);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 8px 24px -6px rgba(15, 23, 42, 0.12);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.66));
+      backdrop-filter: blur(28px) saturate(210%);
+      -webkit-backdrop-filter: blur(28px) saturate(210%);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.98), 0 0 0 0.5px rgba(15, 23, 42, 0.06), 0 10px 28px -8px rgba(15, 23, 42, 0.16);
     }
-    body.theme-glass .msg-u {
-      background: linear-gradient(135deg, rgba(79, 70, 229, 0.92), rgba(99, 102, 241, 0.88));
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 16px -4px rgba(79, 70, 229, 0.35);
+    body.theme-glass .composer-box:focus-within {
+      border-color: rgba(79, 70, 229, 0.55);
+      box-shadow: inset 0 1.5px 0 #fff, 0 0 0 3px rgba(79, 70, 229, 0.15), 0 10px 28px -8px rgba(79, 70, 229, 0.22);
     }
-    body.theme-glass .msg-a .md-tbl-list,
-    body.theme-glass .msg-a .md-details,
-    body.theme-glass .think-body {
-      background: rgba(255, 255, 255, 0.62);
+    body.theme-glass .queue-strip {
+      background: rgba(255, 251, 235, 0.82);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
+    }
+    body.theme-glass .msg-u {
+      background: linear-gradient(135deg, rgba(79, 70, 229, 0.94), rgba(99, 102, 241, 0.88));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 6px 18px -4px rgba(79, 70, 229, 0.36);
+    }
+    body.theme-glass .msg-a + .msg-a {
+      border-top-color: rgba(15, 23, 42, 0.07);
+    }
+    body.theme-glass .msg-trig,
+    body.theme-glass .msg-a .md-tbl-list,
+    body.theme-glass .msg-a .md-details,
+    body.theme-glass .think-body,
+    body.theme-glass .md-pro blockquote {
+      background: rgba(255, 255, 255, 0.62);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
       border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.05);
+    }
+    body.theme-glass .think-pill,
+    body.theme-glass .msg-act-btn {
+      background: rgba(255, 255, 255, 0.64);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 0.5px rgba(15, 23, 42, 0.05);
+    }
+    body.theme-glass .scrim {
+      background: rgba(15, 23, 42, 0.34);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
     body.theme-glass .sheet {
-      background: rgba(255, 255, 255, 0.84);
-      backdrop-filter: blur(32px) saturate(200%);
-      -webkit-backdrop-filter: blur(32px) saturate(200%);
-      border-top: 1px solid rgba(255, 255, 255, 0.92);
+      border-radius: 26px 26px 0 0;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.80) 100%);
+      backdrop-filter: blur(36px) saturate(210%);
+      -webkit-backdrop-filter: blur(36px) saturate(210%);
+      border-top: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.18);
     }
     body.theme-glass .sheet-foot {
-      background: rgba(255, 255, 255, 0.55);
-      border-top-color: rgba(255, 255, 255, 0.7);
+      background: rgba(255, 255, 255, 0.58);
+      border-top-color: rgba(255, 255, 255, 0.72);
+    }
+    body.theme-glass #toast {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(22px) saturate(190%);
+      -webkit-backdrop-filter: blur(22px) saturate(190%);
+      border: 0.5px solid rgba(255, 255, 255, 0.24);
     }
     body.theme-glass #pinScreen {
       background:
-        radial-gradient(90% 55% at 15% 10%, rgba(99, 102, 241, 0.18), transparent 60%),
-        radial-gradient(85% 55% at 88% 18%, rgba(14, 165, 233, 0.16), transparent 58%),
-        #EBF0FA;
+        radial-gradient(90% 55% at 15% 10%, rgba(99, 102, 241, 0.24), transparent 60%),
+        radial-gradient(85% 55% at 88% 18%, rgba(14, 165, 233, 0.22), transparent 58%),
+        radial-gradient(80% 50% at 50% 95%, rgba(168, 85, 247, 0.15), transparent 60%),
+        #E8EFFD;
     }
     body.theme-glass .key-btn {
-      background: rgba(255, 255, 255, 0.64);
-      backdrop-filter: blur(22px) saturate(190%);
-      -webkit-backdrop-filter: blur(22px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.88);
-      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.96), 0 6px 18px -4px rgba(15, 23, 42, 0.08);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.56));
+      backdrop-filter: blur(22px) saturate(195%);
+      -webkit-backdrop-filter: blur(22px) saturate(195%);
+      border: 1px solid rgba(255, 255, 255, 0.90);
+      box-shadow: var(--glass-ring), 0 8px 20px -6px rgba(15, 23, 42, 0.10);
     }
     body.theme-glass .key-btn.ghost {
       background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
@@ -745,6 +982,13 @@
     <div id="offlineBanner" class="offline-banner hidden">
       <span>Mất kết nối tới máy tính SCALVIS</span>
       <button id="btnRetryConn" style="color:var(--rose-tx);font-weight:800;">Thử lại</button>
+    </div>
+    <div id="buildStatusBanner" class="build-banner hidden" role="status" aria-live="polite">
+      <div class="build-banner-txt">
+        <div id="buildBannerTitle"></div>
+        <div id="buildBannerSub" class="build-banner-sub hidden"></div>
+      </div>
+      <button type="button" id="buildBannerClose" class="build-banner-btn hidden">Đã hiểu</button>
     </div>
 
     <main id="scrHome" class="screen"></main>
@@ -824,6 +1068,7 @@
       copy: (s = 14) => svg('<rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', s),
       zap: (s = 18) => svg('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', s, 2.2),
       up: (s = 18) => svg('<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>', s, 2.4),
+      queueSend: (s = 18) => svg('<line x1="12" y1="15" x2="12" y2="4"/><polyline points="7 9 12 4 17 9"/><line x1="5" y1="18.5" x2="19" y2="18.5"/><line x1="7" y1="21.5" x2="17" y2="21.5"/>', s, 2.1),
       stop: (s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
       sync: (s = 17) => svg('<path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><polyline points="21 3 21 8 16 8"/>', s, 2.2),
       search: (s = 16) => svg('<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', s, 2.2),
@@ -937,7 +1182,7 @@
       try { localStorage.setItem('sm_ui_theme', next); } catch { }
       document.body.classList.toggle('theme-glass', next === 'glass');
       const tc = document.querySelector('meta[name="theme-color"]');
-      if (tc) tc.setAttribute('content', next === 'glass' ? '#EBF0FA' : '#F8FAFC');
+      if (tc) tc.setAttribute('content', next === 'glass' ? '#E8EFFD' : '#F8FAFC');
     }
 
     function toast(msg) {
@@ -1237,6 +1482,17 @@
     }
     function taskTime(t) { const ms = Date.parse(t?.assignedAt || t?.createdAt || t?.updatedAt || ''); return Number.isFinite(ms) ? ms : 0; }
     function taskShortDate(t) { const ms = taskTime(t); if (!ms) return ''; const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; }
+    function fmtDateTime(ts) {
+      const ms = typeof ts === 'number' ? ts : Date.parse(ts || '');
+      if (!Number.isFinite(ms) || ms <= 0) return '';
+      const d = new Date(ms);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mo = String(d.getMonth() + 1).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      const yr = d.getFullYear() !== new Date().getFullYear() ? `/${String(d.getFullYear()).slice(-2)}` : '';
+      return `${dd}/${mo}${yr} · ${hh}:${mi}`;
+    }
     function fmtTitle(t) {
       const code = String(t.code || '').toUpperCase(), fc = String(t.featureCode || '').toUpperCase();
       let body = String(t.title || '').replace(/^(\[[^\]]+\]\s*)+/, '').trim();
@@ -1293,6 +1549,21 @@
       return `<a class="${cls}" href="${esc(fixed)}" target="_blank" rel="noopener" title="${esc(fixed)}">${esc(nice)} ↗</a>`;
     }
 
+    function formatShortFileRef(rawRef, customLabel = '') {
+      const raw = String(rawRef || '').trim();
+      const [cleanPath, hashPart = ''] = raw.replace(/^file:\/{2,3}/i, '').split('#');
+      let decoded = cleanPath;
+      try { decoded = decodeURIComponent(cleanPath); } catch { }
+      const base = decoded.split(/[\\/]/).filter(Boolean).pop() || decoded;
+      const lineTag = /^L\d+/i.test(hashPart) ? `:${hashPart.replace(/^L/i, 'L')}` : '';
+      let lbl = String(customLabel || '').trim();
+      if (!lbl || /^file:\/\//i.test(lbl) || /[\\/]/.test(lbl) || lbl.length > 36) {
+        lbl = base.length > 34 ? `${base.slice(0, 18)}…${base.slice(-12)}` : base;
+      }
+      if (lineTag && !lbl.includes(':L') && !lbl.includes('#L')) lbl += lineTag;
+      return `<code title="${esc(raw)}">${esc(lbl)}</code>`;
+    }
+
     function inlineMd(rawText) {
       const imgSlots = [];
       let s = String(rawText || '').replace(/!\[([^\]\n]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
@@ -1312,18 +1583,38 @@
         codeSlots.push(renderLinkPill(url, ''));
         return `@@CODE${codeSlots.length - 1}@@`;
       });
+      s = s.replace(/`(file:\/\/\/[^`\s)]+)`/gi, (_, fUrl) => {
+        codeSlots.push(formatShortFileRef(fUrl));
+        return `@@CODE${codeSlots.length - 1}@@`;
+      });
       s = s.replace(/`([^`]+)`/g, (_, code) => {
-        codeSlots.push(`<code>${esc(code)}</code>`);
+        if (/^(?:[A-Za-z]:[\\/]|\/Users\/|\/home\/)[^\s]{24,}$/.test(code.trim())) {
+          codeSlots.push(formatShortFileRef(code.trim()));
+        } else {
+          codeSlots.push(`<code>${esc(code)}</code>`);
+        }
         return `@@CODE${codeSlots.length - 1}@@`;
       });
       const linkSlots = [];
+      s = s.replace(/\[([^\]]+)\]\((file:\/\/\/[^\s)]+)\)/gi, (_, lbl, fUrl) => {
+        codeSlots.push(formatShortFileRef(fUrl, lbl));
+        return `@@CODE${codeSlots.length - 1}@@`;
+      });
       s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, lbl, url) => {
         linkSlots.push(renderLinkPill(url, lbl));
         return `@@LINK${linkSlots.length - 1}@@`;
       });
+      s = s.replace(/(file:\/\/\/[^\s<>()\[\]]+)/gi, (fUrl) => {
+        codeSlots.push(formatShortFileRef(fUrl));
+        return `@@CODE${codeSlots.length - 1}@@`;
+      });
       s = s.replace(/(https?:\/\/[^\s<>()\[\]]+)/g, (url) => {
         linkSlots.push(renderLinkPill(url, ''));
         return `@@LINK${linkSlots.length - 1}@@`;
+      });
+      s = s.replace(/(^|[\s(])((?:[A-Za-z]:[\\/]|\/Users\/|\/home\/)[^\s<>()\[\]]{28,})/g, (m, pre, p) => {
+        codeSlots.push(formatShortFileRef(p));
+        return `${pre}@@CODE${codeSlots.length - 1}@@`;
       });
       s = esc(s);
       s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
@@ -1464,6 +1755,12 @@
           }
           if (ch.tagName === 'A') {
             const href = ch.getAttribute('href') || '';
+            if (/^file:\/\//i.test(href)) {
+              const holder = document.createElement('span');
+              holder.innerHTML = formatShortFileRef(href, ch.textContent || '');
+              ch.replaceWith(holder.firstElementChild || document.createTextNode(ch.textContent || ''));
+              continue;
+            }
             if (!/^(?:https?:\/\/|discord:\/\/)/i.test(href)) { ch.replaceWith(document.createTextNode(ch.textContent || '')); continue; }
             const fixed = rewriteLocalUrl(href);
             const rawLbl = (ch.textContent || '').replace(/\s*↗\s*$/, '').trim();
@@ -1657,12 +1954,476 @@
     }
     document.querySelectorAll('.nav-btn').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
 
-    function maybePushNotification(title, body, tag = 'scalvis-alert') {
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+      const rawData = atob(base64);
+      const output = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) output[i] = rawData.charCodeAt(i);
+      return output;
+    }
+
+    function getPushDiagnostics() {
+      const ua = navigator.userAgent || '';
+      const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isStandalone = Boolean(window.matchMedia?.('(display-mode: standalone)')?.matches || navigator.standalone === true);
+      const isSecure = Boolean(window.isSecureContext || location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+      const hasSw = 'serviceWorker' in navigator;
+      const hasNotif = 'Notification' in window;
+      const hasPush = 'PushManager' in window;
+      const permission = hasNotif ? Notification.permission : 'unsupported';
+      const pairing = st.pairing || st.remote || {};
+      return {
+        isIos,
+        isStandalone,
+        isSecure,
+        hasSw,
+        hasNotif,
+        hasPush,
+        permission,
+        httpsUrl: pairing.tailscaleHttpsUrl || '',
+        serveActive: Boolean(pairing.tailscaleServeActive),
+        tsAvailable: Boolean(pairing.tailscaleAvailable || (Array.isArray(pairing.tailscaleUrls) && pairing.tailscaleUrls.length))
+      };
+    }
+
+    async function subscribeWebPush() {
+      const diag = getPushDiagnostics();
+      if (!diag.isSecure) return { ok: false, reason: 'not_https', error: 'Cần mở qua HTTPS (Tailscale) mới bật được Web Push.' };
+      if (!diag.hasSw || !diag.hasPush) return { ok: false, reason: diag.isIos && !diag.isStandalone ? 'ios_need_home_screen' : 'no_push_manager', error: diag.isIos && !diag.isStandalone ? 'Trên iPhone cần Thêm vào MH chính trước.' : 'Trình duyệt không hỗ trợ PushManager.' };
+      let reg = await navigator.serviceWorker.getRegistration('/m').catch(() => null);
+      if (!reg) reg = await navigator.serviceWorker.register('/m/sw.js').catch(() => null);
+      const readyReg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, rej) => setTimeout(() => rej(new Error('Service Worker chưa sẵn sàng (timeout)')), 6000))
+      ]).catch((err) => ({ _err: err }));
+      if (readyReg?._err && !reg) return { ok: false, reason: 'sw_not_ready', error: readyReg._err.message };
+      if (!readyReg?._err && readyReg) reg = readyReg;
+      if (!reg?.pushManager) return { ok: false, reason: 'no_push_manager', error: 'Service Worker chưa kích hoạt PushManager.' };
+      const keyRes = await api('/api/push/vapid-key');
+      if (!keyRes?.publicKey) return { ok: false, reason: 'no_vapid_key', error: 'Server chưa tạo VAPID key.' };
+      const appKey = urlBase64ToUint8Array(keyRes.publicKey);
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        try {
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+        } catch (err) {
+          if (err?.name === 'InvalidStateError') {
+            const stale = await reg.pushManager.getSubscription().catch(() => null);
+            if (stale) await stale.unsubscribe().catch(() => {});
+            sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
+          } else {
+            throw err;
+          }
+        }
+      }
+      const saved = await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON ? sub.toJSON() : sub }) });
+      return { ok: true, subscriptionCount: saved?.subscriptionCount || 1 };
+    }
+
+    async function unsubscribeWebPush() {
+      if (!('serviceWorker' in navigator)) return;
       try {
-        if (!st.notifyEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
-        if (document.visibilityState !== 'hidden') return;
-        new Notification(title, { body: String(body || '').slice(0, 140), tag });
+        const reg = await navigator.serviceWorker.getRegistration('/m').catch(() => null);
+        const sub = reg?.pushManager ? await reg.pushManager.getSubscription().catch(() => null) : null;
+        if (sub) {
+          const ep = sub.endpoint;
+          await sub.unsubscribe().catch(() => {});
+          await api('/api/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: ep }) }).catch(() => {});
+        }
       } catch { }
+    }
+
+    function openPushSetupSheet(reasonText = '') {
+      const renderBody = () => {
+        const d = getPushDiagnostics();
+        const badge = (ok, warn = false) => ok
+          ? '<span class="pill" style="background:var(--teal-bg);color:var(--teal-tx);">Đạt</span>'
+          : warn
+            ? '<span class="pill" style="background:var(--amber-bg);color:var(--amber-tx);">Cần làm</span>'
+            : '<span class="pill" style="background:var(--rose-bg);color:var(--rose-tx);">Chưa đạt</span>';
+        const permLabel = d.permission === 'granted' ? 'Đã cấp quyền' : d.permission === 'denied' ? 'Bị chặn trong Cài đặt' : d.permission === 'default' ? 'Chưa xin quyền' : 'Chưa hỗ trợ (thiếu HTTPS / PWA)';
+        const canActivateNow = d.isSecure && d.hasNotif && d.hasPush && (!d.isIos || d.isStandalone) && d.permission !== 'denied';
+
+        openSheet(
+          'Thông báo đẩy trên điện thoại',
+          `${reasonText ? `<div class="card" style="padding:11px 12px;margin-bottom:10px;border-color:var(--amber-bd);background:var(--amber-bg);color:var(--amber-tx);font-size:13px;font-weight:600;">${esc(reasonText)}</div>` : ''}
+          <div class="group-list" style="margin-bottom:12px;">
+            <div class="group-row"><div style="min-width:0;flex:1;"><div style="font-weight:600;">1. Kết nối HTTPS bảo mật</div><div class="group-row-sub">${d.isSecure ? esc(location.origin) : `Đang mở qua ${esc(location.protocol)} (trình duyệt khóa Push trên HTTP)`}</div></div>${badge(d.isSecure)}</div>
+            ${d.isIos ? `<div class="group-row"><div style="min-width:0;flex:1;"><div style="font-weight:600;">2. Mở từ Màn hình chính (iPhone)</div><div class="group-row-sub">${d.isStandalone ? 'Đang chạy ở chế độ App PWA' : 'Safari: bấm Chia sẻ (↑) → Thêm vào MH chính, rồi mở từ icon app'}</div></div>${badge(d.isStandalone, !d.isStandalone)}</div>` : ''}
+            <div class="group-row"><div style="min-width:0;flex:1;"><div style="font-weight:600;">${d.isIos ? '3' : '2'}. Quyền thông báo</div><div class="group-row-sub">${esc(permLabel)}</div></div>${badge(d.permission === 'granted', d.permission === 'default')}</div>
+            <div class="group-row"><div style="min-width:0;flex:1;"><div style="font-weight:600;">${d.isIos ? '4' : '3'}. Web Push chạy nền</div><div class="group-row-sub">${st.notifyEnabled ? 'Đã kết nối với SCALVIS PC' : 'Chưa đăng ký thiết bị này'}</div></div>${badge(st.notifyEnabled, !st.notifyEnabled)}</div>
+          </div>
+          ${!d.isSecure ? `
+            <div class="card" style="padding:12px;margin-bottom:10px;">
+              <div style="font-weight:700;font-size:13.5px;margin-bottom:6px;">Cách bật HTTPS miễn phí qua Tailscale</div>
+              ${d.serveActive && d.httpsUrl ? `
+                <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">HTTPS Tailscale đã sẵn sàng! Mở link dưới đây trên Safari/Chrome rồi thêm ra Màn hình chính:</div>
+                <div class="mono" style="font-size:12px;padding:8px 10px;background:var(--line-soft);border-radius:8px;word-break:break-all;margin-bottom:8px;">${esc(d.httpsUrl)}</div>
+                <div style="display:flex;gap:8px;">
+                  <a href="${esc(d.httpsUrl)}" class="btn-primary" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">Mở bản HTTPS</a>
+                  <button type="button" class="btn-soft" id="pushCopyHttpsBtn">Copy</button>
+                </div>
+              ` : `
+                <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">PC cần bật <strong>Tailscale Serve (HTTPS)</strong> để điện thoại dùng được Push &amp; Micro.</div>
+                <button type="button" class="btn-primary" id="pushEnableTsHttpsBtn">Bật HTTPS Tailscale trên PC</button>
+                <div id="pushTsHint" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+              `}
+            </div>
+          ` : ''}
+          ${d.permission === 'denied' ? `<div class="card" style="padding:12px;font-size:12.5px;color:var(--muted);">Quyền thông báo đang bị khóa. Hãy vào <strong>Cài đặt điện thoại → Thông báo → SCALVIS</strong> (hoặc Cài đặt trang web trên Chrome) để bật lại.</div>` : ''}`,
+          `<div style="display:flex;gap:8px;width:100%;">
+            ${st.notifyEnabled ? `<button type="button" class="btn-primary" id="pushSheetTestBtn" style="flex:1;">Gửi thử thông báo</button><button type="button" class="btn-soft" id="pushSheetOffBtn">Tắt</button>` : canActivateNow ? `<button type="button" class="btn-primary" id="pushSheetOnBtn" style="flex:1;">Bật thông báo đẩy</button>` : `<button type="button" class="btn-soft" id="pushSheetCloseBtn" style="flex:1;">Đóng</button>`}
+          </div>`
+        );
+
+        if ($('pushCopyHttpsBtn')) $('pushCopyHttpsBtn').onclick = async () => { const ok = await copyText(d.httpsUrl); toast(ok ? 'Đã copy link HTTPS' : 'Giữ để copy'); };
+        if ($('pushSheetCloseBtn')) $('pushSheetCloseBtn').onclick = closeSheet;
+        if ($('pushEnableTsHttpsBtn')) {
+          $('pushEnableTsHttpsBtn').onclick = async () => {
+            const btn = $('pushEnableTsHttpsBtn');
+            btn.disabled = true; btn.textContent = 'Đang bật HTTPS…';
+            try {
+              const res = await api('/api/mobile/tailscale-https', { method: 'POST', body: JSON.stringify({ enabled: true }) });
+              st.pairing = { ...(st.pairing || {}), ...res };
+              if (res?.ok && res?.httpsUrl) {
+                toast('Đã bật HTTPS Tailscale!');
+                renderBody();
+              } else if (res?.enableUrl) {
+                $('pushTsHint').innerHTML = `
+                  <div style="margin-bottom:8px;">Tài khoản Tailscale cần bấm cho phép <strong>Serve / HTTPS</strong> 1 lần duy nhất:</div>
+                  <a href="${esc(res.enableUrl)}" target="_blank" rel="noopener" class="btn-primary" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:6px;">Bật Tailscale Serve (1 chạm) ↗</a>
+                  <div style="font-size:11.5px;color:var(--muted);">Bấm link trên → bấm Enable trong Tailscale → quay lại bấm <strong>Thử lại</strong>.</div>
+                `;
+                btn.disabled = false; btn.textContent = 'Thử lại';
+              } else {
+                $('pushTsHint').textContent = res?.error || 'Chưa bật được Tailscale Serve.';
+                btn.disabled = false; btn.textContent = 'Thử lại';
+              }
+            } catch (err) {
+              const msg = String(err?.message || '');
+              if (/404|not found/i.test(msg)) {
+                $('pushTsHint').innerHTML = `
+                  <div id="pushInstallWrap" style="margin-bottom:8px;">Backend trên PC đang chạy bản cũ. Đang kiểm tra bản cài vừa build…</div>
+                  <button type="button" class="btn-soft" id="pushQuickBuildBtn" style="width:100%;">Build App trên PC ngay</button>
+                `;
+                api('/api/app/update').then((upd) => {
+                  if (upd?.newer && upd?.supported && $('pushInstallWrap') && $('pushQuickBuildBtn')) {
+                    $('pushInstallWrap').innerHTML = `Đã có file cài đặt mới vừa build (<strong>${esc(upd.installer?.filename || 'SCALVIS-Setup')}</strong>). Bấm nút dưới để cài &amp; khởi động lại trong ~5 giây:`;
+                    $('pushQuickBuildBtn').className = 'btn-primary';
+                    $('pushQuickBuildBtn').textContent = 'Cài bản vừa build (5 giây)';
+                    $('pushQuickBuildBtn').dataset.installOnly = '1';
+                  } else if ($('pushInstallWrap')) {
+                    $('pushInstallWrap').textContent = 'Backend trên PC đang chạy bản cũ. Bấm nút dưới để PC Build & cài đặt (~3 phút):';
+                  }
+                }).catch(() => {});
+                if ($('pushQuickBuildBtn')) {
+                  $('pushQuickBuildBtn').onclick = () => {
+                    const qb = $('pushQuickBuildBtn');
+                    const installOnly = qb.dataset.installOnly === '1';
+                    runMobileBuildFlow({
+                      installOnly,
+                      buttonEl: qb,
+                      idleLabel: installOnly ? 'Cài bản vừa build (5 giây)' : 'Build App trên PC ngay',
+                      onLog: (line) => { const t = String(line || '').trim(); if (t && qb) qb.textContent = t.slice(0, 44); }
+                    });
+                  };
+                }
+              } else {
+                $('pushTsHint').textContent = msg;
+              }
+              btn.disabled = false; btn.textContent = 'Bật HTTPS Tailscale trên PC';
+            }
+          };
+        }
+        if ($('pushSheetOnBtn')) {
+          $('pushSheetOnBtn').onclick = async () => {
+            const btn = $('pushSheetOnBtn');
+            btn.disabled = true; btn.textContent = 'Đang kích hoạt…';
+            const ok = await activatePushNotifications();
+            if (ok) { renderSettings(); renderBody(); }
+            else { btn.disabled = false; btn.textContent = 'Thử lại'; }
+          };
+        }
+        if ($('pushSheetTestBtn')) {
+          $('pushSheetTestBtn').onclick = async () => {
+            const btn = $('pushSheetTestBtn');
+            btn.disabled = true; btn.textContent = 'Đang gửi…';
+            try {
+              const r = await api('/api/push/test', { method: 'POST', body: '{}' });
+              toast(r?.sent > 0 ? `Đã gửi thử tới ${r.sent} thiết bị!` : (r?.failed > 0 ? `Gửi thất bại: ${r?.lastError || 'Lỗi Web Push'}` : 'Chưa có thiết bị đăng ký (thử tắt bật lại).'));
+            } catch (err) { toast(err.message); }
+            finally { btn.disabled = false; btn.textContent = 'Gửi thử thông báo'; }
+          };
+        }
+        if ($('pushSheetOffBtn')) {
+          $('pushSheetOffBtn').onclick = async () => {
+            st.notifyEnabled = false;
+            try { localStorage.setItem('sm_notify', '0'); } catch { }
+            await unsubscribeWebPush();
+            toast('Đã tắt thông báo đẩy');
+            renderSettings(); closeSheet();
+          };
+        }
+      };
+
+      renderBody();
+      api('/api/mobile/pairing').then((p) => {
+        if (p) { st.pairing = p; if ($('sheet').classList.contains('open')) renderBody(); }
+      }).catch(() => {});
+    }
+
+    async function activatePushNotifications() {
+      const diag = getPushDiagnostics();
+      if (!diag.isSecure) {
+        openPushSetupSheet('Bạn đang mở qua HTTP nên trình duyệt khóa thông báo đẩy.');
+        return false;
+      }
+      if (diag.isIos && !diag.isStandalone) {
+        openPushSetupSheet('Trên iPhone, hãy bấm Chia sẻ (↑) → Thêm vào MH chính rồi mở từ icon app.');
+        return false;
+      }
+      if (!diag.hasNotif || !diag.hasPush) {
+        openPushSetupSheet('Trình duyệt hiện tại không hỗ trợ Web Push.');
+        return false;
+      }
+      const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission().catch(() => 'denied');
+      if (perm !== 'granted') {
+        st.notifyEnabled = false;
+        try { localStorage.setItem('sm_notify', '0'); } catch { }
+        openPushSetupSheet(perm === 'denied' ? 'Quyền thông báo đã bị chặn trước đó.' : 'Bạn chưa cho phép thông báo.');
+        return false;
+      }
+      st.notifyEnabled = true;
+      try { localStorage.setItem('sm_notify', '1'); } catch { }
+      const pushRes = await subscribeWebPush().catch((e) => ({ ok: false, error: e?.message }));
+      if (pushRes?.ok) {
+        toast('Đã bật thông báo đẩy trên điện thoại!');
+        return true;
+      }
+      st.notifyEnabled = false;
+      try { localStorage.setItem('sm_notify', '0'); } catch { }
+      openPushSetupSheet(pushRes?.error || 'Không đăng ký được Web Push.');
+      return false;
+    }
+
+    function maybePushNotification(title, body, tag = 'scalvis-alert', opts = {}) {
+      try {
+        if (!('Notification' in window) || Notification.permission !== 'granted') return;
+        if (!opts.forceForeground && (!st.notifyEnabled || document.visibilityState !== 'hidden')) return;
+        const cleanBody = String(body || '').slice(0, 140);
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistration('/m').then((reg) => {
+            if (reg?.showNotification) return reg.showNotification(title, { body: cleanBody, icon: '/icons/icon-256.png', tag, renotify: true });
+            new Notification(title, { body: cleanBody, tag });
+          }).catch(() => {
+            try { new Notification(title, { body: cleanBody, tag }); } catch { }
+          });
+          return;
+        }
+        new Notification(title, { body: cleanBody, tag });
+      } catch { }
+    }
+
+    function playBuildNoticeChime() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + idx * 0.13 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.13 + 0.24);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + idx * 0.13);
+          osc.stop(now + idx * 0.13 + 0.26);
+        });
+        setTimeout(() => { try { ctx.close(); } catch { } }, 700);
+      } catch { }
+    }
+
+    function renderBuildBanner({ kind = 'running', title = '', sub = '', dismissible = false } = {}) {
+      const el = $('buildStatusBanner'), ttl = $('buildBannerTitle'), subEl = $('buildBannerSub'), btn = $('buildBannerClose');
+      if (!el || !ttl) return;
+      el.className = `build-banner${kind === 'done' ? ' is-done' : (kind === 'err' ? ' is-err' : '')}`;
+      ttl.textContent = title;
+      if (subEl) {
+        subEl.textContent = sub || '';
+        subEl.classList.toggle('hidden', !sub);
+      }
+      if (btn) {
+        btn.classList.toggle('hidden', !dismissible);
+        btn.onclick = () => { el.classList.add('hidden'); };
+      }
+    }
+
+    function hideBuildBanner() {
+      $('buildStatusBanner')?.classList.add('hidden');
+    }
+
+    function showBuildDoneNotice(buildInfo = {}) {
+      const buildId = String(buildInfo?.id || '');
+      if (buildId) {
+        try {
+          if (localStorage.getItem('sm_seen_build_id') === buildId) return;
+          localStorage.setItem('sm_seen_build_id', buildId);
+        } catch { }
+      }
+      const title = buildInfo?.title || '✅ Đã Build & Cài SCALVIS xong!';
+      const body = buildInfo?.body || 'Phiên bản mới đã sẵn sàng sử dụng.';
+      renderBuildBanner({ kind: 'done', title, sub: body, dismissible: true });
+      toast(title);
+      playBuildNoticeChime();
+      maybePushNotification(title, body, 'app-build-ready', { forceForeground: true });
+      if (st.tab === 'chat' && st.room === 'lab') refreshLabInfo();
+    }
+
+    function handleBuildStatusPayload(d) {
+      if (!d || typeof d !== 'object') return;
+      if (d.running) {
+        const sub = d.phase === 'installing'
+          ? `Đang tự động cài ${d.installerName || 'bản mới'} & khởi động lại SCALVIS…`
+          : 'PC đang chạy npm run dist — sẽ tự báo ngay khi xong.';
+        renderBuildBanner({
+          kind: 'running',
+          title: d.phase === 'installing' ? '📦 Build xong — Đang cài & khởi động lại…' : '⚙️ Đang Build App trên PC…',
+          sub
+        });
+        return;
+      }
+      if (d.phase === 'error' && d.error) {
+        renderBuildBanner({ kind: 'err', title: '❌ Build App thất bại', sub: d.error, dismissible: true });
+        maybePushNotification('❌ Build App thất bại', d.error, 'app-build', { forceForeground: true });
+        return;
+      }
+      const done = d.lastCompletedBuild;
+      if (done?.id) {
+        const finMs = Date.parse(done.finishedAt || '');
+        const isRecent = !Number.isFinite(finMs) || (Date.now() - finMs) < 15 * 60 * 1000;
+        if (isRecent) showBuildDoneNotice(done);
+      }
+    }
+
+    function watchBuildRestartCompletion({ startedAtMs = Date.now(), prevBuildId = '', buttonEl = null, idleLabel = 'Build App' } = {}) {
+      clearInterval(window._smBuildWatchTimer);
+      clearInterval(window._smBuildTickTimer);
+      let ticks = 0;
+      const startTs = startedAtMs || Date.now();
+      const fmtElapsed = () => {
+        const sec = Math.max(0, Math.floor((Date.now() - startTs) / 1000));
+        return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+      };
+      renderBuildBanner({
+        kind: 'running',
+        title: '📦 Build xong — Đang cài bản mới & mở lại SCALVIS…',
+        sub: `Đang chờ SCALVIS PC khởi động lại (${fmtElapsed()})`
+      });
+      window._smBuildTickTimer = setInterval(() => {
+        const subEl = $('buildBannerSub');
+        if (subEl && !$('buildStatusBanner')?.classList.contains('hidden')) {
+          subEl.textContent = `Đang chờ SCALVIS PC khởi động lại (${fmtElapsed()})`;
+        }
+      }, 1000);
+      const stopWatch = () => {
+        clearInterval(window._smBuildWatchTimer);
+        clearInterval(window._smBuildTickTimer);
+      };
+      window._smBuildWatchTimer = setInterval(async () => {
+        ticks++;
+        if (ticks > 65) {
+          stopWatch();
+          if (buttonEl) { buttonEl.disabled = false; buttonEl.textContent = idleLabel; }
+          renderBuildBanner({ kind: 'err', title: '⏳ Chờ app mở lại quá lâu', sub: 'Bấm "Tải lại UI" hoặc "Thử lại" để kiểm tra kết nối.', dismissible: true });
+          return;
+        }
+        try {
+          const stRes = await api('/api/app/build-status');
+          const done = stRes?.lastCompletedBuild;
+          const finMs = Date.parse(done?.finishedAt || '');
+          const isNew = Boolean(done?.id && done.id !== prevBuildId && (!Number.isFinite(finMs) || finMs >= startTs - 5000));
+          if (isNew || (!stRes?.running && ticks >= 4 && stRes?.phase === 'done')) {
+            stopWatch();
+            const notice = isNew ? done : { id: `build_${Date.now()}`, title: '✅ SCALVIS đã Build & Khởi động lại xong!', body: 'Phiên bản mới đã sẵn sàng sử dụng.' };
+            try {
+              localStorage.setItem('sm_seen_build_id', notice.id);
+              sessionStorage.setItem('sm_just_built_notice', JSON.stringify(notice));
+            } catch { }
+            hotReloadMobileUi();
+          }
+        } catch { }
+      }, 1500);
+    }
+
+    async function runMobileBuildFlow({ installOnly = false, onLog = null, buttonEl = null, idleLabel = 'Build App' } = {}) {
+      const startMs = Date.now();
+      let prevBuildId = '';
+      try {
+        const cur = await api('/api/app/build-status');
+        prevBuildId = cur?.lastCompletedBuild?.id || '';
+      } catch { }
+      if (buttonEl) { buttonEl.disabled = true; buttonEl.textContent = installOnly ? 'Đang cài & mở lại…' : 'Đang build trên PC…'; }
+      clearInterval(window._smBuildTimer);
+      if (installOnly) {
+        renderBuildBanner({ kind: 'running', title: '📦 Đang cài bản mới…', sub: 'SCALVIS sẽ tự khởi động lại và báo ngay khi xong.' });
+        try {
+          await api('/api/app/update', { method: 'POST', body: '{}' });
+          watchBuildRestartCompletion({ startedAtMs: startMs, prevBuildId, buttonEl, idleLabel });
+        } catch (err) {
+          renderBuildBanner({ kind: 'err', title: '❌ Cài đặt thất bại', sub: err?.message || 'Lỗi cài đặt', dismissible: true });
+          toast(err?.message || 'Lỗi cài đặt');
+          if (buttonEl) { buttonEl.disabled = false; buttonEl.textContent = idleLabel; }
+        }
+        return;
+      }
+
+      const updateTimerText = () => {
+        const sec = Math.max(0, Math.floor((Date.now() - startMs) / 1000));
+        renderBuildBanner({
+          kind: 'running',
+          title: `⚙️ Đang Build App trên PC (${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')})`,
+          sub: 'Có thể đóng bảng này — app sẽ tự báo ngay khi build & cài xong.'
+        });
+      };
+      updateTimerText();
+      window._smBuildTimer = setInterval(updateTimerText, 1000);
+      try {
+        const done = await streamSseCall('/api/app/self-build', { installAndRestart: true }, (line) => {
+          if (typeof onLog === 'function') onLog(line);
+        });
+        clearInterval(window._smBuildTimer);
+        if (done?.ok) {
+          if (!done.installing) {
+            await api('/api/app/update', { method: 'POST', body: '{}' }).catch(() => {});
+          }
+          if (buttonEl) buttonEl.textContent = 'Đang cài & chờ mở lại…';
+          watchBuildRestartCompletion({ startedAtMs: startMs, prevBuildId, buttonEl, idleLabel });
+        } else {
+          const msg = done?.error || 'Build thất bại';
+          renderBuildBanner({ kind: 'err', title: '❌ Build App thất bại', sub: msg, dismissible: true });
+          maybePushNotification('❌ Build App thất bại', msg, 'app-build', { forceForeground: true });
+          toast('Lỗi build: ' + msg);
+          if (buttonEl) { buttonEl.disabled = false; buttonEl.textContent = idleLabel; }
+        }
+      } catch (err) {
+        clearInterval(window._smBuildTimer);
+        try {
+          const cur = await api('/api/app/build-status');
+          if (cur?.running) {
+            handleBuildStatusPayload(cur);
+            if (cur.phase === 'installing') watchBuildRestartCompletion({ startedAtMs: startMs, prevBuildId, buttonEl, idleLabel });
+            return;
+          }
+        } catch { }
+        const msg = err?.message || 'Mất kết nối khi đang build';
+        renderBuildBanner({ kind: 'err', title: '⚠️ Theo dõi build bị gián đoạn', sub: msg, dismissible: true });
+        toast(msg);
+        if (buttonEl) { buttonEl.disabled = false; buttonEl.textContent = idleLabel; }
+      }
     }
 
     function speakAiSummary(rawText) {
@@ -1839,14 +2600,19 @@
             ${urgents.map((e) => {
               const isAlert = /block|fail/i.test(e.title || '');
               const opts = Array.isArray(e.options) ? e.options.slice(0, 3) : [];
+              const tm = fmtDateTime(e.updatedAt || e.createdAt);
               return `
                 <div class="dec-card">
                   <div class="dec-top">
-                    <span class="dec-meta"><span class="dot" style="width:7px;height:7px;background:${isAlert ? '#E11D48' : '#D97706'};"></span>${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || 'AI')}</span>
+                    <span class="dec-meta"><span class="dot" style="width:7px;height:7px;background:${isAlert ? '#E11D48' : '#D97706'};"></span>${e.taskCode && !/^CHUNG$/i.test(e.taskCode) ? renderTaskCodePillHtml(e.taskCode, { taskId: e.taskId || '', compact: true }) : esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || 'AI')}${tm ? ` · <span class="tabnum">${esc(tm)}</span>` : ''}</span>
                     <button type="button" class="dec-btn" data-open-inbox="esc">Chốt ${I.chevR(12)}</button>
                   </div>
                   <div class="dec-title">${esc(e.title || e.question || 'Cần xác nhận')}</div>
-                  ${opts.length ? `<div class="dec-chips">${opts.map((o) => `<button type="button" class="dec-chip" data-quick-ans="${esc(e.id)}" data-ans="${esc(o)}">${esc(o)}</button>`).join('')}</div>` : ''}
+                  ${opts.length ? `<div class="dec-chips">${opts.map((o) => {
+                    const s = String(o || '').trim();
+                    const lbl = s.length > 42 ? s.slice(0, 40) + '…' : s;
+                    return `<button type="button" class="dec-chip" data-quick-ans="${esc(e.id)}" data-ans="${esc(s)}" title="${esc(s)}">${esc(lbl)}</button>`;
+                  }).join('')}</div>` : ''}
                 </div>
               `;
             }).join('')}
@@ -1911,6 +2677,7 @@
         };
       });
       $('btnHomeSync').onclick = () => syncIcons($('btnHomeSync'));
+      linkifyTaskRefsInContainer($('scrHome'));
     }
 
     async function syncIcons(btn) {
@@ -1959,9 +2726,10 @@
            </div>
          </div>
          <div id="mLessonList" style="display:flex;flex-direction:column;gap:8px;">
-           ${lessons.length ? lessons.map((l) => `<div class="card" style="padding:11px;margin-bottom:0;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;"><span style="font-size:11.5px;font-weight:700;color:var(--primary);">${esc(String(l.sourceRole || l.role || 'all').toUpperCase())}${l.taskCode ? ` · ${esc(l.taskCode)}` : ''}${l.category ? ` · ${esc(l.category)}` : ''}</span><button type="button" class="btn-danger" style="height:26px;padding:0 9px;font-size:11.5px;" data-del-mlesson="${esc(l.id)}">Xóa</button></div><div style="font-size:13.5px;line-height:1.45;color:var(--ink);">${esc(l.lesson || l.text || '')}</div></div>`).join('') : '<div class="empty-s" style="text-align:center;padding:12px;">Chưa có bài học nào.</div>'}
+           ${lessons.length ? lessons.map((l) => `<div class="card" style="padding:11px;margin-bottom:0;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;"><span style="font-size:11.5px;font-weight:700;color:var(--primary);display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;"><span>${esc(String(l.sourceRole || l.role || 'all').toUpperCase())}</span>${l.taskCode ? `<span>·</span>${renderTaskCodePillHtml(l.taskCode, { taskId: l.taskId || '', compact: true })}` : ''}${l.category ? `<span>· ${esc(l.category)}</span>` : ''}</span><button type="button" class="btn-danger" style="height:26px;padding:0 9px;font-size:11.5px;" data-del-mlesson="${esc(l.id)}">Xóa</button></div><div style="font-size:13.5px;line-height:1.45;color:var(--ink);">${esc(l.lesson || l.text || '')}</div></div>`).join('') : '<div class="empty-s" style="text-align:center;padding:12px;">Chưa có bài học nào.</div>'}
          </div>`
       );
+      linkifyTaskRefsInContainer($('sheetBody'));
       if ($('btnMLessonAdd')) $('btnMLessonAdd').onclick = async () => {
         const lesson = ($('mLessonTxt')?.value || '').trim();
         if (lesson.length < 8) return toast('Bài học cần ít nhất 8 ký tự');
@@ -2089,20 +2857,40 @@
       $('chatInput').placeholder = st.fastMode ? `Hỏi nhanh ${rObj?.label || 'AI'} (model nhẹ)…` : `Nhắn cho ${rObj?.label || 'AI'}…`;
       $('btnZap').classList.toggle('on', st.fastMode);
       $('btnZap').closest('.composer-box')?.classList.toggle('is-fast', st.fastMode);
-      const isBusy = isRoomBusy(st.room);
-      const sendBtn = $('btnSend');
-      sendBtn.className = `c-btn ${isBusy ? 'stop' : 'send'}`;
-      sendBtn.innerHTML = isBusy ? I.stop(16) : I.up(19);
+      syncComposerSendBtn();
       const q = st.queues[st.room] || [];
       const qStrip = $('chatQueueStrip');
       qStrip.classList.toggle('hidden', !q.length);
       if (q.length) {
-        qStrip.innerHTML = `<span>${q.length} tin đang chờ gửi</span><button id="btnClearQ" style="color:var(--amber-tx);font-weight:800;">Hủy</button>`;
+        qStrip.innerHTML = `<span>${q.length} tin đang chờ gửi</span><button id="btnClearQ" style="color:var(--amber-tx);font-weight:800;">Hủy tất cả</button>`;
         $('btnClearQ').onclick = () => { st.queues[st.room] = []; renderChat(); };
       }
       renderAttachPrev();
       renderChatThread();
       loadRoomHistory(st.room);
+    }
+
+    function syncComposerSendBtn() {
+      const sendBtn = $('btnSend');
+      if (!sendBtn) return;
+      const isBusy = isRoomBusy(st.room);
+      const hasInput = Boolean(($('chatInput')?.value || '').trim() || st.attached.length);
+      if (isBusy && hasInput) {
+        sendBtn.className = 'c-btn queue';
+        sendBtn.innerHTML = I.queueSend(18);
+        sendBtn.setAttribute('aria-label', 'Gửi vào hàng chờ');
+        sendBtn.title = 'Gửi vào hàng chờ';
+      } else if (isBusy) {
+        sendBtn.className = 'c-btn stop';
+        sendBtn.innerHTML = I.stop(16);
+        sendBtn.setAttribute('aria-label', 'Dừng AI');
+        sendBtn.title = 'Dừng lượt đang chạy';
+      } else {
+        sendBtn.className = 'c-btn send';
+        sendBtn.innerHTML = I.up(19);
+        sendBtn.setAttribute('aria-label', 'Gửi');
+        sendBtn.title = 'Gửi tin nhắn';
+      }
     }
 
     async function refreshLabInfo() {
@@ -2195,31 +2983,39 @@
              : 'Build lại bản cài đặt mới nhất từ source <code>scalably-dev-hub</code> và tự khởi động lại app trên PC.'}
          </div>
          ${info.uiHasUpdate && !info.backendHasUpdate ? '<div class="card" style="padding:10px 12px;margin-bottom:10px;background:#EEF2FF;border-color:#C7D2FE;font-size:12.5px;color:#4338CA;">Mẹo: Lần này chỉ sửa giao diện (<code>public/m/*</code>), bạn có thể bấm <strong>Tải lại UI</strong> ngay (&lt; 1s) mà không cần đợi Build App (~3 phút).</div>' : ''}
+         <div id="labPendingInstallBox" class="hidden card" style="padding:10px 12px;margin-bottom:10px;background:#ECFDF5;border-color:#A7F3D0;font-size:12.5px;color:#065F46;">
+           <div style="margin-bottom:8px;">Phát hiện bản cài mới đã build sẵn trên PC (<strong id="labPendingInstallerName"></strong>). Có thể cài ngay trong ~5 giây mà không cần build lại!</div>
+           <button type="button" class="btn-primary" id="btnInstallBuiltNow" style="width:100%;">Cài bản vừa build ngay (5 giây)</button>
+         </div>
          <pre id="labBuildLogBox" class="hidden" style="margin:0;padding:10px;border-radius:10px;background:#0F172A;color:#E2E8F0;font-size:11.5px;max-height:200px;overflow:auto;white-space:pre-wrap;"></pre>`,
         `<button type="button" class="btn-primary" id="btnDoLabBuild">Bắt đầu Build & Cài lại</button>`
       );
-      $('btnDoLabBuild').onclick = async () => {
+      api('/api/app/update').then((upd) => {
+        if (upd?.newer && upd?.supported && $('labPendingInstallBox')) {
+          if ($('labPendingInstallerName')) $('labPendingInstallerName').textContent = upd.installer?.filename || 'SCALVIS-Setup';
+          $('labPendingInstallBox').classList.remove('hidden');
+          if ($('btnInstallBuiltNow')) {
+            $('btnInstallBuiltNow').onclick = () => runMobileBuildFlow({
+              installOnly: true,
+              buttonEl: $('btnInstallBuiltNow'),
+              idleLabel: 'Cài bản vừa build ngay (5 giây)'
+            });
+          }
+        }
+      }).catch(() => {});
+      $('btnDoLabBuild').onclick = () => {
         const btn = $('btnDoLabBuild'), logEl = $('labBuildLogBox');
-        btn.disabled = true; btn.textContent = 'Đang build trên PC…';
-        logEl.classList.remove('hidden'); logEl.textContent = 'Đang chạy npm run dist:win...\n';
-        try {
-          const done = await streamSseCall('/api/app/self-build', { installAndRestart: true }, (line) => {
+        logEl.classList.remove('hidden'); logEl.textContent = 'Đang chạy npm run dist...\n';
+        runMobileBuildFlow({
+          installOnly: false,
+          buttonEl: btn,
+          idleLabel: 'Thử build lại',
+          onLog: (line) => {
             logEl.textContent += line + '\n';
             if (logEl.textContent.length > 8000) logEl.textContent = logEl.textContent.slice(-6000);
             logEl.scrollTop = logEl.scrollHeight;
-          });
-          if (done?.ok) {
-            btn.textContent = 'Đang cài đặt & chờ app mở lại…';
-            toast('Build xong! Đang tự động cài lại và mở lại SCALVIS…');
-            setTimeout(() => hotReloadMobileUi(), 18000);
-          } else {
-            btn.disabled = false; btn.textContent = 'Thử build lại';
-            toast('Lỗi build: ' + (done?.error || 'Thất bại'));
           }
-        } catch (err) {
-          btn.disabled = false; btn.textContent = 'Thử build lại';
-          toast(err.message);
-        }
+        });
       };
     }
 
@@ -2253,7 +3049,7 @@
       const rObj = ROOMS.find((x) => x.key === st.room);
       if (!list.length && !queuedList.length) {
         const prompts = st.room === 'pm'
-          ? [['Link test Staging', 'cho xin link test làm nhanh'], ['Tiến độ hôm nay', 'tiến độ hiện tại còn bao nhiêu task?'], ['Việc đang block', 'task nào đang bị block?']]
+          ? [['Link test Staging', 'cho xin link test làm nhanh'], ['Tiến độ hôm nay', 'tiến độ hiện tại còn bao nhiêu task?'], ['Việc đang block', 'task nào đang bị block?'], ['Test chụp ảnh Figma', 'Hãy chạy POST /api/tasks/capture-figma-snapshots (limit=6, save=false) để chụp thử ảnh Figma các feature và gửi ảnh kèm tên Frame thật để tôi đối chiếu xem có bị chụp nhầm không']]
           : st.room === 'ba'
             ? [['Quét tin nhắn mới', 'kiểm tra tin nhắn mới trên Discord và phân loại task'], ['Tóm tắt task mở', 'liệt kê các task đang mở theo feature']]
             : st.room === 'dev'
@@ -2294,12 +3090,23 @@
         const tm = fmtMsgTime(m.ts);
         return `<div class="msg-a"><div class="msg-a-head"><span class="msg-a-who"><img src="${rObj?.avatar}" alt="" /><span>${esc(m.label || rObj?.full)}</span></span>${tm ? `<span class="msg-a-time">${esc(tm)}</span>` : ''}${m.badge ? `<span class="msg-a-badge">${esc(m.badge)}</span>` : ''}</div>${thinkHtml}<div>${body}</div>${actHtml}</div>`;
       }).join('');
-      const qHtml = queuedList.map((q) => {
+      const qHtml = queuedList.map((q, qi) => {
         const body = fmtMdBlock(q.display || q.prompt || '');
         const tm = fmtMsgTime(q.ts);
-        return `<div class="msg-u" style="opacity:0.78;"><div style="font-size:10.5px;font-weight:800;letter-spacing:0.04em;opacity:0.85;margin-bottom:3px;">⏳ ĐANG CHỜ ${esc(rObj?.label || 'AI')} RẢNH</div>${body}${tm ? `<div class="msg-u-time">${esc(tm)}</div>` : ''}</div>`;
+        const fastLbl = q.fast ? ' · Nhanh' : '';
+        return `<div class="msg-u" style="opacity:0.82;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:800;letter-spacing:0.04em;opacity:0.9;margin-bottom:3px;"><span>⏳ ĐANG CHỜ ${esc(rObj?.label || 'AI')} RẢNH${fastLbl}</span><button type="button" data-qrm="${qi}" aria-label="Bỏ tin chờ" style="color:#fff;background:rgba(255,255,255,0.22);border-radius:99px;width:20px;height:20px;font-size:13px;line-height:1;display:grid;place-items:center;">×</button></div>${body}${tm ? `<div class="msg-u-time">${esc(tm)}</div>` : ''}</div>`;
       }).join('');
       box.innerHTML = msgHtml + qHtml;
+      linkifyTaskRefsInContainer(box);
+      box.querySelectorAll('[data-qrm]').forEach((b) => {
+        b.onclick = () => {
+          const qi = Number(b.dataset.qrm);
+          if (Number.isInteger(qi) && qi >= 0 && st.queues[st.room]) {
+            st.queues[st.room].splice(qi, 1);
+            renderChat();
+          }
+        };
+      });
       box.querySelectorAll('[data-tk]').forEach((b) => {
         b.onclick = () => { const tkKey = `${st.room}:${b.dataset.tk}`; if (st.openThinks.has(tkKey)) st.openThinks.delete(tkKey); else st.openThinks.add(tkKey); renderChatThread(); };
       });
@@ -2343,6 +3150,7 @@
       const el = $('chatAttachPrev'); el.classList.toggle('hidden', !st.attached.length);
       el.innerHTML = st.attached.map((a, i) => `<div class="attach-item"><img src="${esc(a.url)}" alt="" /><button class="attach-x" data-ax="${i}">×</button></div>`).join('');
       el.querySelectorAll('[data-ax]').forEach((b) => { b.onclick = () => { st.attached.splice(Number(b.dataset.ax), 1); renderAttachPrev(); }; });
+      syncComposerSendBtn();
     }
 
     $('btnAttach').onclick = () => $('chatFileInput').click();
@@ -2365,9 +3173,10 @@
       toast(st.fastMode ? 'Model nhẹ: BẬT' : 'Model mặc định');
     };
     $('btnSend').onclick = async () => {
-      if (isRoomBusy(st.room)) { await stopSingleRole(st.room); return; }
       const inp = $('chatInput'), raw = inp.value.trim();
-      if (!raw && !st.attached.length) return;
+      const hasInput = Boolean(raw || st.attached.length);
+      if (isRoomBusy(st.room) && !hasInput) { await stopSingleRole(st.room); return; }
+      if (!hasInput) return;
       const imgs = st.attached.splice(0);
       inp.value = ''; inp.style.height = 'auto'; st.drafts[st.room] = ''; renderAttachPrev();
       const fullPrompt = imgs.length ? `${raw}\n\n[Ảnh đính kèm từ điện thoại]:\n${imgs.map((x, i) => `- Ảnh ${i + 1}: ${x.filePath || x.url}`).join('\n')}` : raw;
@@ -2376,6 +3185,13 @@
     $('chatInput').addEventListener('input', (e) => {
       st.drafts[st.room] = e.target.value;
       e.target.style.height = 'auto'; e.target.style.height = Math.min(112, e.target.scrollHeight) + 'px';
+      syncComposerSendBtn();
+    });
+    $('chatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        if (($('chatInput').value || '').trim() || st.attached.length) $('btnSend').click();
+      }
     });
 
     (function setupVoiceMic() {
@@ -2411,6 +3227,7 @@
             st.drafts[st.room] = merged;
             $('chatInput').style.height = 'auto';
             $('chatInput').style.height = Math.min(112, $('chatInput').scrollHeight) + 'px';
+            syncComposerSendBtn();
           };
           rec.onerror = (ev) => {
             setListeningUi(false);
@@ -2458,8 +3275,8 @@
       return cur ? cur.replace(/-(high|xhigh|pro)$/i, '-low') : '';
     }
 
-    async function sendChatMessage(prompt, fast = false, display = '', imgUrls = [], extraBody = {}) {
-      const room = st.room, rObj = ROOMS.find((x) => x.key === room);
+    async function sendChatMessage(prompt, fast = false, display = '', imgUrls = [], extraBody = {}, targetRoom = '') {
+      const room = targetRoom || st.room, rObj = ROOMS.find((x) => x.key === room);
       const nowIso = new Date().toISOString();
       if (isRoomBusy(room)) {
         st.queues[room].push({ prompt, fast, display: display || prompt, imgUrls, extraBody, ts: nowIso });
@@ -2559,12 +3376,16 @@
         }
       } finally {
         st.activeStreams[room] = '';
-        if (!detachedToBg) { aiMsg.streaming = false; st.running[room] = ''; }
+        if (!detachedToBg) {
+          aiMsg.streaming = false;
+          st.running[room] = '';
+          if (st.liveRoles[room]) st.liveRoles[room] = { busy: false, runIds: [] };
+        }
         renderChat(); refreshData();
         if (room === 'lab') refreshLabInfo();
         if (!detachedToBg) {
           const next = st.queues[room].shift();
-          if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || [], next.extraBody || {});
+          if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || [], next.extraBody || {}, room);
         }
       }
     }
@@ -2783,6 +3604,206 @@
       });
     }
 
+    let _taskRefCache = { tasksRef: null, index: null };
+    function escapeRe(s) { return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+    function normalizeTaskCodeKey(s) { return String(s || '').trim().toUpperCase(); }
+
+    function buildTaskRefIndex() {
+      if (_taskRefCache.tasksRef === st.tasks && _taskRefCache.index) return _taskRefCache.index;
+      const byId = new Map();
+      const byCode = new Map();
+      const titleByLower = new Map();
+      const exactCodes = new Set();
+      const codeSources = [];
+      const titlePatterns = [];
+      const seenTitleNorm = new Set();
+
+      for (const t of (st.tasks || [])) {
+        if (!t) continue;
+        if (t.id) byId.set(String(t.id), t);
+        const code = String(t.code || '').trim();
+        if (code) {
+          const upper = normalizeTaskCodeKey(code);
+          if (!byCode.has(upper)) byCode.set(upper, t);
+          if (!exactCodes.has(upper)) { exactCodes.add(upper); codeSources.push(code); }
+        }
+        const rawTitle = String(t.title || '').replace(/\s+/g, ' ').trim();
+        const noTags = rawTitle.replace(/^(\[[^\]]+\]\s*)+/, '').trim();
+        const fc = String(t.featureCode || '').trim();
+        const candidates = [rawTitle, noTags];
+        if (code) candidates.push(noTags.replace(new RegExp(`^${escapeRe(code)}\\s*[:\\-–—]\\s*`, 'i'), '').trim());
+        if (fc) candidates.push(noTags.replace(new RegExp(`^${escapeRe(fc)}\\s*[:\\-–—]\\s*`, 'i'), '').trim());
+        for (const cand of candidates) {
+          if (!cand || cand.length < 10) continue;
+          const low = cand.toLowerCase();
+          if (!titleByLower.has(low)) titleByLower.set(low, t);
+          if (!seenTitleNorm.has(low)) {
+            seenTitleNorm.add(low);
+            titlePatterns.push(cand);
+          }
+        }
+      }
+
+      codeSources.sort((a, b) => b.length - a.length);
+      const fallbackCodeAlt = '(?:TASK|BUG|REQ)-\\d+|CR-\\d+-\\d+';
+      const allCodeAlts = [...codeSources.map(escapeRe), fallbackCodeAlt];
+      const codeRe = new RegExp(`(^|[^A-Za-z0-9_\\/-])(${allCodeAlts.join('|')})(?![A-Za-z0-9_\\/-]|\\.[A-Za-z0-9])`, 'gi');
+      const exactCodeRe = new RegExp(`^(?:${allCodeAlts.join('|')})$`, 'i');
+
+      titlePatterns.sort((a, b) => b.length - a.length);
+      const titleRe = titlePatterns.length
+        ? new RegExp(`(^|[\\s(\\[\\"'“‘:–—•\\-])(${titlePatterns.map((p) => escapeRe(p).replace(/ +/g, '\\s+')).join('|')})(?=$|[\\s)\\]\\"'”’.,!?;:–—])`, 'gi')
+        : null;
+
+      const index = { byId, byCode, titleByLower, codeRe, exactCodeRe, titleRe };
+      _taskRefCache = { tasksRef: st.tasks, index };
+      return index;
+    }
+
+    function findTaskByRef({ id = '', code = '', title = '' } = {}) {
+      const idx = buildTaskRefIndex();
+      if (id && idx.byId.has(String(id))) return idx.byId.get(String(id));
+      if (code) {
+        const hit = idx.byCode.get(normalizeTaskCodeKey(code));
+        if (hit) return hit;
+      }
+      if (title) {
+        const hit = idx.titleByLower.get(String(title).replace(/\s+/g, ' ').trim().toLowerCase());
+        if (hit) return hit;
+      }
+      return null;
+    }
+
+    async function openTaskByRef(ref = {}) {
+      let hit = findTaskByRef(ref);
+      if (!hit) {
+        try {
+          const r = await api('/api/tasks');
+          if (Array.isArray(r?.tasks)) {
+            st.tasks = r.tasks;
+            updateBadges();
+            hit = findTaskByRef(ref);
+          }
+        } catch { }
+      }
+      if (hit) { openTaskSheet(hit); return; }
+      toast(`Không tìm thấy ${ref.code || ref.title || 'task'} trong danh sách Tasks`);
+    }
+
+    function renderTaskCodePillHtml(code, { taskId = '', title = '', compact = false } = {}) {
+      const c = String(code || '').trim();
+      if (!c) return '';
+      const hit = findTaskByRef({ id: taskId, code: c });
+      const resolvedId = taskId || hit?.id || '';
+      const tip = title || (hit ? fmtTitle(hit) : `Xem chi tiết ${c}`);
+      return `<span role="button" tabindex="0" class="task-ref-pill${compact ? ' is-compact' : ''}" data-open-task-code="${esc(c)}"${resolvedId ? ` data-open-task-id="${esc(resolvedId)}"` : ''} title="${esc(tip)}">${esc(c)}</span>`;
+    }
+
+    function makeTaskRefSpan({ text, code = '', task = null, cls = 'task-ref-pill' }) {
+      const sp = document.createElement('span');
+      sp.setAttribute('role', 'button');
+      sp.setAttribute('tabindex', '0');
+      sp.className = cls;
+      const resolvedCode = String(task?.code || code || '').trim();
+      if (resolvedCode) sp.dataset.openTaskCode = resolvedCode;
+      if (task?.id) sp.dataset.openTaskId = String(task.id);
+      sp.title = task ? fmtTitle(task) : `Xem chi tiết ${resolvedCode || text}`;
+      sp.textContent = text;
+      return sp;
+    }
+
+    function isProtectedTaskRefNode(node) {
+      const el = node?.nodeType === 1 ? node : node?.parentElement;
+      if (!el) return true;
+      return Boolean(el.closest('a, button, pre, textarea, input, select, script, style, .md-codewrap, .task-ref-pill, .task-ref-title, [data-open-task-code], [data-open-task-id], [data-tid]'));
+    }
+
+    function splitTextNodeByRegex(textNode, re, makeMatchNode) {
+      const val = textNode.nodeValue || '';
+      re.lastIndex = 0;
+      let m = re.exec(val);
+      if (!m) return null;
+      const frag = document.createDocumentFragment();
+      const createdTexts = [];
+      let pos = 0;
+      while (m) {
+        const prefix = m[1] || '';
+        const matched = m[2] || '';
+        const matchStart = m.index + prefix.length;
+        if (matchStart > pos) {
+          const tn = document.createTextNode(val.slice(pos, matchStart));
+          frag.appendChild(tn);
+          createdTexts.push(tn);
+        }
+        const replacement = makeMatchNode(matched);
+        if (replacement) {
+          frag.appendChild(replacement);
+        } else {
+          const tn = document.createTextNode(matched);
+          frag.appendChild(tn);
+          createdTexts.push(tn);
+        }
+        pos = matchStart + matched.length;
+        m = re.exec(val);
+      }
+      if (pos < val.length) {
+        const tn = document.createTextNode(val.slice(pos));
+        frag.appendChild(tn);
+        createdTexts.push(tn);
+      }
+      textNode.replaceWith(frag);
+      return createdTexts;
+    }
+
+    function linkifyTaskRefsInContainer(rootEl, opts = {}) {
+      if (!rootEl) return;
+      const idx = buildTaskRefIndex();
+      const skipCode = normalizeTaskCodeKey(opts.skipCode || '');
+      const skipId = String(opts.skipId || '');
+      const shouldSkipTask = (task, code) => (skipId && task?.id && String(task.id) === skipId) || (skipCode && normalizeTaskCodeKey(code || task?.code) === skipCode);
+
+      for (const el of [...rootEl.querySelectorAll('code, strong, b')]) {
+        if (el.children.length > 0 || isProtectedTaskRefNode(el)) continue;
+        const txt = (el.textContent || '').trim();
+        if (!txt || !idx.exactCodeRe.test(txt)) continue;
+        const task = idx.byCode.get(normalizeTaskCodeKey(txt)) || null;
+        if (shouldSkipTask(task, txt)) continue;
+        el.replaceWith(makeTaskRefSpan({ text: txt, code: task?.code || txt.toUpperCase(), task, cls: 'task-ref-pill' }));
+      }
+
+      const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          return isProtectedTaskRefNode(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const textNodes = [];
+      let cur;
+      while ((cur = walker.nextNode())) textNodes.push(cur);
+
+      const remainingNodes = [];
+      for (const tn of textNodes) {
+        const out = splitTextNodeByRegex(tn, idx.codeRe, (matched) => {
+          const task = idx.byCode.get(normalizeTaskCodeKey(matched)) || null;
+          if (shouldSkipTask(task, matched)) return null;
+          return makeTaskRefSpan({ text: matched, code: task?.code || matched.toUpperCase(), task, cls: 'task-ref-pill' });
+        });
+        if (out) remainingNodes.push(...out);
+        else remainingNodes.push(tn);
+      }
+
+      if (idx.titleRe) {
+        for (const tn of remainingNodes) {
+          if ((tn.nodeValue || '').trim().length < 10) continue;
+          splitTextNodeByRegex(tn, idx.titleRe, (matched) => {
+            const task = idx.titleByLower.get(matched.replace(/\s+/g, ' ').trim().toLowerCase()) || null;
+            if (!task || shouldSkipTask(task, task.code)) return null;
+            return makeTaskRefSpan({ text: matched, code: task.code, task, cls: 'task-ref-title' });
+          });
+        }
+      }
+    }
+
     function fmtTaskDescHtml(raw) {
       const normalized = String(raw || '')
         .replace(/\r\n/g, '\n')
@@ -2823,9 +3844,11 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <input type="file" id="shAddImgInp" accept="image/*" multiple class="hidden" />
           <button type="button" id="shAddImgBtn" class="btn-soft" style="height:36px;font-size:12.5px;">${I.img(15)} Thêm ảnh (${urls.length}/6)</button>
+          ${t.figmaUrl ? `<button type="button" id="shSnapFigmaBtn" class="btn-soft" style="height:36px;font-size:12.5px;">Chụp Figma</button>` : ''}
           ${t.discordUrl ? `<button type="button" id="shSnapDiscordBtn" class="btn-soft" style="height:36px;font-size:12.5px;">Chụp tin Discord</button>` : ''}
         </div>
         <div style="font-size:15px;font-weight:700;margin-bottom:8px;">${esc(fmtTitle(t))}</div>
+        ${t.figmaFrameName ? `<div style="font-size:12px;color:var(--muted);margin:-4px 0 8px;">Figma Frame: <strong style="color:var(--ink-2);">${esc(t.figmaFrameName)}</strong></div>` : ''}
         ${links ? `<div style="margin-bottom:12px;">${links}</div>` : ''}
         <div class="f-label" style="margin-bottom:6px;">Đổi trạng thái nhanh</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
@@ -2839,6 +3862,7 @@
         ${!t.mergedToMain && t.status === 'done' ? `<button class="btn-ghost" id="shMarkMain" style="flex:1;">Đã lên main</button>` : ''}
       `;
       openSheet(t.code || 'Task', body, foot);
+      linkifyTaskRefsInContainer($('sheetBody'), { skipCode: t.code, skipId: t.id });
 
       const car = $('shCarousel');
       if (car) {
@@ -2853,6 +3877,22 @@
       }
       $('shEditBtn').onclick = () => openTaskEditorSheet(t);
       if ($('shDiscordShotImg')) $('shDiscordShotImg').onclick = () => openLightbox([t.discordShotUrl], 0);
+      if ($('shSnapFigmaBtn')) {
+        $('shSnapFigmaBtn').onclick = async () => {
+          const btn = $('shSnapFigmaBtn');
+          btn.disabled = true; btn.textContent = 'Đang chụp Figma…';
+          try {
+            const done = await streamSseCall(`/api/tasks/${encodeURIComponent(t.id)}/capture-figma`, { skipOverview: false }, () => {});
+            if (done?.ok) {
+              toast(`Đã chụp Figma${done.frameName ? ` (${done.frameName})` : ''}`);
+              await refreshData();
+              if (done.task) openTaskSheet(done.task);
+            } else {
+              toast(done?.error || 'Không chụp được Figma');
+            }
+          } catch (err) { toast(err.message); } finally { btn.disabled = false; btn.textContent = 'Chụp Figma'; }
+        };
+      }
       if ($('shSnapDiscordBtn')) {
         $('shSnapDiscordBtn').onclick = async () => {
           const btn = $('shSnapDiscordBtn');
@@ -2955,6 +3995,22 @@
     }
 
     /* ---- TAB 4: INBOX ---- */
+    function renderEscOptionsHtml(escId, options, selectedVal) {
+      const opts = Array.isArray(options) ? options.slice(0, 4).map((o) => String(o || '').trim()).filter(Boolean) : [];
+      if (!opts.length) return '';
+      const useCards = opts.some((o) => o.length > 32);
+      if (!useCards) {
+        return `<div class="opt-chips">${opts.map((opt) => `<button type="button" class="opt-chip${selectedVal === opt ? ' is-selected' : ''}" data-esc-opt="${esc(escId)}" data-opt-val="${esc(opt)}">${esc(opt)}</button>`).join('')}</div>`;
+      }
+      const letters = ['A', 'B', 'C', 'D'];
+      return `<div class="opt-list">${opts.map((opt, idx) => {
+        const m = opt.match(/^([A-D]|\d)\s*[:.)]\s*(.+)$/is);
+        const badge = m ? m[1].toUpperCase() : (letters[idx] || String(idx + 1));
+        const body = m ? m[2].trim() : opt;
+        return `<button type="button" class="opt-card${selectedVal === opt ? ' is-selected' : ''}" data-esc-opt="${esc(escId)}" data-opt-val="${esc(opt)}"><span class="opt-badge">${esc(badge)}</span><span class="opt-txt">${esc(body)}</span></button>`;
+      }).join('')}</div>`;
+    }
+
     function renderInbox() {
       const escs = st.escalations.filter((e) => e.status === 'pending'), prs = prCards();
       const showEsc = st.inboxFilter === 'all' || st.inboxFilter === 'esc', showPr = st.inboxFilter === 'all' || st.inboxFilter === 'pr';
@@ -2962,43 +4018,96 @@
 
       $('scrInbox').innerHTML = `
         <h1 class="page-title">Chờ duyệt</h1>
-        <p class="page-sub">${escs.length} câu hỏi · ${readyPrCnt} sẵn sàng PR${waitPrCnt ? ` · ${waitPrCnt} chờ tick ✅` : ''}</p>
+        <p class="page-sub">${escs.length} câu hỏi · ${readyPrCnt} sẵn sàng PR${waitPrCnt ? ` · ${waitPrCnt} chờ tick duyệt` : ''}</p>
         <div class="filter-strip">
           <button class="f-chip${st.inboxFilter === 'all' ? ' active' : ''}" data-if="all">Tất cả (${escs.length + prs.length})</button>
           <button class="f-chip${st.inboxFilter === 'esc' ? ' active' : ''}" data-if="esc">Cần trả lời (${escs.length})</button>
           <button class="f-chip${st.inboxFilter === 'pr' ? ' active' : ''}" data-if="pr">Duyệt PR (${prs.length})</button>
         </div>
         <div style="margin-top:6px;">
-          ${showEsc ? escs.map((e) => `
-            <div class="triage-card ${/block|fail/i.test(e.title || '') ? 'is-rose' : ''}">
-              <div class="triage-kicker">${esc(e.taskCode || 'CHUNG')} · ${esc(e.fromRole || 'AI')}</div>
+          ${showEsc ? escs.map((e) => {
+            const isAlert = /block|fail|rework/i.test(e.title || '');
+            const qTxt = String(e.question || '').trim();
+            const isLongQ = qTxt.length > 180;
+            const tm = fmtDateTime(e.updatedAt || e.createdAt);
+            const draftVal = st.escDrafts[e.id] || '';
+            return `
+            <div class="triage-card">
+              <div class="triage-head">
+                <div class="triage-kicker">
+                  <span class="dot" style="width:7px;height:7px;background:${isAlert ? 'var(--rose)' : 'var(--amber)'};"></span>
+                  ${e.taskCode && !/^CHUNG$/i.test(e.taskCode) ? renderTaskCodePillHtml(e.taskCode, { taskId: e.taskId || '', compact: true }) : `<span class="triage-role">${esc(e.taskCode || 'CHUNG')}</span>`}
+                  <span class="triage-role">${esc(e.fromRole || 'AI')}</span>
+                  ${Number(e.repeatCount || 1) > 1 ? `<span class="triage-role" style="color:var(--amber-tx);background:var(--amber-bg);">×${Number(e.repeatCount)}</span>` : ''}
+                </div>
+                ${tm ? `<span class="triage-time tabnum">${esc(tm)}</span>` : ''}
+              </div>
               <div class="triage-title">${esc(e.title || 'Cần bạn chốt')}</div>
-              <div class="triage-body">${esc(String(e.question || '').slice(0, 260))}</div>
-              ${Array.isArray(e.options) && e.options.length ? `<div class="opt-chips">${e.options.slice(0, 4).map((opt) => `<button type="button" class="opt-chip" data-esc-opt="${esc(e.id)}" data-opt-val="${esc(opt)}">${esc(opt)}</button>`).join('')}</div>` : ''}
-              <textarea class="triage-input" id="escInp-${esc(e.id)}" data-esc-ta="${esc(e.id)}" placeholder="Trả lời nhanh để AI làm tiếp…">${esc(st.escDrafts[e.id] || '')}</textarea>
+              ${qTxt ? `<div class="triage-body${isLongQ ? ' is-clamped' : ''}" id="escBody-${esc(e.id)}">${esc(qTxt)}</div>` : ''}
+              ${isLongQ ? `<button type="button" class="triage-more-btn" data-esc-more="${esc(e.id)}">Xem đầy đủ ▾</button>` : ''}
+              ${renderEscOptionsHtml(e.id, e.options, draftVal)}
+              <textarea class="triage-input" rows="1" id="escInp-${esc(e.id)}" data-esc-ta="${esc(e.id)}" placeholder="Nhập hoặc chọn phương án ở trên…">${esc(draftVal)}</textarea>
               <div class="triage-actions">
                 <button class="btn-primary" style="height:44px;" data-esc-ok="${esc(e.id)}">Chốt & Gửi</button>
                 <button class="btn-ghost" data-esc-ai="${esc(e.id)}">AI tự check</button>
               </div>
             </div>
-          `).join('') : ''}
-          ${showPr ? prs.map((p) => `
-            <div class="triage-card is-indigo">
-              <div class="triage-kicker">${esc(p.fc)} · <span class="mono">${esc(p.branch)}</span></div>
-              <div class="triage-title">${p.ready ? `Sẵn sàng tạo PR lên main (${p.list.length}/${p.list.length})` : `Chờ duyệt ✅ (${p.checked}/${p.list.length})`}</div>
-              <div style="margin-bottom:8px;">${p.list.map((t) => `<span class="task-code-pill">${esc(t.code)}</span>`).join('')}</div>
+          `;
+          }).join('') : ''}
+          ${showPr ? prs.map((p) => {
+            const latestMs = Math.max(...p.list.map(taskTime), 0);
+            const prTm = fmtDateTime(latestMs);
+            return `
+            <div class="triage-card">
+              <div class="triage-head">
+                <div class="triage-kicker">
+                  <span class="dot" style="width:7px;height:7px;background:var(--primary);"></span>
+                  <span class="triage-role" style="color:var(--primary);background:var(--primary-soft);">${esc(p.fc)}</span>
+                  <span class="mono" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;">${esc(p.branch)}</span>
+                </div>
+                ${prTm ? `<span class="triage-time tabnum">${esc(prTm)}</span>` : ''}
+              </div>
+              <div class="triage-title">${p.ready ? `Sẵn sàng tạo PR lên main (${p.list.length}/${p.list.length})` : `Chờ tick duyệt (${p.checked}/${p.list.length})`}</div>
+              <div style="margin-bottom:10px;">${p.list.map((t) => `<span role="button" tabindex="0" class="task-code-pill is-clickable" data-open-task-id="${esc(t.id)}" data-open-task-code="${esc(t.code)}" title="${esc(fmtTitle(t))}">${esc(t.code)}</span>`).join('')}</div>
               <div class="triage-actions" style="flex-wrap:wrap;">
                 ${p.ready ? `<button class="btn-primary" style="height:44px;flex:1.4;" data-pr-ok="${esc(p.fc)}">Duyệt & Tạo PR</button>` : `<button class="btn-soft" style="flex:1.2;" data-pr-sync="${esc(p.fc)}">Quét icon</button>`}
                 <button class="btn-ghost" data-pr-main="${esc(p.fc)}">Đã lên main</button>
               </div>
             </div>
-          `).join('') : ''}
+          `;
+          }).join('') : ''}
           ${(!escs.length && !prs.length) ? `<div class="card empty"><div class="empty-t">Hộp thư trống</div><div class="empty-s">Không còn câu hỏi hay PR nào chờ duyệt.</div></div>` : ''}
         </div>
       `;
+      const autoSizeTa = (ta) => { if (!ta) return; ta.style.height = 'auto'; ta.style.height = `${Math.min(132, Math.max(44, ta.scrollHeight))}px`; };
       $('scrInbox').querySelectorAll('[data-if]').forEach((b) => { b.onclick = () => { st.inboxFilter = b.dataset.if; renderInbox(); }; });
-      $('scrInbox').querySelectorAll('[data-esc-ta]').forEach((ta) => { ta.oninput = () => { st.escDrafts[ta.dataset.escTa] = ta.value; }; });
-      $('scrInbox').querySelectorAll('[data-esc-opt]').forEach((b) => { b.onclick = () => { const id = b.dataset.escOpt; st.escDrafts[id] = b.dataset.optVal; const ta = $('escInp-' + id); if (ta) { ta.value = b.dataset.optVal; ta.focus(); } }; });
+      $('scrInbox').querySelectorAll('[data-esc-more]').forEach((b) => {
+        b.onclick = () => {
+          const bodyEl = $('escBody-' + b.dataset.escMore);
+          if (!bodyEl) return;
+          const clamped = bodyEl.classList.toggle('is-clamped');
+          b.textContent = clamped ? 'Xem đầy đủ ▾' : 'Thu gọn ▴';
+        };
+      });
+      $('scrInbox').querySelectorAll('[data-esc-ta]').forEach((ta) => {
+        autoSizeTa(ta);
+        ta.oninput = () => {
+          st.escDrafts[ta.dataset.escTa] = ta.value;
+          autoSizeTa(ta);
+          const card = ta.closest('.triage-card');
+          card?.querySelectorAll('[data-esc-opt]').forEach((btn) => btn.classList.toggle('is-selected', btn.dataset.optVal === ta.value));
+        };
+      });
+      $('scrInbox').querySelectorAll('[data-esc-opt]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.escOpt, val = b.dataset.optVal;
+          st.escDrafts[id] = val;
+          const card = b.closest('.triage-card');
+          card?.querySelectorAll('[data-esc-opt]').forEach((btn) => btn.classList.toggle('is-selected', btn === b));
+          const ta = $('escInp-' + id);
+          if (ta) { ta.value = val; autoSizeTa(ta); }
+        };
+      });
       $('scrInbox').querySelectorAll('[data-esc-ok]').forEach((b) => {
         b.onclick = async () => {
           const id = b.dataset.escOk, ans = ($('escInp-' + id)?.value || '').trim();
@@ -3027,6 +4136,7 @@
           toast(`Đã chuyển ${p.fc} sang Đã lên main`); await refreshData();
         };
       });
+      linkifyTaskRefsInContainer($('scrInbox'));
     }
 
     /* ---- TAB 5: FULL SETTINGS PARITY (iOS Grouped Drill-Down) ---- */
@@ -3073,9 +4183,12 @@
             <div class="group-row-l">${icoBox(I.volume(17), st.voiceTts ? 'var(--teal-bg)' : 'var(--line-soft)', st.voiceTts ? 'var(--teal-tx)' : 'var(--ink-2)')}<div><div>Đọc phản hồi AI bằng giọng nói</div><div class="group-row-sub">Tự đọc tóm tắt khi AI trả lời xong</div></div></div>
             <label class="ios-sw"><input type="checkbox" id="sTtsToggle" ${st.voiceTts ? 'checked' : ''} /><span></span></label>
           </div>
-          <div class="group-row">
-            <div class="group-row-l">${icoBox(I.bell(17), st.notifyEnabled ? 'var(--blue-bg)' : 'var(--line-soft)', st.notifyEnabled ? 'var(--blue-tx)' : 'var(--ink-2)')}<div><div>Thông báo đẩy trên điện thoại</div><div class="group-row-sub">Báo khi có task xong hoặc mục chờ bạn chốt</div></div></div>
-            <label class="ios-sw"><input type="checkbox" id="sNotifyToggle" ${st.notifyEnabled ? 'checked' : ''} /><span></span></label>
+          <div class="group-row" id="sNotifyRow">
+            <div class="group-row-l" id="sNotifyInfo" style="cursor:pointer;">${icoBox(I.bell(17), st.notifyEnabled ? 'var(--blue-bg)' : 'var(--line-soft)', st.notifyEnabled ? 'var(--blue-tx)' : 'var(--ink-2)')}<div><div>Thông báo đẩy trên điện thoại</div><div class="group-row-sub" id="sNotifySub">${!window.isSecureContext ? 'Cần mở qua HTTPS Tailscale (chạm để cài)' : st.notifyEnabled ? 'Đang bật · chạm để gửi thử / kiểm tra' : 'Báo khi có task xong hoặc mục chờ bạn chốt'}</div></div></div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${st.notifyEnabled ? '<button type="button" class="btn-soft" id="sNotifyTestBtn" style="height:30px;padding:0 10px;font-size:12px;">Gửi thử</button>' : ''}
+              <label class="ios-sw"><input type="checkbox" id="sNotifyToggle" ${st.notifyEnabled ? 'checked' : ''} /><span></span></label>
+            </div>
           </div>
           <button class="group-row" id="sOpenAppStudio">
             <div class="group-row-l">${icoBox(I.cpu(17), '#EEF2FF', '#4338CA')}<div><div>Sửa App Mobile ngay trên ĐT</div><div class="group-row-sub">Phòng Xây App riêng · tải UI nóng &amp; build từ điện thoại</div></div></div>
@@ -3110,6 +4223,7 @@
         <div class="section-kicker">Thao tác nhanh</div>
         <div class="group-list">
           <button class="group-row" id="sActLessons"><div class="group-row-l">${icoBox(I.book(16), 'var(--teal-bg)', 'var(--teal-tx)')}<span>KPI Chất lượng &amp; Sổ bài học AI</span></div><span class="group-r-val tabnum">${st.kpi?.testerCheckedTotal ? `${st.kpi.firstPassRate}%` : 'Xem'}</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
+          <button class="group-row" id="sActFigmaTest"><div class="group-row-l">${icoBox(I.img(16), 'var(--primary-soft)', 'var(--primary)')}<span>Test chụp ảnh Figma các feature</span></div><span class="group-r-val">Đối chiếu</span><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
           <button class="group-row" id="sActSync"><div class="group-row-l">${icoBox(I.sync(16), 'var(--primary-soft)', 'var(--primary)')}<span>Quét icon Discord (0 token)</span></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
           <button class="group-row" id="sActDev"><div class="group-row-l">${icoBox(I.tasks(16), 'var(--blue-bg)', 'var(--blue-tx)')}<span>Giao Dev chạy tiếp task mở</span></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
           <button class="group-row" id="sActLock"><div class="group-row-l">${icoBox(I.logout(16), 'var(--rose-bg)', 'var(--rose-tx)')}<span style="color:var(--rose-tx);">Khóa màn hình (PIN)</span></div></button>
@@ -3131,34 +4245,37 @@
           renderSettings();
         };
       }
+      if ($('sNotifyInfo')) $('sNotifyInfo').onclick = () => openPushSetupSheet();
+      if ($('sNotifyTestBtn')) {
+        $('sNotifyTestBtn').onclick = async (e) => {
+          e.stopPropagation();
+          const btn = $('sNotifyTestBtn');
+          btn.disabled = true; btn.textContent = 'Đang gửi…';
+          try {
+            const r = await api('/api/push/test', { method: 'POST', body: '{}' });
+            toast(r?.sent > 0 ? `Đã gửi thử tới ${r.sent} thiết bị!` : 'Chưa có thiết bị đăng ký — hãy bật lại.');
+          } catch (err) { toast(err.message); }
+          finally { btn.disabled = false; btn.textContent = 'Gửi thử'; }
+        };
+      }
       if ($('sNotifyToggle')) {
         $('sNotifyToggle').onchange = async () => {
           const want = Boolean($('sNotifyToggle').checked);
           if (!want) {
             st.notifyEnabled = false;
             try { localStorage.setItem('sm_notify', '0'); } catch { }
+            await unsubscribeWebPush();
             toast('Đã tắt thông báo đẩy'); renderSettings(); return;
           }
-          if (!('Notification' in window)) {
-            toast('Trình duyệt không hỗ trợ Notification (hãy cài ra màn hình chính / mở qua HTTPS Tailscale).');
-            $('sNotifyToggle').checked = false; return;
-          }
-          const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission().catch(() => 'denied');
-          if (perm !== 'granted') {
-            st.notifyEnabled = false;
-            try { localStorage.setItem('sm_notify', '0'); } catch { }
-            $('sNotifyToggle').checked = false;
-            toast('Chưa được cấp quyền thông báo.'); return;
-          }
-          st.notifyEnabled = true;
-          try { localStorage.setItem('sm_notify', '1'); } catch { }
-          toast('Đã bật thông báo đẩy trên ĐT'); renderSettings();
+          await activatePushNotifications();
+          renderSettings();
         };
       }
       if ($('sOpenAppStudio')) {
         $('sOpenAppStudio').onclick = () => { st.room = 'lab'; switchTab('chat'); };
       }
       if ($('sActLessons')) $('sActLessons').onclick = openKpiAndLessonsSheet;
+      if ($('sActFigmaTest')) $('sActFigmaTest').onclick = openFigmaAuditSheet;
       $('scrSettings').querySelectorAll('[data-sub]').forEach((b) => { b.onclick = () => { st.settingsSub = b.dataset.sub; renderSettings(); }; });
       $('scrSettings').querySelectorAll('[data-stop-role]').forEach((b) => { b.onclick = () => stopSingleRole(b.dataset.stopRole); });
       if ($('sStopAll')) $('sStopAll').onclick = async () => {
@@ -3457,6 +4574,95 @@
       }
     }
 
+    function openFigmaAuditSheet() {
+      openSheet(
+        'Test chụp ảnh Figma',
+        `<div style="font-size:13px;color:var(--ink-2);margin-bottom:10px;line-height:1.45;">
+           Chụp thử các feature có gắn link Figma (chế độ chỉ đọc, không sửa trạng thái task) và đối chiếu <strong>tên Frame thật</strong> trả về từ Figma API.
+         </div>
+         <div style="display:flex;gap:8px;margin-bottom:10px;">
+           <button type="button" class="btn-primary" id="btnFgBatchRun" style="height:42px;flex:1;">Chụp thử 6 feature</button>
+           <button type="button" class="btn-soft" id="btnFgAskPm" style="height:42px;">Nhờ PM kiểm</button>
+         </div>
+         <div style="display:flex;gap:6px;margin-bottom:12px;">
+           <input id="fgTestUrlInp" class="f-input" style="height:40px;flex:1;font-size:13px;" placeholder="Hoặc dán 1 URL Figma (?node-id=...) để chụp thử" />
+           <button type="button" class="btn-ghost" id="btnFgUrlRun" style="height:40px;">Chụp</button>
+         </div>
+         <div id="fgAuditResults" style="display:flex;flex-direction:column;gap:10px;">
+           <div class="empty" style="padding:18px 12px;">Bấm <strong>Chụp thử 6 feature</strong> hoặc dán URL Figma để kiểm tra.</div>
+         </div>`
+      );
+      const renderItems = (res) => {
+        const box = $('fgAuditResults');
+        if (!box) return;
+        const cap = res?.captured || [];
+        const skip = res?.skipped || [];
+        const fail = res?.failed || [];
+        const urls = cap.map((x) => x.shotUrl).filter(Boolean);
+        const cards = [
+          ...cap.map((x, idx) => `
+            <div class="card" style="padding:11px 12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:700;color:var(--primary);">${esc(x.code || 'FIGMA')}${x.featureCode ? ` · ${esc(x.featureCode)}` : ''}</span>
+                <span class="stage-badge" style="font-size:11px;padding:2px 8px;background:var(--teal-bg);color:var(--teal-tx);">${esc(x.via || 'api')}${x.nodeType ? ` · ${esc(x.nodeType)}` : ''}</span>
+              </div>
+              <div style="font-size:13.5px;font-weight:700;margin-bottom:3px;">${esc(x.title || x.url || '')}</div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Frame thật: <strong style="color:var(--ink);">${esc(x.frameName || '(không rõ tên)')}</strong>${x.nodeId ? ` · <span class="mono">${esc(x.nodeId)}</span>` : ''}</div>
+              ${x.shotUrl ? `<img src="${esc(x.shotUrl)}" data-fg-zoom="${idx}" style="width:100%;max-height:220px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#F8FAFC;cursor:zoom-in;" alt="" />` : ''}
+            </div>
+          `),
+          ...skip.map((x) => `
+            <div class="card" style="padding:11px 12px;border-color:var(--amber-bd);background:var(--amber-bg);">
+              <div style="font-size:12.5px;font-weight:700;color:var(--amber-tx);">${esc(x.code || '')} · Bỏ qua (${esc(x.nodeType || 'Overview')})</div>
+              <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;">${esc(x.reason || '')}</div>
+            </div>
+          `),
+          ...fail.map((x) => `
+            <div class="card" style="padding:11px 12px;border-color:var(--rose-bd);background:var(--rose-bg);">
+              <div style="font-size:12.5px;font-weight:700;color:var(--rose-tx);">${esc(x.code || '')} · Lỗi chụp</div>
+              <div style="font-size:12.5px;color:var(--ink-2);margin-top:3px;">${esc(x.error || '')}</div>
+            </div>
+          `)
+        ];
+        box.innerHTML = cards.length ? cards.join('') : '<div class="empty" style="padding:18px 12px;">Không tìm thấy task nào có gắn Figma URL.</div>';
+        box.querySelectorAll('[data-fg-zoom]').forEach((im) => {
+          im.onclick = () => openLightbox(urls, Number(im.dataset.fgZoom) || 0);
+        });
+      };
+      $('btnFgBatchRun').onclick = async () => {
+        const btn = $('btnFgBatchRun');
+        btn.disabled = true; btn.textContent = 'Đang chụp thử…';
+        $('fgAuditResults').innerHTML = '<div class="empty" style="padding:18px 12px;">Đang chụp Figma cho các feature…</div>';
+        try {
+          const res = await api('/api/tasks/capture-figma-snapshots', { method: 'POST', body: JSON.stringify({ limit: 6, save: false, skipOverview: true }) });
+          renderItems(res);
+          toast(`Chụp xong ${res.capturedCount || 0}/${res.total || 0} feature`);
+        } catch (err) {
+          $('fgAuditResults').innerHTML = `<div class="card" style="padding:12px;color:var(--rose-tx);">${esc(err.message)}</div>`;
+        } finally { btn.disabled = false; btn.textContent = 'Chụp thử 6 feature'; }
+      };
+      $('btnFgUrlRun').onclick = async () => {
+        const u = ($('fgTestUrlInp')?.value || '').trim();
+        if (!u) return toast('Dán URL Figma trước nhé');
+        const btn = $('btnFgUrlRun');
+        btn.disabled = true; btn.textContent = 'Đang chụp…';
+        try {
+          const r = await api('/api/headless/figma', { method: 'POST', body: JSON.stringify({ url: u, skipOverview: false }) });
+          renderItems({
+            captured: r?.ok ? [{ code: 'URL TEST', title: r.fileName || r.title || 'Figma', figmaUrl: u, via: r.via, frameName: r.frameName, nodeType: r.nodeType, nodeId: r.nodeId, shotUrl: r.shotUrl }] : [],
+            skipped: r?.isOverview ? [{ code: 'URL TEST', nodeType: r.nodeType, reason: r.error }] : [],
+            failed: (!r?.ok && !r?.isOverview) ? [{ code: 'URL TEST', error: r?.error || 'Lỗi chụp' }] : []
+          });
+        } catch (err) { toast(err.message); } finally { btn.disabled = false; btn.textContent = 'Chụp'; }
+      };
+      $('btnFgAskPm').onclick = () => {
+        closeSheet();
+        st.room = 'pm';
+        switchTab('chat');
+        sendChatMessage('Hãy chạy POST /api/tasks/capture-figma-snapshots (limit=6, save=false) để chụp thử ảnh Figma các feature đang có, đối chiếu tên Frame với tiêu đề task và gửi ảnh kèm nhận xét cho tôi xem.', false);
+      };
+    }
+
     /* ---- Sub-View 4: Connections, Vault DPAPI, Figma Token, Contacts/MD/Figma Links ---- */
     async function renderSettingsConnections() {
       $('scrSettings').innerHTML = `
@@ -3512,7 +4718,7 @@
         <div class="section-head"><span class="section-kicker" style="margin:0;">MD Specs (${mdLinks.length})</span><button class="section-link" data-add-item="md">${I.plus(14)} Thêm</button></div>
         <div class="group-list">${mdLinks.map((m) => `<button class="group-row" data-edit-kind="md" data-edit-id="${esc(m.id)}"><div style="min-width:0;flex:1;"><div>${esc(m.title)}</div><div class="group-row-sub">${esc(m.subtitle || m.url)}</div></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>`).join('') || '<div class="empty">Chưa có MD Spec.</div>'}</div>
 
-        <div class="section-head"><span class="section-kicker" style="margin:0;">Figma Links (${figmaLinks.length})</span><button class="section-link" data-add-item="figma">${I.plus(14)} Thêm</button></div>
+        <div class="section-head"><span class="section-kicker" style="margin:0;">Figma Links (${figmaLinks.length})</span><div style="display:flex;align-items:center;gap:12px;"><button class="section-link" id="btnTestFigmaBatch">Test chụp</button><button class="section-link" data-add-item="figma">${I.plus(14)} Thêm</button></div></div>
         <div class="group-list">${figmaLinks.map((f) => `<button class="group-row" data-edit-kind="figma" data-edit-id="${esc(f.id)}"><div style="min-width:0;flex:1;"><div>${esc(f.title)}</div><div class="group-row-sub">${esc(f.subtitle || f.url)}</div></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>`).join('') || '<div class="empty">Chưa có Figma Link.</div>'}</div>
       `;
 
@@ -3555,6 +4761,7 @@
           toast('Đã xóa'); closeSheet(); renderSettingsConnections();
         };
       };
+      if ($('btnTestFigmaBatch')) $('btnTestFigmaBatch').onclick = openFigmaAuditSheet;
       $('connContent').querySelectorAll('[data-add-item]').forEach((b) => { b.onclick = () => openSourceItemSheet(b.dataset.addItem, null); });
       $('connContent').querySelectorAll('[data-edit-kind]').forEach((b) => {
         b.onclick = () => {
@@ -3568,6 +4775,7 @@
     async function renderSettingsSystem() {
       const cfg = st.config || {}, ra = st.pairing || cfg.remoteAccess || {};
       const entries = [
+        ...(ra.tailscaleServeActive && ra.tailscaleHttpsUrl ? [{ tag: 'Tailscale HTTPS · Push ĐT & Mic', url: ra.tailscaleHttpsUrl, col: '#4338CA' }] : []),
         ...(Array.isArray(ra.tailscaleUrls) ? ra.tailscaleUrls.map((x) => ({ tag: 'Tailscale · 4G/5G', url: typeof x === 'string' ? x : x.url, col: '#1D4ED8' })) : []),
         ...(Array.isArray(ra.lanUrls) ? ra.lanUrls.map((x) => ({ tag: 'Wi-Fi LAN', url: typeof x === 'string' ? x : x.url, col: '#0F766E' })) : [])
       ].filter((e) => e.url);
@@ -3591,6 +4799,7 @@
         <div class="section-kicker">Điều khiển từ điện thoại (/m)</div>
         <div class="group-list">
           ${swRow('sysRaEnabled', Boolean(ra.enabled), 'Cho phép truy cập từ đt (LAN / Tailscale)')}
+          ${swRow('sysTsHttps', Boolean(ra.tailscaleServeActive), 'Bật HTTPS Tailscale (Push ĐT & Mic)', ra.tailscaleHttpsUrl ? `Link HTTPS: ${ra.tailscaleHttpsUrl}` : 'Proxy bảo mật qua Tailscale Serve')}
           <div class="group-row"><div class="group-row-l">${icoBox(I.wifi(17), 'var(--teal-bg)', 'var(--teal-tx)')}<span>Kết nối hiện tại</span></div><span class="mono" style="font-size:12px;color:var(--teal-tx);">${esc(location.host)}</span></div>
           ${entries.map((e) => `<button class="group-row" data-copy="${esc(e.url)}"><div style="min-width:0;flex:1;"><div style="font-size:11.5px;font-weight:700;color:${e.col};">${esc(e.tag)}</div><div class="mono" style="font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.url)}</div></div><span style="color:var(--primary);font-size:13px;font-weight:700;">Copy</span></button>`).join('')}
           <button class="group-row" id="sysChgPin"><div class="group-row-l">${icoBox(I.lock(16), 'var(--amber-bg)', 'var(--amber-tx)')}<span>Đổi mã PIN</span></div><span style="color:var(--hint);display:grid;">${I.chevR(16)}</span></button>
@@ -3620,9 +4829,19 @@
       $('subBack').onclick = () => { st.settingsSub = ''; renderSettings(); };
       api('/api/mobile/pairing').then((p) => { st.pairing = p; }).catch(() => {});
       api('/api/knowledge').then((k) => { const n = Object.keys(k?.resources || {}).length; if ($('sysKnowCnt')) $('sysKnowCnt').textContent = String(n); }).catch(() => {});
-      api('/api/app/source-update-status').then((u) => {
-        if ($('sysUpdTxt')) $('sysUpdTxt').textContent = u?.hasUpdate ? `Có code mới: ${(u.changedFiles || []).slice(0, 3).join(', ')}` : 'Đang chạy bản mới nhất';
-      }).catch(() => {});
+      let pendingBuiltUpdate = null;
+      Promise.all([
+        api('/api/app/source-update-status').catch(() => null),
+        api('/api/app/update').catch(() => null)
+      ]).then(([u, upd]) => {
+        if (upd?.newer && upd?.supported) {
+          pendingBuiltUpdate = upd;
+          if ($('sysUpdTxt')) $('sysUpdTxt').textContent = `Đã có bản cài mới (${upd.installer?.filename || 'SCALVIS-Setup'}) — bấm để cài (~5s)`;
+          if ($('btnSysUpdate')) $('btnSysUpdate').textContent = 'Cài bản mới';
+        } else if ($('sysUpdTxt')) {
+          $('sysUpdTxt').textContent = u?.hasUpdate ? `Có code mới: ${(u.changedFiles || []).slice(0, 3).join(', ')}` : 'Đang chạy bản mới nhất';
+        }
+      });
 
       $('btnSysSave').onclick = async () => {
         try {
@@ -3642,6 +4861,21 @@
         try { const r = await api('/api/mobile/setup', { method: 'POST', body: JSON.stringify({ enabled: $('sysRaEnabled').checked }) }); st.pairing = r; toast('Đã cập nhật trạng thái truy cập'); }
         catch (err) { toast(err.message); }
       };
+      if ($('sysTsHttps')) {
+        $('sysTsHttps').onchange = async () => {
+          const want = Boolean($('sysTsHttps').checked);
+          try {
+            const r = await api('/api/mobile/tailscale-https', { method: 'POST', body: JSON.stringify({ enabled: want }) });
+            st.pairing = { ...(st.pairing || {}), ...r };
+            toast(want ? (r?.httpsUrl ? `Đã bật HTTPS: ${r.httpsUrl}` : 'Đã bật HTTPS Tailscale') : 'Đã tắt HTTPS Tailscale');
+            renderSettingsSystem();
+          } catch (err) {
+            $('sysTsHttps').checked = !want;
+            const msg = String(err?.message || '');
+            toast(/404|not found/i.test(msg) ? 'Cần bấm Build App ở dưới để cập nhật backend hỗ trợ Tailscale HTTPS.' : msg);
+          }
+        };
+      }
       const saveMobileAlwaysOn = async () => {
         try {
           const r = await api('/api/system/always-on', {
@@ -3692,13 +4926,14 @@
         await api('/api/knowledge/clear', { method: 'POST', body: '{}' });
         toast('Đã xóa cache Bộ nhớ AI'); renderSettingsSystem();
       };
-      $('btnSysUpdate').onclick = async () => {
+      $('btnSysUpdate').onclick = () => {
+        if (pendingBuiltUpdate) {
+          if (!confirm(`Cài đặt ${pendingBuiltUpdate.installer?.filename || 'bản mới'} và khởi động lại SCALVIS (~5–10s)?`)) return;
+          runMobileBuildFlow({ installOnly: true, buttonEl: $('btnSysUpdate'), idleLabel: 'Cài bản mới' });
+          return;
+        }
         if (!confirm('Build lại & khởi động lại SCALVIS trên PC ngay bây giờ?')) return;
-        $('btnSysUpdate').disabled = true; $('btnSysUpdate').textContent = 'Đang build…';
-        try {
-          const d = await streamSseCall('/api/app/self-build', { installAndRestart: true });
-          toast(d?.ok ? 'Build xong! SCALVIS PC đang cài lại…' : `Lỗi: ${d?.error || 'Thất bại'}`);
-        } catch (err) { toast(err.message); $('btnSysUpdate').disabled = false; $('btnSysUpdate').textContent = 'Cập nhật'; }
+        runMobileBuildFlow({ installOnly: false, buttonEl: $('btnSysUpdate'), idleLabel: 'Build App' });
       };
     }
 
@@ -3746,6 +4981,23 @@
     $('btnRefreshTop').onclick = async () => { $('btnRefreshTop').style.opacity = '0.6'; await refreshData(); $('btnRefreshTop').style.opacity = ''; toast('Đã cập nhật'); };
     $('btnRetryConn').onclick = refreshData;
 
+    document.addEventListener('click', (e) => {
+      const btn = e.target?.closest?.('[data-open-task-code], [data-open-task-id]');
+      if (!btn) return;
+      if (e.target.closest('a[href]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openTaskByRef({ id: btn.dataset.openTaskId || '', code: btn.dataset.openTaskCode || '' });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const btn = e.target?.closest?.('[data-open-task-code], [data-open-task-id]');
+      if (!btn || btn.tagName === 'BUTTON' || btn.tagName === 'A') return;
+      e.preventDefault();
+      e.stopPropagation();
+      openTaskByRef({ id: btn.dataset.openTaskId || '', code: btn.dataset.openTaskCode || '' });
+    });
+
     function connectSyncEvents() {
       if (window._smEs && window._smEs.readyState !== 2) return;
       if (window._smEs) { try { window._smEs.close(); } catch { } }
@@ -3769,8 +5021,7 @@
                 maybePushNotification(`SCALVIS ${r.toUpperCase()} đã xong`, 'Mở lại ứng dụng để xem kết quả chi tiết.', `scalvis-done-${r}`);
                 if (st.queues[r]?.length) {
                   const next = st.queues[r].shift();
-                  st.room = r;
-                  sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || [], next.extraBody || {});
+                  sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || [], next.extraBody || {}, r);
                 } else if (st.histLoaded[r] || st.room === r) {
                   loadRoomHistory(r, true);
                 }
@@ -3782,6 +5033,9 @@
         es.addEventListener('tasks', debRefresh);
         es.addEventListener('escalations', debRefresh);
         es.addEventListener('config', debRefresh);
+        es.addEventListener('build_status', (e) => {
+          try { handleBuildStatusPayload(JSON.parse(e.data)); } catch { }
+        });
         es.addEventListener('chat_history', (e) => {
           try {
             const d = JSON.parse(e.data);
@@ -3811,14 +5065,40 @@
             if (hasPlaceholder || st.needsSyncRooms.has(r) || r === st.room) {
               await loadRoomHistory(r, true);
             }
+            if (st.queues[r]?.length) {
+              const next = st.queues[r].shift();
+              sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || [], next.extraBody || {}, r);
+            }
           }
         }
         renderCurrent(true);
+        api('/api/app/build-status').then(handleBuildStatusPayload).catch(() => {});
       } catch { }
     }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncMobileOnReturn(); });
     window.addEventListener('pageshow', () => syncMobileOnReturn());
     window.addEventListener('online', () => syncMobileOnReturn());
+
+    function applyUrlTarget(urlOrHash) {
+      const raw = String(urlOrHash || '');
+      const idx = raw.indexOf('#');
+      const hash = (idx >= 0 ? raw.slice(idx + 1) : raw).replace(/^#/, '').trim();
+      if (!hash) return false;
+      const [tabPart, qsPart = ''] = hash.split('?');
+      const params = new URLSearchParams(qsPart);
+      const roomParam = String(params.get('room') || '').toLowerCase();
+      if (roomParam && ROOMS.some((r) => r.key === roomParam)) st.room = roomParam;
+      const validTab = ['home', 'chat', 'tasks', 'inbox', 'settings'].includes(tabPart) ? tabPart : '';
+      if (!validTab && !roomParam) return false;
+      const targetTab = validTab || 'chat';
+      if (st._bootstrapped) {
+        switchTab(targetTab);
+        if (targetTab === 'chat' && st.room) loadRoomHistory(st.room, true);
+      } else {
+        st.tab = targetTab;
+      }
+      return true;
+    }
 
     async function bootstrapApp() {
       hydrateStaticIcons();
@@ -3834,15 +5114,38 @@
           }
         }
       } catch { }
+      applyUrlTarget(location.hash);
+      st._bootstrapped = true;
+      try {
+        const justBuiltRaw = sessionStorage.getItem('sm_just_built_notice');
+        if (justBuiltRaw) {
+          sessionStorage.removeItem('sm_just_built_notice');
+          const built = JSON.parse(justBuiltRaw);
+          if (built) showBuildDoneNotice({ ...built, id: '' });
+        }
+      } catch { }
       await refreshData();
       if (st.tab && st.tab !== 'home') switchTab(st.tab);
+      if (st.tab === 'chat' && st.room) loadRoomHistory(st.room, true);
       api('/api/agents/live').then((d) => { if (d?.roles) { st.liveRoles = d.roles; renderCurrent(); } }).catch(() => {});
+      api('/api/app/build-status').then(handleBuildStatusPayload).catch(() => {});
       api('/api/mobile/pairing').then((p) => { st.pairing = p; }).catch(() => {});
       api('/api/discord/watch').then((w) => { st.watchStatus = w; }).catch(() => {});
       connectSyncEvents();
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-        navigator.serviceWorker.register('/m/sw.js').catch(() => {});
+        navigator.serviceWorker.register('/m/sw.js').then(() => {
+          if (st.notifyEnabled && 'Notification' in window && Notification.permission === 'granted') {
+            subscribeWebPush().catch(() => {});
+          }
+        }).catch(() => {});
+        if (!window._smSwNavWired) {
+          window._smSwNavWired = true;
+          navigator.serviceWorker.addEventListener('message', (ev) => {
+            if (ev?.data?.type === 'scalvis_nav' && ev.data.url) applyUrlTarget(ev.data.url);
+          });
+        }
       }
+      window.addEventListener('hashchange', () => applyUrlTarget(location.hash));
       clearInterval(window._smPoll);
       window._smPoll = setInterval(() => { if (document.visibilityState === 'visible') refreshData(true); }, 30000);
     }

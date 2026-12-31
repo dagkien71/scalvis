@@ -4458,6 +4458,11 @@
       box-shadow: 0 6px 18px rgba(2, 132, 199, 0.36);
     }
 
+    .btn-ai-send.is-queue-mode {
+      background: linear-gradient(135deg, #D97706 0%, #B45309 100%) !important;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.32) !important;
+    }
+
     /* Right Inspector: Git & Ship */
     .inspector {
       background: var(--bg-inspector);
@@ -11335,6 +11340,15 @@
         } else if (/figma\.com\//i.test(u)) {
           cls = ' is-figma'
           if (!label || /^https?:\/\//i.test(label)) label = 'Figma'
+        } else if (/^file:\/\//i.test(u)) {
+          const [p, hash = ''] = u.replace(/^file:\/{2,3}/i, '').split('#')
+          let dec = p; try { dec = decodeURIComponent(p) } catch { }
+          const base = dec.split(/[\\/]/).filter(Boolean).pop() || dec
+          const lineTag = /^L\d+/i.test(hash) ? `:${hash}` : ''
+          let shortLbl = label && !/^file:\/\//i.test(label) && !/[\\/]/.test(label) ? label : base
+          if (shortLbl.length > 34) shortLbl = `${shortLbl.slice(0, 18)}…${shortLbl.slice(-12)}`
+          if (lineTag && !shortLbl.includes(':L') && !shortLbl.includes('#L')) shortLbl += lineTag
+          return `<code title="${u}">${shortLbl}</code>`
         } else if (!label || /^https?:\/\//i.test(label)) {
           const host = u.replace(/^https?:\/\//i, '').split(/[/?#]/)[0]
           label = host.length > 28 ? host.slice(0, 26) + '…' : host
@@ -11532,9 +11546,16 @@
     }
 
     function setRunningUi(running) {
-      $('btnSendPrompt').disabled = running
-      $('btnSendPrompt').style.display = running ? 'none' : ''
+      if ($('btnSendPrompt') && !$('btnSendPrompt').dataset.idleLabel) {
+        $('btnSendPrompt').dataset.idleLabel = $('btnSendPrompt').textContent
+      }
       $('btnStopAgy').style.display = running ? 'inline-flex' : 'none'
+      if (typeof syncDesktopComposerQueueBtn === 'function') {
+        syncDesktopComposerQueueBtn('dev')
+      } else {
+        $('btnSendPrompt').disabled = running
+        $('btnSendPrompt').style.display = running ? 'none' : ''
+      }
       const pill = $('aiStatePill')
       pill.className = running ? 'pill pill-amber' : 'pill pill-green'
       pill.innerHTML = `<span class="dot ${running ? 'live' : ''}"></span><span class="state-text">${running ? 'Running' : 'Ready'}</span>`
@@ -13244,6 +13265,9 @@
                     </div>
                   </div>
                   <div id="sMobileUrls" style="font-size:12.5px;color:#334155;line-height:1.6;">${tr('Đang tải địa chỉ kết nối…', 'Loading pairing URLs…')}</div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;">
+                    <button type="button" class="btn-xs" id="btnToggleTsHttps">${tr('Bật HTTPS Tailscale (Push ĐT)', 'Enable Tailscale HTTPS (Push)')}</button>
+                  </div>
                   <div id="sMobileStatus" style="font-size:12.5px;color:#64748B;"></div>
                 </div>
               </div>
@@ -13371,13 +13395,40 @@
         const mStatusEl = $('sMobileStatus')
         const renderMobilePairing = (info) => {
           if (!mUrlsEl) return
-          const list = [...(info?.tailscaleUrls || []).map((x) => ({ tag: 'Tailscale (4G/5G)', url: x.url })), ...(info?.lanUrls || []).map((x) => ({ tag: 'Wi-Fi LAN', url: x.url }))]
+          const list = [
+            ...(info?.tailscaleServeActive && info?.tailscaleHttpsUrl ? [{ tag: 'Tailscale HTTPS (Push ĐT & Mic)', url: info.tailscaleHttpsUrl }] : []),
+            ...(info?.tailscaleUrls || []).map((x) => ({ tag: 'Tailscale (4G/5G)', url: x.url })),
+            ...(info?.lanUrls || []).map((x) => ({ tag: 'Wi-Fi LAN', url: x.url }))
+          ]
           if (!list.length) { mUrlsEl.textContent = 'Chưa tìm thấy IP LAN/Tailscale.'; return }
           mUrlsEl.innerHTML = list.map((it) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid #E2E8F0;border-radius:8px;background:#F8FAFC;margin-top:6px;"><div><strong style="font-size:11.5px;color:#475569;">${it.tag}</strong><div style="font-family:ui-monospace,monospace;font-size:12.5px;color:#0F172A;">${escapeHtml(it.url)}</div></div><button type="button" class="btn-xs" data-copy-murl="${escapeHtml(it.url)}">Copy</button></div>`).join('')
           mUrlsEl.querySelectorAll('[data-copy-murl]').forEach((cb) => { cb.onclick = () => { navigator.clipboard?.writeText(cb.dataset.copyMurl).catch(() => {}); cb.textContent = 'Đã copy'; setTimeout(() => { cb.textContent = 'Copy' }, 1400) } })
+          const tsBtn = $('btnToggleTsHttps')
+          if (tsBtn) {
+            tsBtn.dataset.active = info?.tailscaleServeActive ? '1' : '0'
+            tsBtn.textContent = info?.tailscaleServeActive ? tr('Tắt HTTPS Tailscale', 'Disable Tailscale HTTPS') : tr('Bật HTTPS Tailscale (Push ĐT)', 'Enable Tailscale HTTPS (Push)')
+          }
           if (mStatusEl) mStatusEl.textContent = info?.enabled ? (info?.hasPin ? '● Đang bật & đã đặt mã PIN.' : '● Đang bật nhưng chưa đặt mã PIN.') : '○ Đang tắt (chỉ cho phép localhost).'
         }
         if (mUrlsEl) apiJson('/api/mobile/pairing').then(renderMobilePairing).catch(() => { mUrlsEl.textContent = 'Không tải được thông tin Mobile.' })
+        const tsHttpsBtn = $('btnToggleTsHttps')
+        if (tsHttpsBtn) {
+          tsHttpsBtn.onclick = async () => {
+            const want = tsHttpsBtn.dataset.active !== '1'
+            tsHttpsBtn.disabled = true
+            try {
+              const res = await apiJson('/api/mobile/tailscale-https', { method: 'POST', body: JSON.stringify({ enabled: want }) })
+              renderMobilePairing(res)
+              if (mStatusEl) {
+                mStatusEl.innerHTML = res.ok
+                  ? (want ? `✓ Đã bật HTTPS Tailscale: ${escapeHtml(res.httpsUrl || '')}` : '✓ Đã tắt HTTPS Tailscale.')
+                  : (res.enableUrl ? `⚠ Cần bật HTTPS trên Tailscale Admin 1 lần: <a href="${escapeHtml(res.enableUrl)}" target="_blank">Mở link bật HTTPS</a>` : escapeHtml(res.error || 'Không bật được HTTPS Tailscale.'))
+              }
+            } catch (err) {
+              if (mStatusEl) mStatusEl.textContent = 'Lỗi Tailscale HTTPS: ' + err.message
+            } finally { tsHttpsBtn.disabled = false }
+          }
+        }
         const btnSaveMobile = $('btnSaveMobile')
         const syncAlwaysOnFromSettings = async () => {
           const aoPayload = {
@@ -16756,10 +16807,11 @@
     }
 
     function setBaRunningUi(running) {
-      $('btnBaSend').disabled = running
-      $('btnBaSend').style.display = running ? 'none' : ''
+      if ($('btnBaSend') && !$('btnBaSend').dataset.idleLabel) $('btnBaSend').dataset.idleLabel = $('btnBaSend').textContent
       $('btnBaScanAll').disabled = running
       $('btnBaStop').style.display = running ? 'inline-flex' : 'none'
+      if (typeof syncDesktopComposerQueueBtn === 'function') syncDesktopComposerQueueBtn('ba')
+      else { $('btnBaSend').disabled = running; $('btnBaSend').style.display = running ? 'none' : '' }
       syncLiveAgentIndicators()
     }
 
@@ -16990,9 +17042,11 @@
     loadPmHistory()
 
     function setPmRunningUi(running) {
-      if ($('btnPmSend')) { $('btnPmSend').disabled = running; $('btnPmSend').style.display = running ? 'none' : '' }
+      if ($('btnPmSend') && !$('btnPmSend').dataset.idleLabel) $('btnPmSend').dataset.idleLabel = $('btnPmSend').textContent
       if ($('btnPmOrchestrate')) $('btnPmOrchestrate').disabled = running
       if ($('btnPmStop')) $('btnPmStop').style.display = running ? 'inline-flex' : 'none'
+      if (typeof syncDesktopComposerQueueBtn === 'function') syncDesktopComposerQueueBtn('pm')
+      else if ($('btnPmSend')) { $('btnPmSend').disabled = running; $('btnPmSend').style.display = running ? 'none' : '' }
     }
     function appendPmMessage(role, tag, text = '', markdown = true) {
       const box = $('pmStreamBox')
@@ -17371,10 +17425,11 @@
     }
 
     function setQaRunningUi(running) {
-      $('btnQaSend').disabled = running
-      $('btnQaSend').style.display = running ? 'none' : ''
+      if ($('btnQaSend') && !$('btnQaSend').dataset.idleLabel) $('btnQaSend').dataset.idleLabel = $('btnQaSend').textContent
       $('btnQaVerifyAll').disabled = running
       $('btnQaStop').style.display = running ? 'inline-flex' : 'none'
+      if (typeof syncDesktopComposerQueueBtn === 'function') syncDesktopComposerQueueBtn('qa')
+      else { $('btnQaSend').disabled = running; $('btnQaSend').style.display = running ? 'none' : '' }
       syncLiveAgentIndicators()
     }
 
@@ -17660,9 +17715,11 @@
       opsChatSave.loaded = true
     }
     function setOpsRunningUi(running) {
-      if ($('btnOpsSend')) { $('btnOpsSend').disabled = running; $('btnOpsSend').style.display = running ? 'none' : '' }
+      if ($('btnOpsSend') && !$('btnOpsSend').dataset.idleLabel) $('btnOpsSend').dataset.idleLabel = $('btnOpsSend').textContent
       if ($('btnOpsVerifyAll')) $('btnOpsVerifyAll').disabled = running
       if ($('btnOpsStop')) $('btnOpsStop').style.display = running ? 'inline-flex' : 'none'
+      if (typeof syncDesktopComposerQueueBtn === 'function') syncDesktopComposerQueueBtn('ops')
+      else if ($('btnOpsSend')) { $('btnOpsSend').disabled = running; $('btnOpsSend').style.display = running ? 'none' : '' }
       syncLiveAgentIndicators()
     }
     function appendOpsMessage(role, label, content, isMarkdown = false) {
@@ -17937,8 +17994,10 @@
       labChatSave.loaded = true
     }
     function setLabRunningUi(running) {
-      if ($('btnLabSend')) { $('btnLabSend').disabled = running; $('btnLabSend').style.display = running ? 'none' : '' }
+      if ($('btnLabSend') && !$('btnLabSend').dataset.idleLabel) $('btnLabSend').dataset.idleLabel = $('btnLabSend').textContent
       if ($('btnLabStop')) $('btnLabStop').style.display = running ? 'inline-flex' : 'none'
+      if (typeof syncDesktopComposerQueueBtn === 'function') syncDesktopComposerQueueBtn('lab')
+      else if ($('btnLabSend')) { $('btnLabSend').disabled = running; $('btnLabSend').style.display = running ? 'none' : '' }
       syncLiveAgentIndicators()
     }
     function appendLabMessage(role, label, content, isMarkdown = false) {
@@ -18930,6 +18989,7 @@
     const USER_QUEUE_ROOM_META = {
       dev: {
         inputId: 'promptInput',
+        sendBtnId: 'btnSendPrompt',
         isBusy: () => Boolean(state.runningRunId),
         run: async (t, opts = {}) => {
           recordUserHabit(t)
@@ -18958,13 +19018,48 @@
           return runAgyPrompt(t, lbl, null, opts.mode || '', runOpts)
         }
       },
-      pm: { inputId: 'pmPromptInput', isBusy: () => Boolean(state.pmRunningRunId), run: (t, opts = {}) => runPmPrompt(t, opts.fast ? 'SCALVIS PM · Nhanh' : 'SCALVIS PM', opts) },
-      ba: { inputId: 'baPromptInput', isBusy: () => Boolean(state.baRunningRunId), run: (t, opts = {}) => runBaPrompt(t, opts.fast ? 'SCALVIS BA · Nhanh' : 'SCALVIS BA', opts) },
-      qa: { inputId: 'qaPromptInput', isBusy: () => Boolean(state.qaRunningRunId), run: (t, opts = {}) => runQaPrompt(t, opts.fast ? 'SCALVIS QA · Nhanh' : 'SCALVIS QA', '', '', opts) },
-      ops: { inputId: 'opsPromptInput', isBusy: () => Boolean(state.opsRunningRunId), run: (t, opts = {}) => runOpsPrompt(t, opts.fast ? 'SCALVIS OPS · Nhanh' : 'SCALVIS OPS', '', opts) },
-      lab: { inputId: 'labPromptInput', isBusy: () => Boolean(state.labRunningRunId), run: (t, opts = {}) => runLabPrompt(t, opts.fast ? 'Xây App · Nhanh' : 'Xây App', opts) }
+      pm: { inputId: 'pmPromptInput', sendBtnId: 'btnPmSend', isBusy: () => Boolean(state.pmRunningRunId), run: (t, opts = {}) => runPmPrompt(t, opts.fast ? 'SCALVIS PM · Nhanh' : 'SCALVIS PM', opts) },
+      ba: { inputId: 'baPromptInput', sendBtnId: 'btnBaSend', isBusy: () => Boolean(state.baRunningRunId), run: (t, opts = {}) => runBaPrompt(t, opts.fast ? 'SCALVIS BA · Nhanh' : 'SCALVIS BA', opts) },
+      qa: { inputId: 'qaPromptInput', sendBtnId: 'btnQaSend', isBusy: () => Boolean(state.qaRunningRunId), run: (t, opts = {}) => runQaPrompt(t, opts.fast ? 'SCALVIS QA · Nhanh' : 'SCALVIS QA', '', '', opts) },
+      ops: { inputId: 'opsPromptInput', sendBtnId: 'btnOpsSend', isBusy: () => Boolean(state.opsRunningRunId), run: (t, opts = {}) => runOpsPrompt(t, opts.fast ? 'SCALVIS OPS · Nhanh' : 'SCALVIS OPS', '', opts) },
+      lab: { inputId: 'labPromptInput', sendBtnId: 'btnLabSend', isBusy: () => Boolean(state.labRunningRunId), run: (t, opts = {}) => runLabPrompt(t, opts.fast ? 'Xây App · Nhanh' : 'Xây App', opts) }
     }
     const userMessageQueues = { dev: [], pm: [], ba: [], qa: [], ops: [], lab: [] }
+
+    function syncDesktopComposerQueueBtn(room) {
+      const meta = USER_QUEUE_ROOM_META[room]
+      if (!meta?.sendBtnId) return
+      const btn = $(meta.sendBtnId)
+      const inp = $(meta.inputId)
+      if (!btn || !inp) return
+      if (!btn.dataset.idleLabel) btn.dataset.idleLabel = btn.textContent
+      const busy = Boolean(meta.isBusy())
+      const hasInput = Boolean(String(inp.value || '').trim() || (typeof chatPendingImages !== 'undefined' && (chatPendingImages.get(meta.inputId)?.length || 0) > 0))
+      if (busy && hasInput) {
+        btn.disabled = false
+        btn.style.display = ''
+        btn.classList.add('is-queue-mode')
+        btn.textContent = tr('Gửi Queue', 'Queue')
+        btn.title = tr('Đưa tin nhắn vào hàng chờ sau lượt chạy hiện tại', 'Queue message for next turn')
+      } else if (busy) {
+        btn.disabled = true
+        btn.style.display = 'none'
+        btn.classList.remove('is-queue-mode')
+      } else {
+        btn.disabled = false
+        btn.style.display = ''
+        btn.classList.remove('is-queue-mode')
+        if (btn.dataset.idleLabel) btn.textContent = btn.dataset.idleLabel
+      }
+    }
+
+    Object.entries(USER_QUEUE_ROOM_META).forEach(([room, meta]) => {
+      const inp = $(meta.inputId)
+      if (inp && !inp.dataset.qSyncBound) {
+        inp.dataset.qSyncBound = '1'
+        inp.addEventListener('input', () => syncDesktopComposerQueueBtn(room))
+      }
+    })
 
     function ensureUserQueueBar(room) {
       const meta = USER_QUEUE_ROOM_META[room]
@@ -19014,12 +19109,14 @@
       if (!meta || !text) return false
       if (!meta.isBusy()) {
         meta.run(text, opts)
+        syncDesktopComposerQueueBtn(room)
         return true
       }
       const q = userMessageQueues[room]
       if (q.length >= 20) q.shift()
       q.push({ id: `uq_${Date.now()}_${q.length}`, text, opts })
       renderUserMessageQueue(room)
+      syncDesktopComposerQueueBtn(room)
       return true
     }
 
@@ -19073,6 +19170,8 @@
           renderChatImageBar(inputId)
         })
       })
+      const roomHit = Object.keys(USER_QUEUE_ROOM_META).find((r) => USER_QUEUE_ROOM_META[r].inputId === inputId)
+      if (roomHit) syncDesktopComposerQueueBtn(roomHit)
     }
 
     function readBlobAsDataUrl(blob) {
@@ -21368,11 +21467,11 @@
 
       // Chat Rooms: Buttons, Subtitles, Placeholders, Unified Stop buttons
       document.querySelectorAll('.btn-chat-stop').forEach((b) => setTextKeepIcons(b, isEn ? 'Stop' : 'Dừng'))
-      if ($('btnSendPrompt')) $('btnSendPrompt').textContent = isEn ? 'Send Dev' : 'Gửi Dev'
+      if ($('btnSendPrompt')) { const l = isEn ? 'Send Dev' : 'Gửi Dev'; $('btnSendPrompt').dataset.idleLabel = l; if (!$('btnSendPrompt').classList.contains('is-queue-mode')) $('btnSendPrompt').textContent = l }
       if ($('promptInput')) $('promptInput').placeholder = isEn ? 'Ask SCALVIS DEV anything (code, bug fix, Git workflow)…' : 'Ra lệnh cho SCALVIS DEV (code, sửa bug, Git workflow)...'
 
       if ($('btnPmOrchestrate')) setTextKeepIcons($('btnPmOrchestrate'), isEn ? 'Orchestrate Team' : 'Điều phối team ngay')
-      if ($('btnPmSend')) $('btnPmSend').textContent = isEn ? 'Send PM' : 'Giao PM'
+      if ($('btnPmSend')) { const l = isEn ? 'Send PM' : 'Giao PM'; $('btnPmSend').dataset.idleLabel = l; if (!$('btnPmSend').classList.contains('is-queue-mode')) $('btnPmSend').textContent = l }
       if ($('pmPromptInput')) $('pmPromptInput').placeholder = isEn ? 'Direct SCALVIS PM (e.g., orchestrate remaining tasks, report blockers)…' : 'Ra lệnh cho SCALVIS PM (VD: quản lý team làm nốt các việc còn lại, báo cái nào đang bị block...)'
       const pmSub = document.querySelector('#pmPane .dept-toolbar-identity div > div:nth-child(2)')
       if (pmSub) pmSub.textContent = isEn ? 'Team Orchestrator · Tracks Tasks, Git & runs BA / DEV / QA / OPS in parallel' : 'Quản lý tổng · Nhìn toàn bảng Task, Git & điều phối song song BA / DEV / QA / OPS'
@@ -21397,7 +21496,7 @@
       const qaSub = document.querySelector('#qaPane .dept-toolbar-identity div > div:nth-child(2)')
       if (qaSub) qaSub.textContent = isEn ? 'QA Room · Isolated 100% context, 5-Gate verify & debate with SCALVIS DEV' : 'Phòng QA · Context độc lập 100%, verify 5 Gate & đối chất SCALVIS DEV'
 
-      if ($('btnOpsSend')) $('btnOpsSend').textContent = isEn ? 'Run Ops' : 'Chạy Ops'
+      if ($('btnOpsSend')) { const l = isEn ? 'Run Ops' : 'Chạy Ops'; $('btnOpsSend').dataset.idleLabel = l; if (!$('btnOpsSend').classList.contains('is-queue-mode')) $('btnOpsSend').textContent = l }
       if ($('opsPromptInput')) $('opsPromptInput').placeholder = isEn ? 'Direct SCALVIS OPS (e.g., verify test-membership & Discord react)…' : 'Ra lệnh cho SCALVIS OPS (VD: check test-membership và kiểm tra thả icon Discord cho task này)...'
       const opsSub = document.querySelector('#opsToolbar div > div > div:nth-child(2)')
       if (opsSub) opsSub.textContent = isEn ? 'Verify changes on test-membership & check Discord react → Done' : 'Verify thay đổi trên test-membership & kiểm tra thả icon Discord → Done'
@@ -21490,6 +21589,19 @@
                 try {
                   const payload = JSON.parse(data)
                   if (evName === 'agent_state') applyLiveRoles(payload.roles)
+                  else if (evName === 'build_status') {
+                    const done = payload?.lastCompletedBuild
+                    if (done?.id && localStorage.getItem('scalvis_seen_build_id') !== done.id) {
+                      const finMs = Date.parse(done.finishedAt || '')
+                      if (!Number.isFinite(finMs) || (Date.now() - finMs) < 15 * 60 * 1000) {
+                        localStorage.setItem('scalvis_seen_build_id', done.id)
+                        if (typeof showToast === 'function') showToast(done.title || '✅ SCALVIS đã Build & Khởi động lại xong!')
+                        if ('Notification' in window && Notification.permission === 'granted') {
+                          try { new Notification(done.title || '✅ SCALVIS Build xong', { body: done.body || '', tag: 'app-build-ready' }) } catch { }
+                        }
+                      }
+                    }
+                  }
                   else if (evName === 'tasks') { clearTimeout(timerTasks); timerTasks = setTimeout(() => { if (typeof loadTasksStore === 'function') loadTasksStore().catch(() => {}) }, 260) }
                   else if (evName === 'escalations') { clearTimeout(timerEsc); timerEsc = setTimeout(() => { if (typeof loadEscalations === 'function') loadEscalations().catch(() => {}) }, 260) }
                   else if (evName === 'chat_history' && payload.origin === 'mobile' && payload.role) reloadRoleRoom(payload.role)
