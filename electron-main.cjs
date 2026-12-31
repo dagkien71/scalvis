@@ -507,6 +507,7 @@ if (!gotLock) {
         captureDiscordMessage: headless.captureDiscordMessage,
         readMd: headless.readMd,
         captureFigma: headless.captureFigma,
+        searchFigma: headless.searchFigma,
         checkLocalhost: headless.checkLocalhost,
         checkAccounts: headless.checkAccounts,
         verifyAccounts: headless.verifyAccountsHeadless,

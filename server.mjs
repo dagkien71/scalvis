@@ -1281,6 +1281,7 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     testerStatus: String(task?.testerStatus || (task?.testerApproved ? 'approved' : (task?.discordReacted ? 'waiting' : 'none'))),
     testerCheckedAt: String(task?.testerCheckedAt || ''),
     testerNotes: String(task?.testerNotes || ''),
+    manualApproved: Boolean(task?.manualApproved),
     mergedToMain: Boolean(task?.mergedToMain),
     mergedAt: String(task?.mergedAt || ''),
     mergedNote: String(task?.mergedNote || ''),
@@ -3196,6 +3197,7 @@ function applyDiscordReactionToTasks(ev) {
           testerStatus: 'approved',
           testerCheckedAt: t.testerCheckedAt || nowIso,
           testerNotes: ev.memberName ? `${ev.memberName} đã thả ✅ xác nhận xong` : 'Tester đã thả ✅ xác nhận xong',
+          manualApproved: false,
           discordReacted: true,
           status: 'done',
           progress: 100,
@@ -3210,6 +3212,7 @@ function applyDiscordReactionToTasks(ev) {
           testerStatus: 'rework',
           testerCheckedAt: nowIso,
           testerNotes: reworkReason,
+          manualApproved: false,
           qaVerdict: 'fail',
           qaNotes: reworkReason,
           reworkCount: Number(t.reworkCount || 0) + 1,
@@ -3419,6 +3422,7 @@ async function syncTasksDiscordReactions(opts = {}) {
           testerStatus: 'approved',
           testerCheckedAt: t.testerCheckedAt || nowIso,
           testerNotes: authorLabel ? `${authorLabel} đã thả ✅ xác nhận xong` : (t.testerNotes || 'Tester đã thả ✅ xác nhận xong'),
+          manualApproved: false,
           discordReacted: true,
           status: 'done',
           progress: 100,
@@ -3459,16 +3463,29 @@ async function syncTasksDiscordReactions(opts = {}) {
         })
       }
     } else if (r.hasDevDone) {
-      waiting++
-      if (!t.discordReacted || t.testerApproved || t.testerStatus !== 'waiting') {
-        changed = true
-        byIdPatch.set(t.id, {
-          discordReacted: true,
-          discordReactedAt: t.discordReactedAt || nowIso,
-          testerApproved: false,
-          testerStatus: 'waiting',
-          updatedAt: nowIso
-        })
+      const isManualApproved = Boolean(t.manualApproved || /tự duyệt|duyệt tay/i.test(String(t.testerNotes || '')))
+      if (isManualApproved && t.testerApproved && t.status === 'done') {
+        approved++
+        if (!t.discordReacted) {
+          changed = true
+          byIdPatch.set(t.id, {
+            discordReacted: true,
+            discordReactedAt: t.discordReactedAt || nowIso,
+            updatedAt: nowIso
+          })
+        }
+      } else {
+        waiting++
+        if (!t.discordReacted || t.testerApproved || t.testerStatus !== 'waiting') {
+          changed = true
+          byIdPatch.set(t.id, {
+            discordReacted: true,
+            discordReactedAt: t.discordReactedAt || nowIso,
+            testerApproved: false,
+            testerStatus: 'waiting',
+            updatedAt: nowIso
+          })
+        }
       }
     }
   }
@@ -3787,6 +3804,9 @@ function buildScalablyPrompt(config, rawPrompt, conversationId, transcriptTurns 
       isWin
         ? `- Capture Figma PNG: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_url>' } | ConvertTo-Json)`
         : `- Capture Figma PNG: curl -sS -X POST '${actualBaseUrl}/api/headless/figma' ${curlAuth} -H 'Content-Type: application/json' -d '{"url":"<figma_url>"}'`,
+      isWin
+        ? `- Search Figma text/frames across ALL pages (cached API + Ctrl+F fallback): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma/search' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_file_url>'; queries=@('keyword1','keyword2') } | ConvertTo-Json)`
+        : `- Search Figma text/frames across ALL pages (cached API + Ctrl+F fallback): curl -sS -X POST '${actualBaseUrl}/api/headless/figma/search' ${curlAuth} -H 'Content-Type: application/json' -d '{"url":"<figma_file_url>","queries":["keyword1","keyword2"]}'`,
       isWin
         ? `- QA Localhost (${config.localhostUrl || 'http://localhost:3000'}): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/preview/qa' ${authHeader} -ContentType 'application/json' -Body (@{ url='${config.localhostUrl || 'http://localhost:3000'}' } | ConvertTo-Json)`
         : `- QA Localhost (${config.localhostUrl || 'http://localhost:3000'}): curl -sS -X POST '${actualBaseUrl}/api/preview/qa' ${curlAuth} -H 'Content-Type: application/json' -d '{"url":"${config.localhostUrl || 'http://localhost:3000'}"}'`,
@@ -4985,6 +5005,9 @@ function buildQaPrompt(config, rawPrompt, qaConversationId, targetTaskId = '', p
       isWin
         ? `- Capture Figma PNG: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_url>' } | ConvertTo-Json)`
         : `- Capture Figma PNG: curl -sS -X POST '${actualBaseUrl}/api/headless/figma' ${curlAuth} -H 'Content-Type: application/json' -d '{"url":"<figma_url>"}'`,
+      isWin
+        ? `- Search Figma text/frames across ALL pages (cached API + Ctrl+F fallback): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/headless/figma/search' ${authHeader} -ContentType 'application/json' -Body (@{ url='<figma_file_url>'; queries=@('keyword1','keyword2') } | ConvertTo-Json)`
+        : `- Search Figma text/frames across ALL pages (cached API + Ctrl+F fallback): curl -sS -X POST '${actualBaseUrl}/api/headless/figma/search' ${curlAuth} -H 'Content-Type: application/json' -d '{"url":"<figma_file_url>","queries":["keyword1","keyword2"]}'`,
       isWin
         ? `- QA Localhost: Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/preview/qa' ${authHeader} -ContentType 'application/json' -Body (@{ url='${localBase}<testPath>' } | ConvertTo-Json)`
         : `- QA Localhost: curl -sS -X POST '${actualBaseUrl}/api/preview/qa' ${curlAuth} -H 'Content-Type: application/json' -d '{"url":"${localBase}<testPath>"}'`
@@ -8683,6 +8706,29 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { supported: true, outPath, shotUrl, ...out })
     }
 
+    if (req.method === 'POST' && pathname === '/api/headless/figma/search') {
+      const body = await readBody(req)
+      const config = readConfig()
+      const targetUrl = String(body.url || config.figmaLinks?.[0]?.url || '').trim()
+      if (!targetUrl) return sendJson(res, 400, { error: 'Figma URL is required' })
+      const query = String(body.query || '').trim()
+      const queries = Array.isArray(body.queries) ? body.queries.map((q) => String(q || '').trim()).filter(Boolean) : []
+      if (!query && !queries.length) return sendJson(res, 400, { error: 'query or queries is required' })
+      if (!headlessHooks?.searchFigma) {
+        return sendJson(res, 400, { supported: false, error: 'Headless Figma search requires SCALVIS Desktop App (.exe / Electron).' })
+      }
+      const out = await headlessHooks.searchFigma({
+        url: targetUrl,
+        query,
+        queries,
+        page: String(body.page || '').trim(),
+        limit: Number(body.limit) || 25,
+        refresh: Boolean(body.refresh),
+        preferBrowser: Boolean(body.preferBrowser)
+      })
+      return sendJson(res, 200, { supported: true, ...out })
+    }
+
     // Persistent AI Memory & Tab Reuse helpers
     if (req.method === 'GET' && pathname === '/api/knowledge') {
       return sendJson(res, 200, readKnowledgeStore())
@@ -9319,6 +9365,9 @@ const server = http.createServer(async (req, res) => {
         } : {}),
         ...(patch.testerStatus !== undefined ? { testerStatus: String(patch.testerStatus) } : {}),
         ...(patch.testerNotes !== undefined ? { testerNotes: String(patch.testerNotes) } : {}),
+        ...(patch.manualApproved !== undefined
+          ? { manualApproved: Boolean(patch.manualApproved) }
+          : (patch.testerApproved === false ? { manualApproved: false } : {})),
         ...(patch.mergedToMain !== undefined ? {
           mergedToMain: Boolean(patch.mergedToMain),
           mergedAt: patch.mergedToMain ? (patch.mergedAt || current.mergedAt || new Date().toISOString()) : '',
