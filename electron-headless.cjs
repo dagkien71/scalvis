@@ -1833,12 +1833,176 @@ async function reactDiscordMessage({ url, emoji = '😇' }) {
   })
 }
 
+async function captureDiscordMessage({ url, outPath = '', maxHeight = 1400 } = {}) {
+  return enqueueJob(async () => {
+    const targetUrl = String(url || '').trim()
+    if (!/discord(?:app)?\.com\/channels\//i.test(targetUrl)) {
+      return { ok: false, error: 'Discord message URL is required' }
+    }
+    const cleanUrl = targetUrl.split('?')[0]
+    const msgIdMatch = cleanUrl.match(/\/channels\/[^/]+\/\d+\/(\d{15,22})$/)
+    const targetId = msgIdMatch ? msgIdMatch[1] : ''
+    if (!targetId) {
+      return { ok: false, error: 'Cần link trỏ thẳng tới tin nhắn Discord (có message ID ở cuối URL).' }
+    }
+
+    const win = getWorkerWindow()
+    let resized = false
+    try {
+      const curUrl = String(win.webContents.getURL() || '').split('?')[0]
+      const targetChan = cleanUrl.replace(/(\/channels\/[^/]+\/\d+)\/\d+$/, '$1')
+      let alreadyInDom = false
+      if (curUrl.startsWith(targetChan)) {
+        alreadyInDom = await win.webContents.executeJavaScript(`(() => {
+          const tid = ${JSON.stringify(targetId)};
+          return Boolean([...document.querySelectorAll('li[id^="chat-messages-"]')].find((n) => n.id.endsWith('-' + tid) || n.id === 'chat-messages-' + tid));
+        })()`, true).catch(() => false)
+      }
+      if (!alreadyInDom) {
+        await navigateWorker(win, targetUrl, 18000)
+      }
+
+      // Wait up to 10s for Discord Web to hydrate and find the target message <li>
+      let foundInfo = null
+      for (let attempt = 0; attempt < 20; attempt++) {
+        await sleep(500)
+        const check = await win.webContents.executeJavaScript(`(() => {
+          const href = location.href.toLowerCase();
+          if (href.includes('/login') || Boolean(document.querySelector('input[type="password"]'))) {
+            return { needsLogin: true };
+          }
+          const tid = ${JSON.stringify(targetId)};
+          const li = [...document.querySelectorAll('li[id^="chat-messages-"]')].find((n) => n.id.endsWith('-' + tid) || n.id === 'chat-messages-' + tid);
+          if (!li) return { found: false };
+          li.scrollIntoView({ block: 'start', inline: 'nearest' });
+          const r = li.getBoundingClientRect();
+          return { found: true, height: Math.ceil(r.height) };
+        })()`, true).catch(() => null)
+        if (check?.needsLogin) {
+          setAuthFlag('discord', false)
+          return { ok: false, needsLogin: true, error: 'Discord Web chưa đăng nhập trong Accounts' }
+        }
+        if (check?.found) {
+          foundInfo = check
+          break
+        }
+      }
+      if (!foundInfo?.found) {
+        return { ok: false, error: `Không tìm thấy tin nhắn ${targetId} trên trang Discord` }
+      }
+
+      // Expand offscreen height temporarily if the message is taller than the default 900px viewport
+      const capMaxH = Math.min(2000, Math.max(900, Number(maxHeight) || 1400))
+      if (foundInfo.height > 760) {
+        const targetWinH = Math.min(capMaxH + 160, Math.max(900, foundInfo.height + 160))
+        if (targetWinH > 900) {
+          try {
+            win.setContentSize(1440, targetWinH)
+            resized = true
+            await sleep(250)
+          } catch { }
+        }
+      }
+
+      // Wait for attachments / images inside the message to finish loading, scroll cleanly with headroom, and compute crop rect
+      const rect = await win.webContents.executeJavaScript(`(async () => {
+        const tid = ${JSON.stringify(targetId)};
+        const li = [...document.querySelectorAll('li[id^="chat-messages-"]')].find((n) => n.id.endsWith('-' + tid) || n.id === 'chat-messages-' + tid);
+        if (!li) return null;
+
+        // Wait up to 2.5s for embedded images inside this message
+        const imgs = [...li.querySelectorAll('img')];
+        if (imgs.length) {
+          await Promise.race([
+            Promise.all(imgs.map((img) => img.complete ? null : new Promise((res) => {
+              img.addEventListener('load', res, { once: true });
+              img.addEventListener('error', res, { once: true });
+            }))),
+            new Promise((r) => setTimeout(r, 2500))
+          ]);
+        }
+
+        const list = li.closest('ol[data-list-id="chat-messages"]');
+        const scroller = list?.closest('[class*="scroller"]') || [...document.querySelectorAll('[class*="scroller"]')].find((el) => el.contains(li));
+        li.scrollIntoView({ block: 'start', inline: 'nearest' });
+        await new Promise((r) => setTimeout(r, 120));
+
+        const scrollerRect = scroller ? scroller.getBoundingClientRect() : { left: 240, top: 48, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth - 240 };
+        const minTop = Math.max(48, Math.floor(scrollerRect.top) + 6);
+        let r = li.getBoundingClientRect();
+        if (scroller && r.top < minTop) {
+          scroller.scrollTop = Math.max(0, scroller.scrollTop - Math.ceil(minTop - r.top + 8));
+          await new Promise((rsv) => setTimeout(rsv, 120));
+          r = li.getBoundingClientRect();
+        }
+
+        // Hide hover toolbar if lingering & move focus away so it doesn't obscure top-right text
+        try {
+          if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+          li.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+          const tb = li.querySelector('[class*="buttonContainer"], [aria-label="Message Actions"]');
+          if (tb) tb.style.opacity = '0';
+        } catch {}
+
+        const winW = window.innerWidth || 1440;
+        const winH = window.innerHeight || 900;
+        const x = Math.max(0, Math.floor(Math.max(scrollerRect.left, r.left)));
+        const y = Math.max(minTop, Math.floor(r.top - 6));
+        const maxRight = Math.min(winW, Math.floor((scrollerRect.right || winW) - 12));
+        const width = Math.max(240, Math.min(maxRight - x, Math.ceil(r.width), 980));
+        const height = Math.max(48, Math.min(winH - y, Math.ceil(r.height + 12)));
+        return { x, y, width, height };
+      })()`, true)
+
+      if (!rect || rect.width < 100 || rect.height < 30) {
+        return { ok: false, error: 'Không đo được khung tin nhắn Discord để chụp' }
+      }
+
+      win.webContents.invalidate()
+      await sleep(260)
+      const cap = await Promise.race([
+        win.webContents.capturePage(rect),
+        sleep(4500).then(() => null)
+      ])
+      if (!cap || cap.isEmpty()) {
+        return { ok: false, error: 'Chụp vùng tin nhắn Discord thất bại (empty frame)' }
+      }
+      const buf = cap.toPNG()
+      if (!buf || buf.length < 500) {
+        return { ok: false, error: 'Ảnh chụp tin nhắn Discord không hợp lệ' }
+      }
+      if (outPath) {
+        fs.mkdirSync(path.dirname(outPath), { recursive: true })
+        fs.writeFileSync(outPath, buf)
+      }
+      setAuthFlag('discord', true)
+      return {
+        ok: true,
+        url: targetUrl,
+        messageId: targetId,
+        outPath,
+        width: rect.width,
+        height: rect.height,
+        byteLength: buf.length,
+        ...(outPath ? {} : { pngBase64: buf.toString('base64') })
+      }
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err) }
+    } finally {
+      if (resized) {
+        try { win.setContentSize(1440, 900) } catch { }
+      }
+    }
+  })
+}
+
 module.exports = {
   readDiscord,
   readMd,
   captureFigma,
   checkLocalhost,
   reactDiscordMessage,
+  captureDiscordMessage,
   checkAccounts,
   verifyAccountsHeadless,
   openLoginWindow,

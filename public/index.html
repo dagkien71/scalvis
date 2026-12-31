@@ -10551,6 +10551,7 @@
               <button type="button" class="pm-chip" data-pm-prompt="Báo cáo nhanh tiến độ hiện tại: bao nhiêu task Done, task nào đang chờ staging, task nào đang bị block cần tôi đi hỏi team (kẻ bảng ngắn gọn)."><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> Tiến độ &amp; điểm nghẽn</button>
               <button type="button" class="pm-chip" data-pm-prompt="Kiểm tra các task đã QA PASS nhưng chưa Done, nhắn OPS verify staging (hoặc trigger build develop nếu chưa build), thả 😇 Discord và chốt Done."><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg> Thúc OPS chốt QA PASS</button>
               <button type="button" class="pm-chip" data-pm-prompt="Tổng hợp Daily Standup ngắn gọn hôm nay: Đã xong gì, Đang làm gì, Đang vướng gì để tôi copy gửi team Discord."><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg> Daily Standup</button>
+              <button type="button" class="pm-chip" id="btnPmCaptureDiscord" title="Chụp khung tin nhắn Discord của 8 task gần nhất để review (0 token, không chạy lại task)"><svg class="ui-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> Chụp Discord</button>
             </div>
             <div class="composer-box pm-composer-box">
               <div class="prompt-row">
@@ -14134,6 +14135,29 @@
     }
 
     function openScreenshotLightbox(task, initialMode = 'main', startIdx = 0) {
+      if (initialMode === 'discord' && task?.discordShotUrl) {
+        openModal(
+          `${task.code} · Ảnh tin nhắn Discord gốc`,
+          `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <img class="lightbox-img" src="${escapeHtml(task.discordShotUrl)}" alt="${escapeHtml(task.title)}" />
+              <div style="font-size:12px;font-weight:600;color:var(--text);">${escapeHtml(task.title)}</div>
+              ${task.discordUrl ? `<button type="button" class="btn-xs btn-soft-brand" id="btnLightboxOpenDiscord">${ICONS.discordLg} Mở đúng tin nhắn trên Discord ↗</button>` : ''}
+            </div>
+          `,
+          async () => { },
+          null,
+          'Close'
+        )
+        $('btnModalSave').style.display = 'none'
+        const modalEl = document.querySelector('#modalBackdrop .modal')
+        if (modalEl) modalEl.style.maxWidth = '860px'
+        setTimeout(() => {
+          const btn = $('btnLightboxOpenDiscord')
+          if (btn) btn.onclick = () => openExternalUrl(task.discordUrl)
+        }, 20)
+        return
+      }
       const beforeUrl = task.beforeScreenshotUrl || task.screenshotUrl || ''
       const afterUrl = task.afterScreenshotUrl || ''
       if (initialMode === 'compare' && (beforeUrl || afterUrl)) {
@@ -14957,6 +14981,7 @@
                 <span class="task-progress-pct">${pct}%</span>
               </div>
               <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                ${t.discordUrl ? `<button type="button" class="btn-xs" data-act="open-discord" style="height:28px;padding:0 8px;color:#4F46E5;border-color:#C7D2FE;background:#EEF2FF;" title="Mở thẳng tới tin nhắn gốc trên Discord">${ICONS.discordLg} Discord ↗</button>` : ''}
                 ${primaryBtnHtml}
                 <button type="button" class="icon-btn" data-act="toggle-done" title="Đánh dấu Done">${ICONS.check}</button>
                 <button type="button" class="icon-btn" data-act="edit" title="Sửa task">${ICONS.edit}</button>
@@ -14970,6 +14995,7 @@
                   ${criteriaHtml ? `<div><strong style="color:#0F172A;">${tr('Tiêu chí nghiệm thu:', 'Acceptance Criteria:')}</strong><ul class="task-criteria" style="margin:4px 0 0 18px;">${criteriaHtml}</ul></div>` : ''}
                   ${filesHtml ? `<div class="task-files">${filesHtml}</div>` : ''}
                   ${t.qaNotes ? `<div style="border-left:3px solid #CBD5E1;padding-left:10px;color:#475569;"><strong style="color:#0F172A;">${tr('Ghi chú QA:', 'QA Notes:')}</strong> ${escapeHtml(t.qaNotes)}</div>` : ''}
+                  ${t.discordShotUrl ? `<div style="border:1px solid #C7D2FE;background:#F5F7FF;border-radius:10px;padding:8px 10px;"><div style="font-size:11.5px;font-weight:700;color:#4338CA;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>${ICONS.discordLg} ${tr('Tin nhắn Discord gốc (chụp 0 token)', 'Original Discord Message Snapshot')}</span><button type="button" class="btn-xs" data-act="capture-discord" style="height:22px;font-size:11px;">${ICONS.camera} ${tr('Chụp lại', 'Retake')}</button></div><img data-act="zoom-discord" src="${escapeHtml(t.discordShotUrl)}" alt="Discord Snapshot" style="max-width:100%;max-height:190px;object-fit:contain;border-radius:7px;cursor:zoom-in;border:1px solid #E2E8F0;background:#1E1F22;" /></div>` : ''}
                 </div>
                 ${(() => {
                   const urls = getTaskAllShotUrls(t)
@@ -14980,7 +15006,8 @@
               <div class="task-list-detail-actions">
                 <button type="button" class="btn-xs" data-act="paste-img">${ICONS.image} ${tr('Dán / Đính ảnh (⌘V)', 'Paste / Attach Image (⌘V)')}</button>
                 <button type="button" class="btn-xs" data-act="to-prompt">→ ${tr('Đưa vào Chat Dev', 'Send to Dev Chat')}</button>
-                <button type="button" class="btn-xs" data-act="open-discord">${ICONS.discordLg} ${t.discordUrl ? tr('Mở Discord', 'Open Discord') : tr('Gắn link Discord', 'Link Discord')}</button>
+                <button type="button" class="btn-xs" data-act="open-discord">${ICONS.discordLg} ${t.discordUrl ? tr('Mở Discord ↗', 'Open Discord ↗') : tr('Gắn link Discord', 'Link Discord')}</button>
+                ${t.discordUrl ? `<button type="button" class="btn-xs" data-act="capture-discord">${ICONS.camera} ${tr('Chụp tin Discord', 'Snapshot Discord')}</button>` : ''}
                 ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local">${ICONS.external} Local :3000</button>` : ''}
                 ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging">${ICONS.external} Staging</button>` : ''}
               </div>
@@ -14995,8 +15022,9 @@
                 ${stagePillHtml}
                 <span class="task-meta-quiet" style="margin-left:2px;">${escapeHtml(t.category || 'New Design')}</span>
               </div>
-              <div class="task-card-actions-hover">
-                <button type="button" class="icon-btn" data-act="open-discord" style="${t.discordUrl ? '' : 'opacity:0.35;'}" title="${t.discordUrl ? 'Mở tin nhắn Discord' : 'Gắn link Discord'}">${ICONS.discordLg}</button>
+              <div class="task-card-actions-hover" style="${t.discordUrl ? 'opacity:1;' : ''}">
+                <button type="button" class="icon-btn" data-act="open-discord" style="${t.discordUrl ? 'color:#4F46E5;background:#EEF2FF;border-color:#C7D2FE;' : 'opacity:0.35;'}" title="${t.discordUrl ? 'Mở thẳng tới tin nhắn Discord' : 'Gắn link Discord'}">${ICONS.discordLg}</button>
+                ${t.discordUrl ? `<button type="button" class="icon-btn" data-act="capture-discord" title="Chụp tin nhắn Discord gốc (0 token)">${ICONS.camera}</button>` : ''}
                 <button type="button" class="icon-btn" data-act="edit" title="Sửa task">${ICONS.edit}</button>
                 <button type="button" class="icon-btn" data-act="delete" title="Xóa task">${ICONS.trash}</button>
               </div>
@@ -15011,7 +15039,9 @@
             </button>
             ${criteriaHtml ? `<ul class="task-criteria">${criteriaHtml}</ul>` : ''}
 
-            ${(qaVerdictHtml || reactHtml || testerChipHtml) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}${testerChipHtml}</div>` : ''}
+            ${(qaVerdictHtml || reactHtml || testerChipHtml || t.discordUrl) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}${testerChipHtml}${t.discordUrl ? `<button type="button" class="task-react-chip is-btn" data-act="open-discord" style="color:#4F46E5;background:#EEF2FF;border-color:#C7D2FE;" title="Mở thẳng tới tin nhắn Discord gốc">${ICONS.discordLg} Discord ↗</button>` : ''}</div>` : ''}
+
+            ${t.discordShotUrl ? `<div class="task-shot-box" style="border-color:#C7D2FE;background:#F5F7FF;"><div style="font-size:11px;font-weight:700;color:#4338CA;padding:4px 8px 0;">${ICONS.discordLg} Tin Discord gốc</div><div class="task-shot-preview" data-act="zoom-discord" title="Bấm để phóng to ảnh tin nhắn Discord gốc" style="max-height:110px;background:#1E1F22;"><img src="${escapeHtml(t.discordShotUrl)}" alt="Discord Snapshot" style="object-fit:contain;" /></div></div>` : ''}
 
             ${(() => {
               const urls = getTaskAllShotUrls(t)
@@ -15100,11 +15130,38 @@
           } else if (act === 'open-figma' && t.figmaUrl) {
             openExternalUrl(t.figmaUrl)
           } else if (act === 'open-discord') {
+            e.stopPropagation()
             if (t.discordUrl) {
               openExternalUrl(t.discordUrl)
             } else {
               openTaskEditModal(t)
               setTimeout(() => $('tDiscord')?.focus(), 80)
+            }
+          } else if (act === 'zoom-discord' && t.discordShotUrl) {
+            e.stopPropagation()
+            openScreenshotLightbox(t, 'discord')
+          } else if (act === 'capture-discord') {
+            e.stopPropagation()
+            if (!t.discordUrl) {
+              openTaskEditModal(t)
+              setTimeout(() => $('tDiscord')?.focus(), 80)
+              return
+            }
+            actEl.disabled = true
+            const origHtml = actEl.innerHTML
+            actEl.textContent = 'Đang chụp...'
+            try {
+              const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}/discord-snapshot`, {
+                method: 'POST',
+                body: JSON.stringify({ force: true })
+              })
+              if (res?.store) { state.tasksStore = res.store; renderTasksBoard() }
+              else if (!res?.ok) alert(res?.error || 'Không chụp được tin nhắn Discord.')
+            } catch (err) {
+              alert(err?.message || 'Chụp Discord thất bại.')
+            } finally {
+              actEl.disabled = false
+              actEl.innerHTML = origHtml
             }
           } else if (act === 'open-local' && t.localhostTestUrl) {
             openExternalUrl(t.localhostTestUrl)
@@ -16788,6 +16845,64 @@
         if (p) submitOrQueueUserMessage('pm', p)
       })
     })
+    if ($('btnPmCaptureDiscord')) {
+      $('btnPmCaptureDiscord').addEventListener('click', async () => {
+        const btn = $('btnPmCaptureDiscord')
+        if (btn.disabled) return
+        const prevHtml = btn.innerHTML
+        btn.disabled = true
+        btn.textContent = 'Đang chụp...'
+        const box = $('pmStreamBox')
+        $('pmEmptyState')?.remove()
+        const card = document.createElement('div')
+        card.className = 'qa-turn'
+        card.innerHTML = `<div class="qa-user-bubble">Chụp khung tin nhắn Discord các task gần nhất (0 token · chỉ xem, không chạy lại)</div><div class="qa-agent-card"><div class="qa-agent-head"><span class="qa-agent-badge">SCALVIS PM · Snapshot</span></div><div class="qa-agent-body"><div class="qa-empty">Đang mở Discord nền và chụp 8 task gần nhất...</div></div></div>`
+        box.appendChild(card)
+        box.scrollTop = box.scrollHeight
+        try {
+          const res = await apiJson('/api/tasks/capture-discord-snapshots', {
+            method: 'POST',
+            body: JSON.stringify({ limit: 8, status: 'all', force: false })
+          })
+          if (res?.store) { state.tasksStore = res.store; renderTasksBoard() }
+          const capList = Array.isArray(res?.captured) ? res.captured : []
+          const skipList = Array.isArray(res?.skipped) ? res.skipped : []
+          const failList = Array.isArray(res?.failed) ? res.failed : []
+          const bodyEl = card.querySelector('.qa-agent-body')
+          if (!capList.length && !skipList.length && failList.length) {
+            bodyEl.innerHTML = `<div style="color:#BE123C;font-weight:600;">${escapeHtml(failList[0]?.error || res?.error || 'Chưa chụp được tin nhắn Discord.')}</div>`
+          } else {
+            const cardsHtml = capList.map((c) => `
+              <div style="border:1px solid #E2E8F0;border-radius:10px;padding:10px;background:#F8FAFC;margin-bottom:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <div><strong>${escapeHtml(c.code)}</strong> <span style="color:#64748B;font-size:12px;">(${escapeHtml(c.status)})</span> · ${escapeHtml(c.title || '')}</div>
+                  ${c.discordUrl ? `<button type="button" class="btn-xs" data-pm-ext="${escapeHtml(c.discordUrl)}" style="color:#4F46E5;border-color:#C7D2FE;background:#EEF2FF;">Mở Discord ↗</button>` : ''}
+                </div>
+                ${c.discordShotUrl ? `<img src="${escapeHtml(c.discordShotUrl)}" alt="${escapeHtml(c.code)}" data-pm-shot-task="${escapeHtml(c.id)}" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:8px;cursor:zoom-in;border:1px solid #CBD5E1;background:#1E1F22;" />` : ''}
+              </div>
+            `).join('')
+            const noteHtml = [
+              skipList.length ? `Bỏ qua (${skipList.length}): ${skipList.map((s) => `${escapeHtml(s.code)} (${escapeHtml(s.reason)})`).join(', ')}` : '',
+              failList.length ? `Lỗi (${failList.length}): ${failList.map((f) => `${escapeHtml(f.code)}: ${escapeHtml(f.error)}`).join(', ')}` : ''
+            ].filter(Boolean).map((x) => `<div style="font-size:12px;color:#64748B;margin-top:4px;">${x}</div>`).join('')
+            bodyEl.innerHTML = `<div style="font-weight:700;margin-bottom:8px;color:#0F172A;">Đã chụp ${capList.length}/${res?.total || capList.length} task gần nhất (0 token · chỉ xem):</div>${cardsHtml}${noteHtml}`
+            bodyEl.querySelectorAll('[data-pm-ext]').forEach((b) => { b.onclick = () => openExternalUrl(b.dataset.pmExt) })
+            bodyEl.querySelectorAll('[data-pm-shot-task]').forEach((im) => {
+              im.onclick = () => {
+                const tk = (state.tasksStore?.tasks || []).find((x) => x.id === im.dataset.pmShotTask)
+                if (tk) openScreenshotLightbox(tk, 'discord')
+              }
+            })
+          }
+          box.scrollTop = box.scrollHeight
+        } catch (err) {
+          card.querySelector('.qa-agent-body').innerHTML = `<div style="color:#BE123C;">${escapeHtml(err?.message || 'Lỗi khi chụp Discord.')}</div>`
+        } finally {
+          btn.disabled = false
+          btn.innerHTML = prevHtml
+        }
+      })
+    }
 
     $('btnBaSend').onclick = () => {
       const val = composePromptWithImages('baPromptInput', $('baPromptInput')?.value || '')
@@ -20820,8 +20935,8 @@
       if (pmSub) pmSub.textContent = isEn ? 'Team Orchestrator · Tracks Tasks, Git & runs BA / DEV / QA / OPS in parallel' : 'Quản lý tổng · Nhìn toàn bảng Task, Git & điều phối song song BA / DEV / QA / OPS'
       const pmChips = document.querySelectorAll('#pmPane .pm-quick-bar .pm-chip')
       const pmChipLabels = isEn
-        ? ['Orchestrate Team', 'Progress & Blockers', 'Push OPS on QA PASS', 'Daily Standup']
-        : ['Điều phối team', 'Tiến độ & điểm nghẽn', 'Thúc OPS chốt QA PASS', 'Daily Standup']
+        ? ['Orchestrate Team', 'Progress & Blockers', 'Push OPS on QA PASS', 'Daily Standup', 'Capture Discord']
+        : ['Điều phối team', 'Tiến độ & điểm nghẽn', 'Thúc OPS chốt QA PASS', 'Daily Standup', 'Chụp Discord']
       pmChips.forEach((c, idx) => { if (pmChipLabels[idx]) setTextKeepIcons(c, pmChipLabels[idx]) })
       const pmEscKpi = document.querySelector('[data-pm-jump="escalations"]')
       if (pmEscKpi) {

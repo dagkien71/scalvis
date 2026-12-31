@@ -898,6 +898,7 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     }
   }
   const allShots = [mainShot, ...extraShots].filter((s) => s.url)
+  const discordShot = shotMeta(task?.discordShotFile)
   const beforeShot = shotMeta(task?.beforeScreenshotFile)
   const afterShot = shotMeta(task?.afterScreenshotFile)
   const rawPath = String(task?.testPath || '').trim()
@@ -939,6 +940,9 @@ function attachScreenshotMeta(task, idx, shotsDir, config = null) {
     extraScreenshotFiles: extraShots.map((s) => s.file),
     screenshotUrls: allShots.map((s) => s.url),
     screenshotAbsolutePaths: allShots.map((s) => s.abs),
+    discordShotFile: discordShot.file,
+    discordShotUrl: discordShot.url,
+    discordShotAbsolutePath: discordShot.abs,
     testPath,
     localhostTestUrl,
     stagingTestUrl,
@@ -2819,7 +2823,21 @@ async function readDiscordViaBot(config, reqInfo, limit = 25) {
     url: reqInfo.url,
     resolvedUrl: '',
     anchor: messageAnchor(messages[messages.length - 1]),
-    messages: messages.map((m) => ({ author: m.author, time: m.time, text: m.text, images: m.images || [], replyTo: m.replyTo || '', mentionNames: m.mentionNames || [] }))
+    messages: messages.map((m) => ({
+      id: m.id || '',
+      channelId: m.channelId || '',
+      guildId: m.guildId || '',
+      messageUrl: m.messageUrl || '',
+      author: m.author,
+      time: m.time,
+      text: m.text,
+      images: m.images || [],
+      replyTo: m.replyTo || '',
+      replyToId: m.replyToId || '',
+      replyToUrl: m.replyToUrl || '',
+      replyToText: m.replyToText || '',
+      mentionNames: m.mentionNames || []
+    }))
   }
 }
 
@@ -3843,6 +3861,7 @@ function buildQaPrompt(config, rawPrompt, qaConversationId, targetTaskId = '', p
     t.testPath ? `  Test Path: ${t.testPath}` : '',
     t.localhostTestUrl ? `  Localhost URL: ${t.localhostTestUrl}` : '',
     t.discordUrl ? `  Discord URL: ${t.discordUrl}` : '',
+    t.discordShotAbsolutePath ? `  Discord Snapshot PNG (open with read_file): ${t.discordShotAbsolutePath}` : '',
     t.figmaUrl ? `  Figma URL: ${t.figmaUrl}` : '',
     (t.screenshotAbsolutePaths || []).length
       ? `  Reference/Figma PNG (${t.screenshotAbsolutePaths.length}, open ALL with read_file): ${t.screenshotAbsolutePaths.join(' | ')}`
@@ -4273,7 +4292,8 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
     '4. DISPATCH SHARP, TARGETED PROMPTS (≤ 5 tasks/batch): Give exact task codes, clear DONE criteria, and explicit DO-NOT bounds.',
     '5. PARALLEL DISPATCH: Use `async=$true` in `POST /api/agents/message` when delegating independent work so you never hit HTTP 5-min timeouts.',
     '6. HOTFIX & PR GATE: Group standalone ad-hoc Discord bugs into `featureCode="HOTFIX"` (separate `fix/hotfix-...` branch). NEVER merge or open PR to `main` unless the user explicitly approves.',
-    '7. FINAL ANSWER ONLY: Do NOT narrate "I will now do X...". Present ONLY the clean result (compact Markdown table or 2–5 short bullets).'
+    '7. FINAL ANSWER ONLY: Do NOT narrate "I will now do X...". Present ONLY the clean result (compact Markdown table or 2–5 short bullets).',
+    '8. DISCORD SNAPSHOT REVIEW (0 TOKENS, READ-ONLY): When asked to capture/show Discord screenshots of recent or finished tasks for review, ALWAYS call `POST /api/tasks/capture-discord-snapshots` directly (pass `{ limit: 8 }` or `{ codes: [...] }`). It captures crisp 0-token PNGs and updates ONLY `discordShotFile` without touching task status or triggering DEV/QA. Always include clickable `discordUrl` links in review summaries.'
   ].join('\n')
 
   const isWin = process.platform === 'win32'
@@ -4283,6 +4303,9 @@ function buildPmPrompt(config, rawPrompt, pmConversationId) {
     isWin
       ? `- Sync Discord ✅/🔄/😇 reactions (0 tokens, instant, covers DMs & channels): Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/tasks/sync-discord-reactions' ${authHeader} -ContentType 'application/json' -Body '{}'`
       : `- Sync Discord ✅/🔄/😇 reactions (0 tokens, instant, covers DMs & channels): curl -sS -X POST '${actualBaseUrl}/api/tasks/sync-discord-reactions' ${curlAuth} -H 'Content-Type: application/json' -d '{}'`,
+    isWin
+      ? `- Capture Discord message card PNGs (0 tokens, read-only on task status): $p = @{ limit=8 } | ConvertTo-Json; Invoke-RestMethod -Method Post -Uri '${actualBaseUrl}/api/tasks/capture-discord-snapshots' ${authHeader} -ContentType 'application/json' -Body $p`
+      : `- Capture Discord message card PNGs (0 tokens, read-only on task status): curl -sS -X POST '${actualBaseUrl}/api/tasks/capture-discord-snapshots' ${curlAuth} -H 'Content-Type: application/json' -d '{"limit":8}'`,
     isWin
       ? `- Executive snapshot: Invoke-RestMethod -Method Get -Uri '${actualBaseUrl}/api/pm/snapshot' ${authHeader}`
       : `- Executive snapshot: curl -sS '${actualBaseUrl}/api/pm/snapshot' ${curlAuth}`,
@@ -5122,6 +5145,137 @@ async function handleTasksDecompose(req, res) {
         send('done', { ok: true, store: saved, count: saved.tasks.length })
         res.end()
       }
+    }
+  })
+}
+
+function hasDiscordMessagePermalink(rawUrl) {
+  return /discord(?:app)?\.com\/channels\/(?:@me|\d+)\/\d+\/\d{15,22}(?:[?#].*)?$/i.test(String(rawUrl || '').trim())
+}
+
+const pendingDiscordSnapshots = new Set()
+
+async function captureTaskDiscordSnapshot(taskId, { force = false } = {}) {
+  if (!headlessHooks?.captureDiscordMessage) {
+    return { ok: false, supported: false, error: 'Chụp tin nhắn Discord cần chạy trong SCALVIS Desktop App (.exe / Electron).' }
+  }
+  const store = readTasksStore()
+  const idx = (store.tasks || []).findIndex((t) => t.id === taskId || String(t.code || '').toLowerCase() === String(taskId || '').toLowerCase())
+  if (idx < 0) return { ok: false, error: 'Task not found' }
+  const task = store.tasks[idx]
+  if (!hasDiscordMessagePermalink(task.discordUrl)) {
+    return { ok: false, skipped: true, code: task.code, reason: task.discordUrl ? 'discordUrl chưa trỏ tới message ID cụ thể' : 'Chưa có discordUrl' }
+  }
+  if (!force && task.discordShotUrl && task.discordShotAbsolutePath && fs.existsSync(task.discordShotAbsolutePath)) {
+    return {
+      ok: true,
+      cached: true,
+      id: task.id,
+      code: task.code,
+      discordUrl: task.discordUrl,
+      discordShotFile: task.discordShotFile,
+      discordShotUrl: task.discordShotUrl,
+      discordShotAbsolutePath: task.discordShotAbsolutePath,
+      task
+    }
+  }
+
+  const shotsDir = getTaskShotsDir()
+  fs.mkdirSync(shotsDir, { recursive: true })
+  const safeCode = String(task.code || task.id || 'task').replace(/[^a-z0-9_-]/gi, '')
+  const outName = `discord-${safeCode}-${Date.now()}.png`
+  const outPath = path.join(shotsDir, outName)
+  const cap = await headlessHooks.captureDiscordMessage({ url: task.discordUrl, outPath })
+  if (!cap?.ok || !fs.existsSync(outPath) || fs.statSync(outPath).size === 0) {
+    try { if (fs.existsSync(outPath)) fs.unlinkSync(outPath) } catch { }
+    return { ok: false, id: task.id, code: task.code, discordUrl: task.discordUrl, error: cap?.error || 'Chụp ảnh tin nhắn Discord thất bại', needsLogin: Boolean(cap?.needsLogin) }
+  }
+
+  // Re-read store so we ONLY update discordShotFile without clobbering concurrent status changes.
+  const fresh = readTasksStore()
+  const fIdx = (fresh.tasks || []).findIndex((t) => t.id === task.id)
+  if (fIdx < 0) return { ok: false, error: 'Task disappeared' }
+  fresh.tasks[fIdx] = {
+    ...fresh.tasks[fIdx],
+    discordShotFile: outName,
+    updatedAt: new Date().toISOString()
+  }
+  const saved = writeTasksStore(fresh)
+  const updated = saved.tasks[fIdx]
+  return {
+    ok: true,
+    id: updated.id,
+    code: updated.code,
+    title: updated.title,
+    status: updated.status,
+    discordUrl: updated.discordUrl,
+    discordShotFile: updated.discordShotFile,
+    discordShotUrl: updated.discordShotUrl,
+    discordShotAbsolutePath: updated.discordShotAbsolutePath,
+    width: cap.width,
+    height: cap.height,
+    byteLength: cap.byteLength,
+    task: updated,
+    store: saved
+  }
+}
+
+async function captureTasksDiscordSnapshots({ limit = 8, codes = [], status = 'all', force = false } = {}) {
+  if (!headlessHooks?.captureDiscordMessage) {
+    return { ok: false, supported: false, error: 'Chụp tin nhắn Discord cần chạy trong SCALVIS Desktop App (.exe / Electron).' }
+  }
+  const store = readTasksStore()
+  const codeSet = new Set(Array.isArray(codes) ? codes.map((c) => String(c || '').trim().toUpperCase()).filter(Boolean) : [])
+  const statusFilter = String(status || 'all').toLowerCase()
+  let candidates = (store.tasks || []).filter((t) => {
+    if (codeSet.size > 0) return codeSet.has(String(t.code || '').toUpperCase()) || codeSet.has(String(t.id || '').toUpperCase())
+    if (statusFilter !== 'all' && String(t.status || '').toLowerCase() !== statusFilter) return false
+    return true
+  })
+  candidates = candidates.sort((a, b) => {
+    const ta = new Date(a.assignedAt || a.createdAt || 0).getTime() || 0
+    const tb = new Date(b.assignedAt || b.createdAt || 0).getTime() || 0
+    if (tb !== ta) return tb - ta
+    const na = Number(String(a.code || '').match(/(\d+)$/)?.[1] || 0)
+    const nb = Number(String(b.code || '').match(/(\d+)$/)?.[1] || 0)
+    return nb - na
+  })
+  if (codeSet.size === 0) {
+    const maxN = Math.max(1, Math.min(25, Number(limit) || 8))
+    candidates = candidates.slice(0, maxN)
+  }
+
+  const captured = []
+  const skipped = []
+  const failed = []
+  for (const t of candidates) {
+    const r = await captureTaskDiscordSnapshot(t.id, { force })
+    if (r?.ok) captured.push({ code: r.code, id: r.id, title: t.title, status: t.status, discordUrl: r.discordUrl, discordShotUrl: r.discordShotUrl, discordShotAbsolutePath: r.discordShotAbsolutePath, cached: Boolean(r.cached), width: r.width, height: r.height })
+    else if (r?.skipped) skipped.push({ code: t.code, id: t.id, title: t.title, status: t.status, discordUrl: t.discordUrl || '', reason: r.reason })
+    else failed.push({ code: t.code, id: t.id, title: t.title, status: t.status, discordUrl: t.discordUrl || '', error: r?.error || 'Failed', needsLogin: Boolean(r?.needsLogin) })
+  }
+  return {
+    ok: failed.every((f) => !f.needsLogin),
+    total: candidates.length,
+    capturedCount: captured.length,
+    skippedCount: skipped.length,
+    failedCount: failed.length,
+    captured,
+    skipped,
+    failed,
+    store: readTasksStore()
+  }
+}
+
+function scheduleDiscordSnapshotInBackground(taskId, { force = false } = {}) {
+  const key = String(taskId || '')
+  if (!key || !headlessHooks?.captureDiscordMessage || pendingDiscordSnapshots.has(key)) return
+  pendingDiscordSnapshots.add(key)
+  setImmediate(async () => {
+    try {
+      await captureTaskDiscordSnapshot(key, { force })
+    } catch { } finally {
+      pendingDiscordSnapshots.delete(key)
     }
   })
 }
@@ -6614,6 +6768,19 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { supported: true, ...out })
     }
 
+    if (req.method === 'POST' && pathname === '/api/headless/discord-snapshot') {
+      const body = await readBody(req)
+      if (!headlessHooks?.captureDiscordMessage) {
+        return sendJson(res, 400, { supported: false, error: 'Discord message capture requires SCALVIS Desktop App (.exe / Electron).' })
+      }
+      const out = await headlessHooks.captureDiscordMessage({
+        url: String(body.url || ''),
+        outPath: String(body.outPath || ''),
+        maxHeight: Number(body.maxHeight || 1400)
+      })
+      return sendJson(res, 200, { supported: true, ...out })
+    }
+
     if (req.method === 'POST' && pathname === '/api/deploy/trigger') {
       const out = await triggerDeployBuild(readConfig())
       return sendJson(res, out.ok ? 200 : 502, out)
@@ -7041,7 +7208,11 @@ const server = http.createServer(async (req, res) => {
         extraScreenshotFiles: resolvedExtraShots
       }
       const saved = writeTasksStore({ ...store, tasks: [...store.tasks, nextTask] })
-      return sendJson(res, 200, { ok: true, task: saved.tasks[saved.tasks.length - 1], store: saved })
+      const createdTask = saved.tasks[saved.tasks.length - 1]
+      if (createdTask && hasDiscordMessagePermalink(createdTask.discordUrl) && !createdTask.discordShotFile) {
+        scheduleDiscordSnapshotInBackground(createdTask.id)
+      }
+      return sendJson(res, 200, { ok: true, task: createdTask, store: saved })
     }
 
     if (req.method === 'POST' && pathname === '/api/tasks/clear') {
@@ -7222,6 +7393,20 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, task: updatedTask, store: saved })
     }
 
+    if (req.method === 'POST' && pathname === '/api/tasks/capture-discord-snapshots') {
+      const body = await readBody(req)
+      const out = await captureTasksDiscordSnapshots(body || {})
+      return sendJson(res, out.supported === false ? 400 : 200, out)
+    }
+
+    const capDiscordMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/discord-snapshot$/)
+    if (req.method === 'POST' && capDiscordMatch) {
+      const taskId = decodeURIComponent(capDiscordMatch[1])
+      const body = await readBody(req)
+      const out = await captureTaskDiscordSnapshot(taskId, { force: Boolean(body?.force) })
+      return sendJson(res, out.supported === false ? 400 : 200, out)
+    }
+
     const capMatch = pathname.match(/^\/api\/tasks\/([^/]+)\/capture-figma$/)
     if (req.method === 'POST' && capMatch) {
       const taskId = decodeURIComponent(capMatch[1])
@@ -7398,6 +7583,10 @@ const server = http.createServer(async (req, res) => {
       }
       const saved = writeTasksStore(store)
       const updatedTask = saved.tasks[idx]
+      const discordUrlChanged = patch.discordUrl !== undefined && String(patch.discordUrl || '').trim() !== String(current.discordUrl || '').trim()
+      if (updatedTask && hasDiscordMessagePermalink(updatedTask.discordUrl) && (discordUrlChanged || !updatedTask.discordShotFile)) {
+        scheduleDiscordSnapshotInBackground(updatedTask.id, { force: discordUrlChanged })
+      }
       if (circuitTripped && updatedTask) {
         try {
           const escFile = path.join(activeDataDir, 'escalations.json')

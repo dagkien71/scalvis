@@ -197,6 +197,7 @@ if (!gotLock) {
       headless: {
         readDiscord: headless.readDiscord,
         reactDiscordMessage: headless.reactDiscordMessage,
+        captureDiscordMessage: headless.captureDiscordMessage,
         readMd: headless.readMd,
         captureFigma: headless.captureFigma,
         checkLocalhost: headless.checkLocalhost,
