@@ -3313,7 +3313,7 @@ function findUpdateInstaller(config, overrideDir = '') {
   }
 }
 
-function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'auto', conversationId = '', runId, autoEnd = true, timeoutMs = DEFAULT_AGENT_TIMEOUT_MIN * 60 * 1000, onComplete, onConversationId }) {
+function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'auto', conversationId = '', runId, autoEnd = true, keepAliveOnDisconnect = false, timeoutMs = DEFAULT_AGENT_TIMEOUT_MIN * 60 * 1000, onComplete, onConversationId }) {
   const launcher = resolveAgentLauncher(readConfig(), agyExe)
   if (launcher.error) {
     if (typeof onComplete === 'function') {
@@ -3368,7 +3368,7 @@ function spawnAgyStream({ req, res, send, agyExe, cwd, prompt, model, mode = 'au
   res.on('close', () => {
     if (!res.writableEnded) {
       clientClosed = true
-      if (!settled) {
+      if (!settled && !keepAliveOnDisconnect) {
         markRunStopped(runId)
         killProcessTree(child)
       }
@@ -4519,6 +4519,7 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
     send('log', { stream: 'stderr', text: `⚡ [Auto-Switch CLI] Đã tự chuyển sang ${switchedEngine.toUpperCase()} (${model}) do CLI trước hết token.` })
   }
   const isMobileOrigin = String(body.source || '').toLowerCase() === 'mobile'
+  const keepAliveOnDisconnect = isMobileOrigin || Boolean(body.background)
   const mobileDisplayPrompt = String(body.displayPrompt || prompt).trim()
   const timeoutMs = getAgentTimeoutMs(activeConfig)
   let activeConversationId = conversationId
@@ -4536,6 +4537,7 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
     conversationId: convId,
     runId,
     autoEnd: false,
+    keepAliveOnDisconnect,
     timeoutMs,
     onConversationId: (id) => {
       if (!id || id === activeConversationId) return
@@ -4549,7 +4551,9 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
       }
     },
     onComplete: async ({ code, timedOut, fullResponseText, clientClosed, quota, conversationId: newConversationId, error: streamError }) => {
-      if (quota && !retriedFallback && !clientClosed && cfg.autoSwitchCli !== false) {
+      const stoppedExplicitly = stoppedRunIds.has(runId)
+      const abortedMidRun = stoppedExplicitly || (clientClosed && !keepAliveOnDisconnect)
+      if (quota && !retriedFallback && !abortedMidRun && cfg.autoSwitchCli !== false) {
         const fb = findFallbackEngine(cfg, eng)
         if (fb) {
           retriedFallback = true
@@ -4565,7 +4569,7 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
         const latest = readTranscript()
         const finalConversationId = newConversationId || activeConversationId || latest.session?.conversationId || ''
         const nextTurnCount = (latest.session?.conversationId === finalConversationId ? Number(latest.session?.turnCount || 0) : 0) + 1
-        const assistantText = clientClosed
+        const assistantText = abortedMidRun
           ? ''
           : (reply || (quota ? '[Hết quota, không có phản hồi]' : (code === 0 ? '' : '[Lượt chạy lỗi, không có phản hồi]')))
         const nextTranscript = assistantText
@@ -4589,7 +4593,7 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
       if (isDev) {
         const finalConversationId = newConversationId || activeConversationId || readTranscript().session?.conversationId || ''
         patchLastRun(runId, {
-          status: clientClosed ? 'interrupted' : (code === 0 && !quota ? 'done' : 'error'),
+          status: abortedMidRun ? 'interrupted' : (code === 0 && !quota ? 'done' : 'error'),
           code,
           conversationId: finalConversationId,
           error: quota ? quota.message : (timedOut ? `Agent vượt quá ${Math.round(timeoutMs / 60000)} phút và đã bị dừng.` : (code !== 0 ? (streamError || '') : '')),
@@ -4610,7 +4614,7 @@ async function handleAgyRun(req, res, { role = 'dev' } = {}) {
             userText: mobileDisplayPrompt,
             assistantText: String(fullResponseText || '').trim(),
             label: String(body.label || `SCALVIS ${role.toUpperCase()}`),
-            ok: code === 0 && !quota && !clientClosed,
+            ok: code === 0 && !quota && !abortedMidRun,
             error: streamError || (quota ? 'Hết quota' : (timedOut ? 'Timeout' : '')),
             conversationId: newConversationId || activeConversationId || ''
           })

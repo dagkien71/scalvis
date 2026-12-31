@@ -810,6 +810,10 @@
       knowledgeCount: 0,
       liveRoles: {},
       running: {},
+      activeStreams: {},
+      stoppedByUser: {},
+      needsSyncRooms: new Set(),
+      histSavedAt: { pm: '', ba: '', dev: '', qa: '', ops: '', lab: '' },
       queues: { pm: [], ba: [], dev: [], qa: [], ops: [], lab: [] },
       messages: { pm: [], ba: [], dev: [], qa: [], ops: [], lab: [] },
       drafts: { pm: '', ba: '', dev: '', qa: '', ops: '', lab: '' },
@@ -956,8 +960,11 @@
     function stopSingleRole(roleKey) {
       const r = String(roleKey || '').toLowerCase();
       const rid = st.running[r] || '';
+      st.stoppedByUser[r] = true;
       return api('/api/agy/stop', { method: 'POST', body: JSON.stringify(rid ? { runId: rid } : { role: r }) }).then(() => {
         st.running[r] = '';
+        st.activeStreams[r] = '';
+        st.needsSyncRooms.delete(r);
         if (st.liveRoles[r]) st.liveRoles[r] = { busy: false, runIds: [] };
         toast('Đã dừng ' + r.toUpperCase());
         renderCurrent();
@@ -1615,11 +1622,12 @@
       const r = ROOMS.find((x) => x.key === roomKey);
       if (!r) return;
       if (!force && (st.histLoaded[roomKey] || st.messages[roomKey]?.length)) return;
-      if (force && st.running[roomKey]) return;
+      if (force && st.activeStreams[roomKey]) return;
       st.histLoaded[roomKey] = true;
       try {
         const h = await api(r.hist);
         if (h?.conversationId) st.convIds[roomKey] = String(h.conversationId);
+        if (h?.savedAt) st.histSavedAt[roomKey] = String(h.savedAt);
         if (h?.html) {
           const doc = new DOMParser().parseFromString(`<div>${h.html}</div>`, 'text/html');
           const cards = [...doc.querySelectorAll('.msg-card')].slice(-24);
@@ -1640,6 +1648,7 @@
             }
             return { role: isUser ? 'user' : 'ai', isTrigger, text, safeHtml, think };
           }).filter((m) => m.text || m.safeHtml);
+          st.needsSyncRooms.delete(roomKey);
         }
       } catch { }
       if (st.tab === 'chat' && st.room === roomKey) renderChatThread();
@@ -2005,10 +2014,14 @@
         const instant = tryPmFast(prompt);
         if (instant) { st.messages[room].push({ role: 'ai', label: 'SCALVIS PM', badge: '0 TOK', text: instant }); renderChatThread(); return; }
       }
-      const runId = `m_${room}_${Date.now()}`; st.running[room] = runId;
+      const runId = `m_${room}_${Date.now()}`;
+      st.stoppedByUser[room] = false;
+      st.running[room] = runId;
+      st.activeStreams[room] = runId;
       const aiMsg = { role: 'ai', label: fast ? `${rObj.full} · Nhanh` : rObj.full, badge: fast ? 'LIGHT' : 'LIVE', text: '', think: '', streaming: true };
       st.messages[room].push(aiMsg); renderChat();
       const model = fast ? await pickLightModel() : '';
+      let detachedToBg = false;
       try {
         const res = await fetch(rObj.api, {
           method: 'POST', credentials: 'same-origin',
@@ -2058,12 +2071,38 @@
         }
         aiMsg.badge = 'DONE';
       } catch (err) {
-        aiMsg.badge = 'ERR'; aiMsg.text = aiMsg.text || `Lỗi: ${err.message}`;
+        st.activeStreams[room] = '';
+        if (st.stoppedByUser[room]) {
+          aiMsg.badge = 'STOP'; aiMsg.text = aiMsg.text || 'Đã dừng.';
+        } else {
+          // Socket may have closed when Safari switched tabs or locked screen while PC kept running!
+          try {
+            const live = await api('/api/agents/live');
+            if (live?.roles) st.liveRoles = live.roles;
+            if (live?.roles?.[room]?.busy) {
+              detachedToBg = true;
+              aiMsg.badge = 'CHẠY NGẦM';
+              aiMsg.text = aiMsg.text || 'Đang chạy ngầm trên PC… bạn có thể đổi tab/app, kết quả sẽ tự động đồng bộ lại.';
+              st.needsSyncRooms.add(room);
+            } else {
+              await loadRoomHistory(room, true);
+              return;
+            }
+          } catch {
+            aiMsg.badge = 'MẤT MẠNG';
+            aiMsg.text = aiMsg.text ? `${aiMsg.text}\n\n*(Đang mất kết nối — sẽ tự kéo kết quả từ PC khi mở lại)*` : 'Tạm mất kết nối với PC — sẽ tự kéo kết quả khi có mạng lại.';
+            st.needsSyncRooms.add(room);
+          }
+        }
       } finally {
-        aiMsg.streaming = false; st.running[room] = ''; renderChat(); refreshData();
+        st.activeStreams[room] = '';
+        if (!detachedToBg) { aiMsg.streaming = false; st.running[room] = ''; }
+        renderChat(); refreshData();
         if (room === 'lab') refreshLabInfo();
-        const next = st.queues[room].shift();
-        if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || []);
+        if (!detachedToBg) {
+          const next = st.queues[room].shift();
+          if (next) sendChatMessage(next.prompt, next.fast, next.display, next.imgUrls || []);
+        }
       }
     }
 
@@ -3041,6 +3080,73 @@
     $('btnRefreshTop').onclick = async () => { $('btnRefreshTop').style.opacity = '0.6'; await refreshData(); $('btnRefreshTop').style.opacity = ''; toast('Đã cập nhật'); };
     $('btnRetryConn').onclick = refreshData;
 
+    function connectSyncEvents() {
+      if (window._smEs && window._smEs.readyState !== 2) return;
+      if (window._smEs) { try { window._smEs.close(); } catch { } }
+      try {
+        const es = new EventSource('/api/sync/events');
+        window._smEs = es;
+        let syncTimer = null;
+        const debRefresh = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => refreshData(true), 220); };
+        es.addEventListener('agent_state', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            if (!d?.roles) return;
+            const prevRoles = st.liveRoles || {};
+            st.liveRoles = d.roles;
+            for (const r of Object.keys(d.roles)) {
+              const wasBusy = Boolean(prevRoles[r]?.busy || st.needsSyncRooms.has(r));
+              const nowBusy = Boolean(d.roles[r]?.busy);
+              if (!nowBusy && wasBusy && !st.activeStreams[r]) {
+                st.running[r] = '';
+                st.needsSyncRooms.delete(r);
+                if (st.histLoaded[r] || st.room === r) loadRoomHistory(r, true);
+              }
+            }
+            renderCurrent(true);
+          } catch { }
+        });
+        es.addEventListener('tasks', debRefresh);
+        es.addEventListener('escalations', debRefresh);
+        es.addEventListener('config', debRefresh);
+        es.addEventListener('chat_history', (e) => {
+          try {
+            const d = JSON.parse(e.data);
+            if (d?.role && !st.activeStreams[d.role]) {
+              st.running[d.role] = '';
+              st.needsSyncRooms.delete(d.role);
+              loadRoomHistory(d.role, true);
+            }
+          } catch { }
+        });
+      } catch { }
+    }
+
+    async function syncMobileOnReturn() {
+      if (document.visibilityState === 'hidden' || !$('app') || $('app').classList.contains('hidden')) return;
+      connectSyncEvents();
+      try {
+        const d = await api('/api/agents/live');
+        if (d?.roles) st.liveRoles = d.roles;
+        const roomsToSync = new Set([...st.needsSyncRooms]);
+        if (st.tab === 'chat' && st.room) roomsToSync.add(st.room);
+        for (const r of roomsToSync) {
+          const busy = Boolean(st.liveRoles?.[r]?.busy);
+          if (!busy && !st.activeStreams[r]) {
+            st.running[r] = '';
+            const hasPlaceholder = (st.messages[r] || []).some((m) => m.streaming || m.badge === 'CHẠY NGẦM' || m.badge === 'MẤT MẠNG' || m.badge === 'ERR');
+            if (hasPlaceholder || st.needsSyncRooms.has(r) || r === st.room) {
+              await loadRoomHistory(r, true);
+            }
+          }
+        }
+        renderCurrent(true);
+      } catch { }
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncMobileOnReturn(); });
+    window.addEventListener('pageshow', () => syncMobileOnReturn());
+    window.addEventListener('online', () => syncMobileOnReturn());
+
     async function bootstrapApp() {
       hydrateStaticIcons();
       try {
@@ -3060,18 +3166,7 @@
       api('/api/agents/live').then((d) => { if (d?.roles) { st.liveRoles = d.roles; renderCurrent(); } }).catch(() => {});
       api('/api/mobile/pairing').then((p) => { st.pairing = p; }).catch(() => {});
       api('/api/discord/watch').then((w) => { st.watchStatus = w; }).catch(() => {});
-      if (window._smEs) { try { window._smEs.close(); } catch { } }
-      try {
-        const es = new EventSource('/api/sync/events');
-        window._smEs = es;
-        let syncTimer = null;
-        const debRefresh = () => { clearTimeout(syncTimer); syncTimer = setTimeout(() => refreshData(true), 220); };
-        es.addEventListener('agent_state', (e) => { try { const d = JSON.parse(e.data); if (d?.roles) { st.liveRoles = d.roles; renderCurrent(true); } } catch { } });
-        es.addEventListener('tasks', debRefresh);
-        es.addEventListener('escalations', debRefresh);
-        es.addEventListener('config', debRefresh);
-        es.addEventListener('chat_history', (e) => { try { const d = JSON.parse(e.data); if (d?.role && d.origin === 'desktop') loadRoomHistory(d.role, true); } catch { } });
-      } catch { }
+      connectSyncEvents();
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
         navigator.serviceWorker.register('/m/sw.js').catch(() => {});
       }

@@ -158,3 +158,63 @@ test('App Studio live mobile UI hot-reload serves valid selfSourceDir /m and saf
   assert.equal(mobFallback.headers['x-scalvis-live-error'], 'syntax-fallback')
   assert.equal(mobFallback.text.includes('BROKEN'), false)
 })
+
+test('Mobile run continues on PC when HTTP client disconnects mid-stream and saves result to history', async () => {
+  const { port, token, prodDir } = await bootTempServer()
+  const auth = { Host: `localhost:${port}`, 'X-Scalvis-Token': token }
+
+  // Mock a Cursor CLI bundle (node.exe + index.js) that finishes cleanly after client disconnect
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-mock-cursor-'))
+  active[active.length - 1].dirs.push(binDir)
+  const nodeTarget = path.join(binDir, process.platform === 'win32' ? 'node.exe' : 'node')
+  try { fs.linkSync(process.execPath, nodeTarget) } catch { fs.copyFileSync(process.execPath, nodeTarget) }
+  fs.writeFileSync(path.join(binDir, 'index.js'), [
+    'const arg0 = process.argv[2] || "";',
+    'if (arg0 === "--version") { console.log("1.0.0-mock"); process.exit(0); }',
+    'setTimeout(() => {',
+    '  console.log(JSON.stringify({ type: "system", subtype: "init", session_id: "bg_sess_1", model: "mock" }));',
+    '  console.log(JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text: "BG_MOBILE_REPLY_OK" }] } }));',
+    '  console.log(JSON.stringify({ type: "result", subtype: "success", result: "BG_MOBILE_REPLY_OK" }));',
+    '  process.exit(0);',
+    '}, 350);'
+  ].join('\n'), 'utf8')
+
+  await reqHttp({
+    port, path: '/api/config', method: 'POST', headers: auth,
+    body: { workspacePath: prodDir, agentEngine: 'cursor', cursorAgentPath: binDir, cursorDefaultModel: 'auto' }
+  })
+
+  // Launch a mobile SSE request, wait until meta event confirms child spawned, then drop socket (iOS tab switch)
+  await new Promise((resolve) => {
+    const payload = JSON.stringify({ prompt: 'test bg sync', displayPrompt: 'test bg sync', source: 'mobile', runId: 'mob_bg_1' })
+    const r = http.request({
+      hostname: '127.0.0.1', port, path: '/api/pm/run', method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }
+    }, (res) => {
+      res.on('data', () => {
+        r.destroy()
+        resolve()
+      })
+    })
+    r.on('error', () => resolve())
+    r.write(payload)
+    r.end()
+  })
+
+  // Poll /api/pm/history up to 4s for background completion
+  let saved = null
+  for (let i = 0; i < 35; i++) {
+    await new Promise((r) => setTimeout(r, 120))
+    const h = await reqHttp({ port, path: '/api/pm/history', headers: auth })
+    if (h.json?.html && h.json.html.includes('BG_MOBILE_REPLY_OK')) {
+      saved = h.json
+      break
+    }
+  }
+  assert.ok(saved, 'Expected background mobile run to finish and save BG_MOBILE_REPLY_OK to history after client disconnect')
+  assert.ok(saved.html.includes('test bg sync'))
+  assert.ok(saved.savedAt)
+
+  const liveAfter = await reqHttp({ port, path: '/api/agents/live', headers: auth })
+  assert.equal(liveAfter.json.roles.pm.busy, false)
+})
