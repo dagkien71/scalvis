@@ -180,7 +180,7 @@ export async function fetchReactionUsers({ token, channelId, messageId, emoji, l
   }
 }
 
-export async function fetchMessageReactions({ token, channelId, messageId, allowedUserIds = [], fetchImpl }) {
+export async function fetchMessageReactions({ token, channelId, messageId, allowedUserIds = [], allowedNames = [], fetchImpl }) {
   if (!token || !channelId || !messageId) return { ok: false, error: 'Missing token, channelId, or messageId' }
   const res = await discordFetch(token, `/channels/${channelId}/messages/${messageId}`, { fetchImpl })
   if (!res.ok) return { ok: false, status: res.status, error: res.error }
@@ -198,16 +198,29 @@ export async function fetchMessageReactions({ token, channelId, messageId, allow
   })
 
   const allowSet = new Set((Array.isArray(allowedUserIds) ? allowedUserIds : []).map((s) => String(s || '').trim().toLowerCase()).filter(Boolean))
+  const allowNameList = (Array.isArray(allowedNames) ? allowedNames : [])
+    .map((s) => String(s || '').trim().toLowerCase().normalize('NFC').replace(/^@/, ''))
+    .filter(Boolean)
   let checkAuthorized = reactions.some((r) => r.kind === 'check' && r.count > 0)
   let reworkAuthorized = reactions.some((r) => r.kind === 'rework' && r.count > 0)
 
-  if (allowSet.size > 0 && (checkAuthorized || reworkAuthorized)) {
+  const matchUser = (u) => {
+    const uid = String(u?.id || '').trim().toLowerCase()
+    if (uid && allowSet.has(uid)) return true
+    if (!allowNameList.length) return false
+    const candidates = [u?.username, u?.globalName, u?.global_name]
+      .map((s) => String(s || '').trim().toLowerCase().normalize('NFC').replace(/^@/, ''))
+      .filter(Boolean)
+    return candidates.some((c) => allowNameList.some((n) => c === n || c.includes(n)))
+  }
+
+  if ((allowSet.size > 0 || allowNameList.length > 0) && (checkAuthorized || reworkAuthorized)) {
     const verifyKind = async (kind) => {
       const candidates = reactions.filter((r) => r.kind === kind && r.count > 0)
       if (!candidates.length) return false
       for (const c of candidates) {
         const uRes = await fetchReactionUsers({ token, channelId, messageId, emoji: c.apiEmoji, fetchImpl })
-        if (uRes.ok && uRes.userIds.some((uid) => allowSet.has(uid.toLowerCase()))) {
+        if (uRes.ok && ((uRes.users || []).some(matchUser) || (uRes.userIds || []).some((uid) => allowSet.has(uid.toLowerCase())))) {
           return true
         }
       }

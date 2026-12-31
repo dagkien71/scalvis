@@ -72,7 +72,7 @@ export function computeOrchestratorPlan({ tasks = [], config = {}, busyByRole = 
     .filter((t) => {
       const a = attempts[t.id] || {}
       const resumeCount = Math.max(Number(t.autoResumeCount || 0), Number(a.resumeCount || 0))
-      const fixCount = Math.max(Number(t.qaFailCount || 0), Number(a.fixCount || 0))
+      const fixCount = Number(a.fixCount || 0)
       if (t.status === 'todo') return true
       if (t.status === 'in_progress' && t.qaVerdict === 'fail') return fixCount < maxQaLoops
       if (t.status === 'in_progress' && t.qaVerdict !== 'fail') return resumeCount < 2
@@ -97,11 +97,12 @@ export function computeOrchestratorPlan({ tasks = [], config = {}, busyByRole = 
       code: t.code,
       title: t.title,
       status: t.status,
+      mode: t.qaVerdict === 'fail' ? 'fix' : (t.status === 'in_progress' ? 'resume' : 'todo'),
       featureCode: t.featureCode || '',
       branchName: t.branchName || '',
       qaVerdict: t.qaVerdict || '',
       resumeCount: Math.max(Number(t.autoResumeCount || 0), Number(a.resumeCount || 0)),
-      fixCount: Math.max(Number(t.qaFailCount || 0), Number(a.fixCount || 0)),
+      fixCount: Number(a.fixCount || 0),
       stagingVerified: Boolean(t.stagingVerified || t.status === 'staging_verified')
     }
   }

@@ -192,5 +192,5 @@ test('async inter-agent dispatches use full agent timeout, auto-resume once on t
   assert.ok(fn.includes('[CẢNH BÁO DỪNG GIỮA CHỪNG]'))
 
   const opsFn = srv.slice(srv.indexOf('function buildOpsPrompt'), srv.indexOf('function buildBaPrompt'))
-  assert.ok(opsFn.includes('CURRENT X-Scalvis-Token (ALWAYS use this latest token): ${API_TOKEN}'), 'resumed OPS prompt must include fresh API_TOKEN after restart')
+  assert.ok(opsFn.includes('CURRENT X-Scalvis-Token (ALWAYS use this latest token): ${AGENT_API_TOKEN}'), 'resumed OPS prompt must include fresh AGENT_API_TOKEN after restart')
 })

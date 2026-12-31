@@ -67,16 +67,30 @@ export function checkEnsurePrGate({ branch, featureCode = '', tasks = [], normal
   return { ok: true, approvedCount: matching.length }
 }
 
-export function checkTaskPatchStateMachine({ current, patch = {}, hasGitDelta = null } = {}) {
+export function checkTaskPatchStateMachine({ current, patch = {}, hasGitDelta = null, actor = 'human' } = {}) {
   if (!current || !patch || typeof patch !== 'object') return { ok: true }
-  if (patch.manual === true || patch.force === true) return { ok: true, bypassed: true }
+  const isHuman = actor !== 'agent'
+  if (isHuman && (patch.manual === true || patch.force === true)) return { ok: true, bypassed: true }
+  if (!isHuman && (
+    patch.manual !== undefined ||
+    patch.force !== undefined ||
+    patch.testerApproved !== undefined ||
+    patch.testerStatus === 'approved' ||
+    patch.mergedToMain !== undefined
+  )) {
+    return {
+      ok: false,
+      reason: 'agent_role_boundary',
+      error: 'Agent token không có quyền gửi manual, force, testerApproved hoặc mergedToMain.'
+    }
+  }
 
   const nextStatus = patch.discordReacted === true
     ? 'done'
     : (patch.status !== undefined ? String(patch.status) : '')
 
   if (nextStatus === 'done' && current.status !== 'done') {
-    const byTester = patch.testerApproved === true || current.testerApproved === true
+    const byTester = (isHuman && patch.testerApproved === true) || current.testerApproved === true
     const byStaging =
       (patch.qaVerdict === 'pass' || current.qaVerdict === 'pass') &&
       (patch.stagingVerified === true || current.stagingVerified === true || current.status === 'staging_verified')
@@ -84,7 +98,9 @@ export function checkTaskPatchStateMachine({ current, patch = {}, hasGitDelta = 
       return {
         ok: false,
         reason: 'done_requires_staging_or_tester',
-        error: `Từ chối chuyển ${current.code || current.id} sang Done: task chưa QA PASS + verify Staging (hoặc chưa được tester duyệt ✅). Thêm manual=true nếu chủ repo chỉnh tay.`
+        error: isHuman
+          ? `Từ chối chuyển ${current.code || current.id} sang Done: task chưa QA PASS + verify Staging (hoặc chưa được tester duyệt ✅). Thêm manual=true nếu chủ repo chỉnh tay.`
+          : `Từ chối chuyển ${current.code || current.id} sang Done: task chưa QA PASS + verify Staging (hoặc chưa được tester duyệt ✅).`
       }
     }
   }
@@ -94,7 +110,9 @@ export function checkTaskPatchStateMachine({ current, patch = {}, hasGitDelta = 
       return {
         ok: false,
         reason: 'testing_requires_code_delta',
-        error: `Từ chối chuyển ${current.code || current.id} sang Testing: chưa phát hiện thay đổi file hoặc commit mới trong Git workspace. Thêm manual=true nếu cập nhật thủ công.`
+        error: isHuman
+          ? `Từ chối chuyển ${current.code || current.id} sang Testing: chưa phát hiện thay đổi file hoặc commit mới trong Git workspace. Thêm manual=true nếu cập nhật thủ công.`
+          : `Từ chối chuyển ${current.code || current.id} sang Testing: chưa phát hiện thay đổi file hoặc commit mới trong Git workspace.`
       }
     }
   }

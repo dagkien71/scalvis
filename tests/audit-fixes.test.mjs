@@ -679,3 +679,297 @@ test('Desktop & Mobile /m UI pass syntax check and stay synced on batchSize=1, t
   assert.match(deskHtml, /sBackendAutoLoop/)
   assert.match(deskHtml, /\/api\/orchestrator\/heartbeat/)
 })
+
+// ── 11. Dev auto-worker devNext fix, single QA-fail fixCount, and /screenshot upload ──
+test('Backend Auto-Worker dispatches devNext cleanly, QA fail counts fix once, and POST screenshot returns 200', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-fix-round2-'))
+  const srv = await startServer({ port: 0, userDataDir: root })
+  active.push({ server: srv.server, dir: root })
+  const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
+  const tok = rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  const h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': tok }
+
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/config', method: 'POST', headers: h,
+    body: { autoToggles: { dev: true, qa: true }, backendAutoLoop: true }
+  })
+
+  // Create ONLY a Dev task (no qaNext) so runBackendOrchestratorTick enters the devNext branch
+  const tDev = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'DEV-BG-1', title: 'Implement background auto-worker task', featureCode: 'FEAT-901', branchName: 'feat/feat-901', status: 'todo' }
+  })).json.task
+
+  const dryDev = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/tick', method: 'POST', headers: h,
+    body: { dryRun: true }
+  })
+  assert.equal(dryDev.status, 200)
+  assert.equal(dryDev.json.action, 'would_dispatch')
+  assert.equal(dryDev.json.role, 'dev')
+  assert.equal(dryDev.json.mode, 'todo')
+  assert.equal(dryDev.json.taskCode, 'DEV-BG-1')
+
+  // Upload screenshot for task -> must return 200 (must NOT throw ReferenceError: patch is not defined)
+  const tinyPngB64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
+  const shotRes = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${tDev.id}/screenshot`, method: 'POST', headers: h,
+    body: { dataUrl: `data:image/png;base64,${tinyPngB64}` }
+  })
+  assert.equal(shotRes.status, 200)
+  assert.equal(shotRes.json.ok, true)
+  assert.ok(shotRes.json.task.screenshotFile)
+
+  // Single QA fail must NOT increment orchestrator fixCount before Dev starts fixing
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${tDev.id}`, method: 'PATCH', headers: h,
+    body: { status: 'in_progress', qaVerdict: 'fail', qaNotes: 'Button spacing slightly off on mobile view' }
+  })
+  const plan1 = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/plan', headers: h })
+  assert.equal(plan1.json.counts.devRunnable, 1)
+  assert.equal(plan1.json.devNext.fixCount, 0, 'PATCH qaVerdict=fail alone must NOT consume fixCount')
+  assert.equal(plan1.json.devNext.mode, 'fix')
+
+  // Recording 1 fix attempt when Dev starts fixing leaves fixCount=1 (< 2 so 1 interruption still retries)
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/attempt', method: 'POST', headers: h,
+    body: { taskId: tDev.id, kind: 'fix' }
+  })
+  const plan2 = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/orchestrator/plan', headers: h })
+  assert.equal(plan2.json.devNext.fixCount, 1)
+  assert.equal(plan2.json.counts.devRunnable, 1, 'After 1st failed fix attempt, task must remain runnable for retry #2')
+})
+
+// ── 12. Role Token Separation + Strict verifyTaskShippedToDevelop + Stale Build Guard ──
+test('Agent token cannot bypass manual/testerApproved/staging gates; strict recover blocks missing git & stale staging buildId', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-agent-sec-'))
+  const remoteDir = path.join(root, 'remote.git')
+  const repoDir = path.join(root, 'repo')
+  const dataDir = path.join(root, 'data')
+  fs.mkdirSync(remoteDir, { recursive: true })
+  fs.mkdirSync(repoDir, { recursive: true })
+  fs.mkdirSync(dataDir, { recursive: true })
+
+  git(remoteDir, ['init', '--bare'])
+  git(repoDir, ['init', '-b', 'main'])
+  git(repoDir, ['config', 'user.email', 'dev@local.test'])
+  git(repoDir, ['config', 'user.name', 'Dev'])
+  fs.writeFileSync(path.join(repoDir, 'app.js'), 'export const v = 1\n')
+  git(repoDir, ['add', '.'])
+  git(repoDir, ['commit', '-m', 'init'])
+  git(repoDir, ['remote', 'add', 'origin', remoteDir])
+  git(repoDir, ['push', '-u', 'origin', 'main'])
+  git(repoDir, ['checkout', '-b', 'develop'])
+  git(repoDir, ['push', '-u', 'origin', 'develop'])
+  git(repoDir, ['checkout', '-b', 'feat/shipped', 'origin/main'])
+  fs.writeFileSync(path.join(repoDir, 'app.js'), 'export const v = 2\n')
+  git(repoDir, ['add', 'app.js'])
+  git(repoDir, ['commit', '-m', 'feat: real commit'])
+  const shippedSha = git(repoDir, ['rev-parse', 'HEAD'])
+  git(repoDir, ['checkout', 'develop'])
+  git(repoDir, ['cherry-pick', shippedSha])
+  git(repoDir, ['push', 'origin', 'develop'])
+  git(repoDir, ['checkout', 'feat/shipped'])
+
+  let servedBuildId = 'build-v1'
+  const mockHttp = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' })
+    res.end(`<html><body><script id="__NEXT_DATA__">{"buildId":"${servedBuildId}"}</script></body></html>`)
+  })
+  await new Promise((r) => mockHttp.listen(0, '127.0.0.1', r))
+  const stagingUrl = `http://127.0.0.1:${mockHttp.address().port}`
+
+  const reacted = []
+  const srv = await startServer({
+    port: 0,
+    userDataDir: dataDir,
+    headless: {
+      checkLocalhost: async (url) => ({ ok: true, url, title: 'Staging OK', textLength: 200 }),
+      reactDiscordMessage: async ({ url, emoji }) => { reacted.push({ url, emoji }); return { ok: true, reacted: true, verified: true } }
+    }
+  })
+  active.push({ server: srv.server, mockHttp, dir: root })
+  const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
+  const humanTok = rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1]
+  const baPrompt = buildBaPrompt({ myIdentity: 'Kien' }, 'test token', 'ba_conv')
+  const agentTok = baPrompt.match(/Token:\s*([a-f0-9]+)/i)?.[1]
+  assert.ok(agentTok && agentTok !== humanTok, 'Agent token in prompts must differ from Desktop human API_TOKEN')
+
+  const humanH = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': humanTok }
+  const agentH = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': agentTok }
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/config', method: 'POST', headers: humanH,
+    body: { workspacePath: repoDir, stagingBaseUrl: stagingUrl }
+  })
+
+  // Task A: ghost branch with NO commitSha -> agent cannot bypass AND recoverPendingTasks MUST refuse!
+  const tGhost = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: humanH,
+    body: { code: 'GHOST-1', title: 'Missing branch and commit', branchName: 'feat/does-not-exist', status: 'testing', qaVerdict: 'pass' }
+  })).json.task
+
+  const bypassManual = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${tGhost.id}`, method: 'PATCH', headers: agentH,
+    body: { status: 'done', manual: true }
+  })
+  assert.equal(bypassManual.status, 403)
+  assert.equal(bypassManual.json.blockedByStateMachine, true)
+  assert.equal(bypassManual.json.reason, 'agent_role_boundary')
+
+  const bypassTester = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${tGhost.id}`, method: 'PATCH', headers: agentH,
+    body: { status: 'done', testerApproved: true }
+  })
+  assert.equal(bypassTester.status, 403)
+
+  const bypassStaging = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${tGhost.id}`, method: 'PATCH', headers: agentH,
+    body: { status: 'done', qaVerdict: 'pass', stagingVerified: true }
+  })
+  assert.equal(bypassStaging.status, 409)
+  assert.equal(bypassStaging.json.reason, 'staging_requires_develop_commit')
+
+  const noHintErr = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${tGhost.id}`, method: 'PATCH', headers: agentH,
+    body: { status: 'done' }
+  })
+  assert.equal(noHintErr.status, 409)
+  assert.doesNotMatch(noHintErr.json.error || '', /manual=true/i)
+
+  const forcePrBlocked = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/git/ensure-pr', method: 'POST', headers: agentH,
+    body: { branch: 'feat/shipped', force: true }
+  })
+  assert.equal(forcePrBlocked.status, 403)
+
+  const recGhost = await recoverPendingTasks({ taskIds: [tGhost.id], forceQuietHours: true })
+  assert.equal(recGhost.recoveredCount, 0)
+  assert.equal(recGhost.details[0].stage, 'git-develop')
+
+  // Task B: shipped commitSha with preDeployBuildId='build-v1' -> MUST wait until staging flips away from build-v1!
+  const tStale = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: humanH,
+    body: {
+      code: 'STALE-1',
+      title: 'Waiting for new staging buildId',
+      branchName: 'feat/shipped',
+      commitSha: shippedSha,
+      preDeployBuildId: 'build-v1',
+      status: 'testing',
+      qaVerdict: 'pass',
+      discordUrl: 'https://discord.com/channels/@me/1/777001'
+    }
+  })).json.task
+
+  const recStillOld = await recoverPendingTasks({ taskIds: [tStale.id], stagingBaseUrl: stagingUrl, forceQuietHours: true })
+  assert.equal(recStillOld.recoveredCount, 0)
+  assert.equal(recStillOld.details[0].stage, 'staging-build')
+  assert.equal(reacted.length, 0)
+
+  servedBuildId = 'build-v2'
+  const recUpgraded = await recoverPendingTasks({ taskIds: [tStale.id], stagingBaseUrl: stagingUrl, forceQuietHours: true })
+  assert.equal(recUpgraded.recoveredCount, 1)
+  assert.equal(reacted.length, 1)
+})
+
+// ── 13. KPI byCategory.firstPassRate, Unified Lessons Fields, Bot testerNames & Real Rework Reason ──
+test('KPI byCategory exposes firstPassRate, UIs use sourceRole/lesson/testerChecked, and Bot matches testerNames + captures rework reason', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-kpi-lessons-fix-'))
+  const srv = await startServer({
+    port: 0,
+    userDataDir: dir,
+    headless: {
+      readDiscord: async () => ({
+        ok: true,
+        messages: [
+          { id: 'm-1490000000000000001', author: 'dagkien', text: 'Task 1 done trên develop', reactions: [{ emoji: '🔄', count: 1 }] },
+          { id: 'm-1490000000000000002', author: 'Chị Vân', replyToId: '1490000000000000001', text: 'Nút Lưu vẫn bị lệch sang phải ở màn mobile nhé em' }
+        ]
+      })
+    }
+  })
+  active.push({ server: srv.server, dir })
+  const rootRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/', headers: { Host: `localhost:${srv.port}` } })
+  const h = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': rootRes.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)?.[1] }
+
+  await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/config', method: 'POST', headers: h,
+    body: {
+      testerNames: ['Chị Vân'],
+      contacts: [{ id: 'van', name: 'Chị Vân', url: 'https://discord.com/channels/@me/555123' }]
+    }
+  })
+
+  // Manual lesson save using sourceRole + lesson (and backwards compat text + role)
+  const add1 = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/lessons', method: 'POST', headers: h,
+    body: { sourceRole: 'dev', category: 'Bug UI', lesson: 'Luôn kiểm tra overflow trên 375px trước khi đẩy testing' }
+  })
+  assert.equal(add1.status, 200)
+  assert.equal(add1.json.item.sourceRole, 'DEV')
+
+  const addCompat = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/lessons', method: 'POST', headers: h,
+    body: { role: 'qa', category: 'API', text: 'Kiểm tra status 409 khi state machine từ chối chuyển trạng thái' }
+  })
+  assert.equal(addCompat.status, 200)
+  assert.equal(addCompat.json.item.sourceRole, 'QA')
+
+  const tDone = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: { code: 'KPI-1', title: 'UI pass', category: 'Bug UI', status: 'done', testerApproved: true }
+  })
+  assert.equal(tDone.status, 200)
+  const kpiRes = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/pm/kpi', headers: h })
+  assert.equal(kpiRes.json.byCategory['Bug UI'].firstPassRate, 100)
+  assert.equal(kpiRes.json.byCategory['Bug Logic'].firstPassRate, null)
+
+  // Check Desktop & Mobile HTML use canonical fields (sourceRole, lesson, testerChecked) and never broken v.checked
+  for (const rel of ['public/index.html', 'public/m/index.html']) {
+    const html = fs.readFileSync(path.join(process.cwd(), rel), 'utf8')
+    assert.doesNotMatch(html, /v\.checked/)
+    assert.match(html, /v\.testerChecked/)
+    assert.match(html, /l\.sourceRole/)
+    assert.match(html, /l\.lesson/)
+  }
+
+  // Bot REST allowedNames matching (even when testerUserIds is empty!)
+  const mockBotFetch = (users) => async (url) => {
+    if (String(url).includes('/reactions/')) return { ok: true, status: 200, json: async () => users }
+    return { ok: true, status: 200, json: async () => ({ id: '999', reactions: [{ count: 1, emoji: { name: '✅' } }] }) }
+  }
+  const strangerByName = await fetchMessageReactions({
+    token: 'tok', channelId: '222', messageId: '999', allowedUserIds: [], allowedNames: ['Chị Vân'],
+    fetchImpl: mockBotFetch([{ id: '1', username: 'randomdev', global_name: 'Random Dev' }])
+  })
+  assert.equal(strangerByName.hasCheck, false)
+
+  const vanByName = await fetchMessageReactions({
+    token: 'tok', channelId: '222', messageId: '999', allowedUserIds: [], allowedNames: ['Chị Vân'],
+    fetchImpl: mockBotFetch([{ id: '2', username: 'van123', global_name: 'Chị Vân' }])
+  })
+  assert.equal(vanByName.hasCheck, true)
+
+  // Tester 🔄 rework extracts real reply feedback into lesson & testerNotes!
+  const tRw = (await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks', method: 'POST', headers: h,
+    body: {
+      code: 'RW-1',
+      title: 'Fix save button alignment',
+      category: 'Bug UI',
+      status: 'done',
+      discordUrl: 'https://discord.com/channels/@me/555123/1490000000000000001'
+    }
+  })).json.task
+
+  const syncRes = await rawReq({
+    host: '127.0.0.1', port: srv.port, reqPath: '/api/tasks/sync-discord-reactions', method: 'POST', headers: h,
+    body: { deep: true }
+  })
+  assert.equal(syncRes.status, 200)
+  assert.equal(syncRes.json.rework, 1)
+  const afterRw = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: `/api/tasks/${tRw.id}`, headers: h })
+  assert.match(afterRw.json.task.testerNotes, /Nút Lưu vẫn bị lệch/)
+  const lessonsAfter = await rawReq({ host: '127.0.0.1', port: srv.port, reqPath: '/api/lessons', headers: h })
+  assert.ok(lessonsAfter.json.items.some((it) => /Nút Lưu vẫn bị lệch/.test(it.lesson)))
+})

@@ -28,11 +28,11 @@ export function computeKpiScorecard(tasks = [], { todayIso = new Date().toISOStr
 
   const byCategory = {}
   for (const cat of TRACKED_CATEGORIES) {
-    byCategory[cat] = { total: 0, done: 0, testerChecked: 0, firstPass: 0, rework: 0 }
+    byCategory[cat] = { total: 0, done: 0, testerChecked: 0, firstPass: 0, rework: 0, firstPassRate: null }
   }
   for (const t of list) {
     const cat = TRACKED_CATEGORIES.includes(t.category) ? t.category : (t.category || 'Other')
-    if (!byCategory[cat]) byCategory[cat] = { total: 0, done: 0, testerChecked: 0, firstPass: 0, rework: 0 }
+    if (!byCategory[cat]) byCategory[cat] = { total: 0, done: 0, testerChecked: 0, firstPass: 0, rework: 0, firstPassRate: null }
     const b = byCategory[cat]
     b.total++
     if (t.status === 'done') b.done++
@@ -43,6 +43,9 @@ export function computeKpiScorecard(tasks = [], { todayIso = new Date().toISOStr
       if (t.testerApproved && rw === 0 && qf === 0) b.firstPass++
     }
     b.rework += rw
+  }
+  for (const b of Object.values(byCategory)) {
+    b.firstPassRate = b.testerChecked > 0 ? Math.round((b.firstPass / b.testerChecked) * 100) : null
   }
 
   return {

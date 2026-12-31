@@ -54,11 +54,11 @@ function normalizeSig(text) {
 }
 
 export function recordLesson(dataDir, entry = {}) {
-  const lessonText = cleanText(entry.lesson || entry.notes || '', 220)
+  const lessonText = cleanText(entry.lesson || entry.text || entry.notes || '', 220)
   if (!lessonText || lessonText.length < 8) return { saved: false, reason: 'empty' }
   const featureCode = String(entry.featureCode || '').trim().toUpperCase()
   const category = String(entry.category || '').trim()
-  const sourceRole = String(entry.sourceRole || 'QA').trim().toUpperCase()
+  const sourceRole = String(entry.sourceRole || entry.role || 'QA').trim().toUpperCase()
   const taskCode = String(entry.taskCode || '').trim()
   const title = cleanText(entry.title || '', 90)
   const targetFiles = Array.isArray(entry.targetFiles) ? entry.targetFiles.map(String).filter(Boolean).slice(0, 6) : []

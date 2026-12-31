@@ -15552,7 +15552,7 @@
                 ${cats.map(([cat, v]) => `
                   <div style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:#F8FAFC;display:flex;justify-content:space-between;align-items:center;">
                     <span style="font-weight:600;color:#1E293B;">${escapeHtml(cat)}</span>
-                    <span style="font-size:12px;color:#475569;"><strong>${v.firstPassRate}%</strong> (${v.firstPass}/${v.checked})</span>
+                    <span style="font-size:12px;color:#475569;"><strong>${v.firstPassRate !== null && v.firstPassRate !== undefined ? `${v.firstPassRate}%` : '—'}</strong> (${v.firstPass}/${v.testerChecked})</span>
                   </div>
                 `).join('')}
               </div>
@@ -15573,7 +15573,7 @@
                 <option value="ops">OPS</option>
               </select>
               <input id="lessonAddCat" type="text" placeholder="Nhóm (VD: UI, API, CSS)" style="width:140px;height:32px;border:1px solid var(--border);border-radius:8px;padding:0 10px;" />
-              <input id="lessonAddText" type="text" placeholder="Ghi bài học mới cho AI nhớ..." style="flex:1;min-width:190px;height:32px;border:1px solid var(--border);border-radius:8px;padding:0 10px;" />
+              <input id="lessonAddText" type="text" placeholder="Ghi bài học mới cho AI nhớ (≥ 8 ký tự)..." style="flex:1;min-width:190px;height:32px;border:1px solid var(--border);border-radius:8px;padding:0 10px;" />
               <button type="button" class="btn-xs btn-primary" id="btnAddLessonNow" style="height:32px;padding:0 12px;">+ Thêm</button>
             </div>
             <div id="lessonsModalList" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
@@ -15581,12 +15581,12 @@
                 <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:#FFFFFF;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
                   <div style="min-width:0;flex:1;">
                     <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:3px;font-size:11px;">
-                      <span style="padding:1px 6px;border-radius:999px;background:#EEF2FF;color:#4338CA;font-weight:700;">${escapeHtml(String(l.role || 'all').toUpperCase())}</span>
+                      <span style="padding:1px 6px;border-radius:999px;background:#EEF2FF;color:#4338CA;font-weight:700;">${escapeHtml(String(l.sourceRole || l.role || 'all').toUpperCase())}</span>
                       ${l.taskCode ? `<span style="padding:1px 6px;border-radius:999px;background:#F1F5F9;color:#334155;font-weight:700;">${escapeHtml(l.taskCode)}</span>` : ''}
                       ${l.category ? `<span style="padding:1px 6px;border-radius:999px;background:#FEF3C7;color:#92400E;font-weight:600;">${escapeHtml(l.category)}</span>` : ''}
                       <span style="color:#94A3B8;">${escapeHtml(String(l.createdAt || '').slice(0, 10))}</span>
                     </div>
-                    <div style="color:#1E293B;line-height:1.45;white-space:pre-wrap;">${escapeHtml(l.text || '')}</div>
+                    <div style="color:#1E293B;line-height:1.45;white-space:pre-wrap;">${escapeHtml(l.lesson || l.text || '')}</div>
                   </div>
                   <button type="button" class="btn-xs btn-danger" data-del-lesson="${escapeHtml(l.id)}" style="height:26px;padding:0 8px;flex-shrink:0;">Xóa</button>
                 </div>
@@ -15600,14 +15600,14 @@
       if (modalEl) modalEl.style.maxWidth = '720px'
       if ($('btnModalSave')) $('btnModalSave').style.display = 'none'
       $('btnAddLessonNow')?.addEventListener('click', async () => {
-        const text = ($('lessonAddText')?.value || '').trim()
-        if (!text) return
+        const lesson = ($('lessonAddText')?.value || '').trim()
+        if (lesson.length < 8) return alert('Bài học cần ít nhất 8 ký tự.')
         await apiJson('/api/lessons', {
           method: 'POST',
           body: JSON.stringify({
-            role: $('lessonAddRole')?.value || 'all',
+            sourceRole: $('lessonAddRole')?.value || 'all',
             category: ($('lessonAddCat')?.value || 'General').trim() || 'General',
-            text,
+            lesson,
             source: 'desktop_manual'
           })
         })

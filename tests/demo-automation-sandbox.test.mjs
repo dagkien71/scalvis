@@ -527,12 +527,24 @@ test('Auto-Ship: skips 500 error page without reacting, marks no-Discord task do
     }
   })
   try {
+    git(sb.repoDir, ['checkout', '-B', 'feat/ship-fixture', 'origin/main'])
+    fs.writeFileSync(path.join(sb.repoDir, 'src', 'shipped-batch.txt'), 'ok\n')
+    git(sb.repoDir, ['add', 'src/shipped-batch.txt'])
+    git(sb.repoDir, ['commit', '-m', 'chore: shipped batch fixture'])
+    const shippedSha = git(sb.repoDir, ['rev-parse', 'HEAD'])
+    git(sb.repoDir, ['checkout', 'develop'])
+    git(sb.repoDir, ['cherry-pick', shippedSha])
+    git(sb.repoDir, ['push', 'origin', 'develop'])
+    git(sb.repoDir, ['checkout', 'feat/demo-001'])
+
     const tGood = await fetch(`${sb.scalvisUrl}/api/tasks`, {
       method: 'POST',
       headers: sb.headers,
       body: JSON.stringify({
         code: 'BATCH-OK',
         title: 'Normal passing task',
+        branchName: 'feat/ship-fixture',
+        commitSha: shippedSha,
         status: 'testing',
         qaVerdict: 'pass',
         testPath: '/ok-page',
@@ -546,6 +558,8 @@ test('Auto-Ship: skips 500 error page without reacting, marks no-Discord task do
       body: JSON.stringify({
         code: 'BATCH-500',
         title: 'Broken staging page task',
+        branchName: 'feat/ship-fixture',
+        commitSha: shippedSha,
         status: 'testing',
         qaVerdict: 'pass',
         testPath: '/broken-page',
@@ -559,6 +573,8 @@ test('Auto-Ship: skips 500 error page without reacting, marks no-Discord task do
       body: JSON.stringify({
         code: 'BATCH-NODISC',
         title: 'Internal task without Discord URL',
+        branchName: 'feat/ship-fixture',
+        commitSha: shippedSha,
         status: 'testing',
         qaVerdict: 'pass',
         testPath: '/internal-page'
@@ -622,12 +638,24 @@ test('Auto-Ship: 0-webhook no-op when no eligible tasks, preserves status on Dis
     assert.equal(sb.getWebhookHits(), 0, 'Must not trigger deploy webhook when there are 0 eligible tasks')
 
     // 7b. Discord reaction failure -> task must NOT be marked done
+    git(sb.repoDir, ['checkout', '-B', 'feat/react-fail-fixture', 'origin/main'])
+    fs.writeFileSync(path.join(sb.repoDir, 'src', 'react-fail.txt'), 'ok\n')
+    git(sb.repoDir, ['add', 'src/react-fail.txt'])
+    git(sb.repoDir, ['commit', '-m', 'chore: react fail fixture'])
+    const rfSha = git(sb.repoDir, ['rev-parse', 'HEAD'])
+    git(sb.repoDir, ['checkout', 'develop'])
+    git(sb.repoDir, ['cherry-pick', rfSha])
+    git(sb.repoDir, ['push', 'origin', 'develop'])
+    git(sb.repoDir, ['checkout', 'feat/demo-001'])
+
     const tFail = await fetch(`${sb.scalvisUrl}/api/tasks`, {
       method: 'POST',
       headers: sb.headers,
       body: JSON.stringify({
         code: 'REACT-FAIL',
         title: 'Task where Discord react fails',
+        branchName: 'feat/react-fail-fixture',
+        commitSha: rfSha,
         status: 'testing',
         qaVerdict: 'pass',
         discordUrl: 'https://discord.com/channels/@me/1/2001'
@@ -904,12 +932,24 @@ test('Pending Recovery: verifies forgotten staging tasks, fast-tracks staging_ve
     }
   })
   try {
+    git(sb.repoDir, ['checkout', '-B', 'feat/rec-fixture', 'origin/main'])
+    fs.writeFileSync(path.join(sb.repoDir, 'src', 'rec.txt'), 'ok\n')
+    git(sb.repoDir, ['add', 'src/rec.txt'])
+    git(sb.repoDir, ['commit', '-m', 'chore: rec fixture'])
+    const recSha = git(sb.repoDir, ['rev-parse', 'HEAD'])
+    git(sb.repoDir, ['checkout', 'develop'])
+    git(sb.repoDir, ['cherry-pick', recSha])
+    git(sb.repoDir, ['push', 'origin', 'develop'])
+    git(sb.repoDir, ['checkout', 'feat/demo-001'])
+
     const tOk = await fetch(`${sb.scalvisUrl}/api/tasks`, {
       method: 'POST',
       headers: sb.headers,
       body: JSON.stringify({
         code: 'REC-OK',
         title: 'Forgot verify + react',
+        branchName: 'feat/rec-fixture',
+        commitSha: recSha,
         status: 'testing',
         qaVerdict: 'pass',
         testPath: '/ok-rec',
@@ -929,6 +969,8 @@ test('Pending Recovery: verifies forgotten staging tasks, fast-tracks staging_ve
       body: JSON.stringify({
         code: 'REC-500',
         title: 'Staging broken 500',
+        branchName: 'feat/rec-fixture',
+        commitSha: recSha,
         status: 'testing',
         qaVerdict: 'pass',
         testPath: '/broken-rec',
@@ -942,6 +984,8 @@ test('Pending Recovery: verifies forgotten staging tasks, fast-tracks staging_ve
       body: JSON.stringify({
         code: 'REC-FAST',
         title: 'Already staging_verified yesterday, only forgot 😇',
+        branchName: 'feat/rec-fixture',
+        commitSha: recSha,
         status: 'staging_verified',
         qaVerdict: 'pass',
         testPath: '/already-verified',
@@ -999,12 +1043,24 @@ test('Pending Recovery: verifies staging during quiet hours (saves staging_verif
       body: JSON.stringify({ opsReactStart: `${startH}:00`, opsReactEnd: `${endH}:00` })
     })
 
+    git(sb.repoDir, ['checkout', '-B', 'feat/quiet-fixture', 'origin/main'])
+    fs.writeFileSync(path.join(sb.repoDir, 'src', 'quiet.txt'), 'ok\n')
+    git(sb.repoDir, ['add', 'src/quiet.txt'])
+    git(sb.repoDir, ['commit', '-m', 'chore: quiet fixture'])
+    const qSha = git(sb.repoDir, ['rev-parse', 'HEAD'])
+    git(sb.repoDir, ['checkout', 'develop'])
+    git(sb.repoDir, ['cherry-pick', qSha])
+    git(sb.repoDir, ['push', 'origin', 'develop'])
+    git(sb.repoDir, ['checkout', 'feat/demo-001'])
+
     const t = await fetch(`${sb.scalvisUrl}/api/tasks`, {
       method: 'POST',
       headers: sb.headers,
       body: JSON.stringify({
         code: 'QUIET-REC-1',
         title: 'Night verify then morning react',
+        branchName: 'feat/quiet-fixture',
+        commitSha: qSha,
         status: 'testing',
         qaVerdict: 'pass',
         testPath: '/night-page',
