@@ -20636,10 +20636,11 @@
         }
       }
 
-      // Smart Collapsible Tray when >= 2 items are pending approval (never squeezes PM chat!)
+      // Smart Collapsible Tray when >= 2 items are pending approval (collapsed by default so PM chat stays spacious)
       if (cards.length >= 2) {
+        const isCollapsed = state.pmPrTrayCollapsed !== false
         const tray = document.createElement('div')
-        tray.className = `pm-approval-tray${state.pmPrTrayCollapsed ? ' is-collapsed' : ''}`
+        tray.className = `pm-approval-tray${isCollapsed ? ' is-collapsed' : ''}`
         const pills = cards.slice(0, 4).map((c) => `<span class="pm-tray-pill">${escapeHtml(c.type === 'pr' ? c.fc : 'HOTFIX')}</span>`).join('')
         const readyOnlyCount = cards.filter((c) => c.type === 'pr' && c.allTesterChecked).length
         tray.innerHTML = `
@@ -20651,7 +20652,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
               <button type="button" class="pm-tray-sync-btn" data-pr-sync-all title="${tr('Quét lại icon ✅ / 🔄 từ Discord cho toàn bộ task', 'Sync ✅ / 🔄 reactions from Discord')}">${ICONS.refreshCw} ${tr('Quét icon', 'Sync')}</button>
-              <button type="button" class="pm-tray-toggle">${state.pmPrTrayCollapsed ? tr(`Mở (${cards.length}) ▾`, `Show (${cards.length}) ▾`) : tr('Thu gọn ▴', 'Collapse ▴')}</button>
+              <button type="button" class="pm-tray-toggle">${isCollapsed ? tr(`Mở (${cards.length}) ▾`, `Show (${cards.length}) ▾`) : tr('Thu gọn ▴', 'Collapse ▴')}</button>
             </div>
           </div>
           <div class="pm-tray-list"></div>
@@ -20661,7 +20662,7 @@
           syncDiscordReactionsNow([], ev.currentTarget)
         }
         tray.querySelector('.pm-tray-head').onclick = () => {
-          state.pmPrTrayCollapsed = !state.pmPrTrayCollapsed
+          state.pmPrTrayCollapsed = !isCollapsed
           renderPmPrApprovals()
         }
         const listEl = tray.querySelector('.pm-tray-list')
