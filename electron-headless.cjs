@@ -1904,28 +1904,42 @@ async function captureDiscordMessage({ url, outPath = '', maxHeight = 1400 } = {
         }
       }
 
-      // Wait for attachments / images inside the message to finish loading, scroll cleanly with headroom, and compute crop rect
+      // Wait for attachments / lazy-loaded images inside the message to mount, decode, and paint cleanly
       const rect = await win.webContents.executeJavaScript(`(async () => {
         const tid = ${JSON.stringify(targetId)};
         const li = [...document.querySelectorAll('li[id^="chat-messages-"]')].find((n) => n.id.endsWith('-' + tid) || n.id === 'chat-messages-' + tid);
         if (!li) return null;
 
-        // Wait up to 2.5s for embedded images inside this message
-        const imgs = [...li.querySelectorAll('img')];
-        if (imgs.length) {
-          await Promise.race([
-            Promise.all(imgs.map((img) => img.complete ? null : new Promise((res) => {
-              img.addEventListener('load', res, { once: true });
-              img.addEventListener('error', res, { once: true });
-            }))),
-            new Promise((r) => setTimeout(r, 2500))
-          ]);
-        }
-
         const list = li.closest('ol[data-list-id="chat-messages"]');
         const scroller = list?.closest('[class*="scroller"]') || [...document.querySelectorAll('[class*="scroller"]')].find((el) => el.contains(li));
         li.scrollIntoView({ block: 'start', inline: 'nearest' });
-        await new Promise((r) => setTimeout(r, 120));
+
+        // Poll up to 4s for Discord lazy media slots & embedded <img> tags to mount and finish loading
+        const deadline = Date.now() + 4000;
+        while (Date.now() < deadline) {
+          const mediaBoxes = [...li.querySelectorAll('[id^="message-accessories-"] [class*="imageWrapper"], [id^="message-accessories-"] [class*="visualMediaItemContainer"]')];
+          const imgs = [...li.querySelectorAll('img')];
+          const missingSlotImg = mediaBoxes.some((box) => {
+            const im = box.querySelector('img');
+            return !im || !im.getAttribute('src');
+          });
+          const pendingImg = imgs.some((img) => {
+            const src = img.getAttribute('src') || '';
+            if (!src) return true;
+            if (!img.complete || img.naturalWidth === 0) return true;
+            const op = parseFloat(getComputedStyle(img).opacity || '1');
+            return op < 0.85;
+          });
+          if (!missingSlotImg && !pendingImg) break;
+          await new Promise((r) => setTimeout(r, 150));
+        }
+
+        // Ensure decoded bitmap is ready to composite
+        await Promise.race([
+          Promise.all([...li.querySelectorAll('img')].map((img) => img.decode ? img.decode().catch(() => {}) : null)),
+          new Promise((r) => setTimeout(r, 800))
+        ]);
+        await new Promise((r) => setTimeout(r, 160));
 
         const scrollerRect = scroller ? scroller.getBoundingClientRect() : { left: 240, top: 48, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth - 240 };
         const minTop = Math.max(48, Math.floor(scrollerRect.top) + 6);
@@ -1949,7 +1963,7 @@ async function captureDiscordMessage({ url, outPath = '', maxHeight = 1400 } = {
         const x = Math.max(0, Math.floor(Math.max(scrollerRect.left, r.left)));
         const y = Math.max(minTop, Math.floor(r.top - 6));
         const maxRight = Math.min(winW, Math.floor((scrollerRect.right || winW) - 12));
-        const width = Math.max(240, Math.min(maxRight - x, Math.ceil(r.width), 980));
+        const width = Math.max(240, Math.min(maxRight - x, Math.ceil(r.width), 1200));
         const height = Math.max(48, Math.min(winH - y, Math.ceil(r.height + 12)));
         return { x, y, width, height };
       })()`, true)
