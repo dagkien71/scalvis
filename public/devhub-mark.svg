@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <!-- Deep Emerald-Jade-Forest Canvas Gradient for SCALVIS DevHub -->
+    <linearGradient id="dhBg" x1="12%" y1="4%" x2="88%" y2="96%">
+      <stop offset="0%" stop-color="#047857" />
+      <stop offset="44%" stop-color="#065F46" />
+      <stop offset="80%" stop-color="#064E3B" />
+      <stop offset="100%" stop-color="#022C22" />
+    </linearGradient>
+
+    <!-- Mint & Aqua Volumetric Aurora Glows -->
+    <radialGradient id="dhAuroraMint" cx="82%" cy="16%" r="58%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.62" />
+      <stop offset="46%" stop-color="#10B981" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="dhAuroraTeal" cx="18%" cy="84%" r="58%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.54" />
+      <stop offset="52%" stop-color="#0D9488" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Top Glass Specular Rim Highlight -->
+    <linearGradient id="dhRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.56" />
+      <stop offset="38%" stop-color="#6EE7B7" stop-opacity="0.25" />
+      <stop offset="72%" stop-color="#5EEAD4" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.34" />
+    </linearGradient>
+
+    <linearGradient id="dhTopSheen" x1="50%" y1="0%" x2="50%" y2="55%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Sculpted Code Brackets & Forge Spark Gradients -->
+    <linearGradient id="dhBracketLeft" x1="15%" y1="12%" x2="88%" y2="88%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="48%" stop-color="#D1FAE5" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+    <linearGradient id="dhBracketRight" x1="85%" y1="88%" x2="12%" y2="12%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="48%" stop-color="#CCFBF1" />
+      <stop offset="100%" stop-color="#2DD4BF" />
+    </linearGradient>
+
+    <radialGradient id="dhCoreHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6EE7B7" stop-opacity="0.92" />
+      <stop offset="40%" stop-color="#10B981" stop-opacity="0.40" />
+      <stop offset="74%" stop-color="#0D9488" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#0D9488" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="dhCoreStar" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="52%" stop-color="#ECFDF5" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+
+    <filter id="dhShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#022C22" flood-opacity="0.56" />
+    </filter>
+    <filter id="dhGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <clipPath id="dhSquircle">
+      <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#dhSquircle)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#dhBg)" />
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#dhAuroraMint)" />
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#dhAuroraTeal)" />
+
+    <!-- Precision Blueprint Rings -->
+    <circle cx="512" cy="512" r="372" fill="none" stroke="#6EE7B7" stroke-opacity="0.14" stroke-width="2" />
+    <circle cx="512" cy="512" r="312" fill="none" stroke="#5EEAD4" stroke-opacity="0.16" stroke-width="2" stroke-dasharray="16 14" />
+
+    <ellipse cx="512" cy="120" rx="540" ry="280" fill="url(#dhTopSheen)" />
+    <circle cx="512" cy="512" r="245" fill="url(#dhCoreHalo)" />
+
+    <!-- Sculpted DevHub "< * >" Engineering Emblem -->
+    <g filter="url(#dhShadow)">
+      <!-- Angled Engineering Orbit -->
+      <ellipse cx="512" cy="512" rx="316" ry="152" transform="rotate(28 512 512)"
+        fill="none" stroke="#6EE7B7" stroke-opacity="0.30" stroke-width="10" />
+
+      <!-- Left Code Chevron "<" -->
+      <path d="M 386 300
+               L 196 476
+               Q 166 512 196 548
+               L 386 724
+               Q 416 748 442 720
+               Q 466 694 438 666
+               L 278 512
+               L 438 358
+               Q 466 330 442 304
+               Q 416 276 386 300 Z"
+            fill="url(#dhBracketLeft)" />
+
+      <!-- Right Code Chevron ">" -->
+      <path d="M 638 300
+               L 828 476
+               Q 858 512 828 548
+               L 638 724
+               Q 608 748 582 720
+               Q 558 694 586 666
+               L 746 512
+               L 586 358
+               Q 558 330 582 304
+               Q 608 276 638 300 Z"
+            fill="url(#dhBracketRight)" />
+
+      <!-- Orbiting Nodes -->
+      <circle cx="242" cy="364" r="22" fill="#34D399" stroke="#FFFFFF" stroke-width="6" />
+      <circle cx="782" cy="660" r="22" fill="#2DD4BF" stroke="#FFFFFF" stroke-width="6" />
+    </g>
+
+    <!-- Central AI Forge Core Spark -->
+    <g filter="url(#dhGlow)">
+      <path d="M 512 396
+               Q 526 492 628 512
+               Q 526 532 512 628
+               Q 498 532 396 512
+               Q 498 492 512 396 Z"
+            fill="url(#dhCoreStar)" />
+      <circle cx="512" cy="512" r="20" fill="#FFFFFF" />
+    </g>
+
+    <!-- Inner Glass Rim -->
+    <rect x="6" y="6" width="1012" height="1012" rx="222" ry="222"
+          fill="none" stroke="url(#dhRim)" stroke-width="10" />
+  </g>
+</svg>

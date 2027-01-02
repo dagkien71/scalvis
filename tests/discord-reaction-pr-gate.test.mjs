@@ -464,3 +464,118 @@ test('POST /api/tasks and PATCH /api/tasks/:id preserve multiple images (screens
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
+
+test('Manual done approval unlocks PR gate and is preserved during Discord reaction sync', async () => {
+  const { checkEnsurePrGate } = await import('../workflow-guards.mjs')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-manual-approve-'))
+  const msgId = '1590000000000000501'
+  const headless = {
+    watchDiscord: (spec) => ({ key: spec.key, state: 'live', url: spec.url }),
+    unwatchDiscord: () => {},
+    stopAllDiscordWatches: () => {},
+    listDiscordWatches: () => [{ key: 'dev3', state: 'live', url: 'https://discord.com/channels/100/200' }],
+    getDiscordWatch: () => ({
+      key: 'dev3',
+      state: 'live',
+      messages: [{ id: msgId, reactions: [{ emoji: '😇', count: 1 }] }]
+    })
+  }
+  const started = await startServer({ port: 0, userDataDir: path.join(root, 'userdata'), headless })
+  try {
+    const page = await (await fetch(`${started.url}/`)).text()
+    const token = page.match(/name="scalvis-token" content="([^"]+)"/)?.[1]
+    const req = async (m, p, body) => {
+      const r = await fetch(`${started.url}${p}`, {
+        method: m,
+        headers: { 'X-Scalvis-Token': token, 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {})
+      })
+      return { status: r.status, json: await r.json() }
+    }
+
+    const created = await req('POST', '/api/tasks', {
+      title: '[FEAT-404] Channel without Discord ✅ reactions',
+      featureCode: 'FEAT-404',
+      branchName: 'feat/feat-404',
+      status: 'testing',
+      discordUrl: `https://discord.com/channels/100/200/${msgId}`
+    })
+    assert.equal(created.status, 200)
+    const taskId = created.json.task.id
+
+    // Before manual approval, PR gate blocks FEAT-404
+    const preGate = checkEnsurePrGate({
+      branch: 'feat/feat-404',
+      featureCode: 'FEAT-404',
+      tasks: [created.json.task]
+    })
+    assert.equal(preGate.ok, false)
+    assert.equal(preGate.reason, 'missing_tester_approval')
+
+    // Owner manually approves Done
+    const approved = await req('PATCH', `/api/tasks/${taskId}`, {
+      status: 'done',
+      progress: 100,
+      testerApproved: true,
+      testerStatus: 'approved',
+      manualApproved: true,
+      testerNotes: 'Chủ repo tự duyệt Done (bỏ qua icon Discord)',
+      manual: true
+    })
+    assert.equal(approved.status, 200)
+    assert.equal(approved.json.task.status, 'done')
+    assert.equal(approved.json.task.progress, 100)
+    assert.equal(approved.json.task.testerApproved, true)
+    assert.equal(approved.json.task.testerStatus, 'approved')
+    assert.equal(approved.json.task.manualApproved, true)
+
+    // PR gate still blocks until staging is deployed & verified
+    const preStageGate = checkEnsurePrGate({
+      branch: 'feat/feat-404',
+      featureCode: 'FEAT-404',
+      tasks: [approved.json.task]
+    })
+    assert.equal(preStageGate.ok, false)
+    assert.equal(preStageGate.reason, 'missing_staging_verification')
+
+    const staged = await req('PATCH', `/api/tasks/${taskId}`, {
+      stagingVerified: true,
+      manual: true
+    })
+    assert.equal(staged.status, 200)
+    assert.equal(staged.json.task.stagingVerified, true)
+
+    // PR gate now passes
+    const postGate = checkEnsurePrGate({
+      branch: 'feat/feat-404',
+      featureCode: 'FEAT-404',
+      tasks: [staged.json.task]
+    })
+    assert.equal(postGate.ok, true)
+
+    // Syncing reactions (message only has 😇, no ✅) must preserve manual approval
+    const synced = await req('POST', '/api/tasks/sync-discord-reactions', { taskIds: [taskId] })
+    assert.equal(synced.status, 200)
+    assert.equal(synced.json.ok, true)
+    const afterSync = (await req('GET', `/api/tasks/${taskId}`)).json.task
+    assert.equal(afterSync.testerApproved, true)
+    assert.equal(afterSync.testerStatus, 'approved')
+    assert.equal(afterSync.manualApproved, true)
+    assert.equal(afterSync.stagingVerified, true)
+    assert.equal(afterSync.status, 'done')
+
+    // Undoing manual approval clears manualApproved
+    const undone = await req('PATCH', `/api/tasks/${taskId}`, {
+      testerApproved: false,
+      testerStatus: 'waiting',
+      testerNotes: '',
+      manual: true
+    })
+    assert.equal(undone.status, 200)
+    assert.equal(undone.json.task.testerApproved, false)
+    assert.equal(undone.json.task.manualApproved, false)
+  } finally {
+    started.server?.close()
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 })
+  }
+})

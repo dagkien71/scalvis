@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="dhsBg" x1="12%" y1="4%" x2="88%" y2="96%">
+      <stop offset="0%" stop-color="#059669" />
+      <stop offset="60%" stop-color="#065F46" />
+      <stop offset="100%" stop-color="#022C22" />
+    </linearGradient>
+    <clipPath id="dhsClip">
+      <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#dhsClip)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#dhsBg)" />
+    <path d="M 382 262 L 154 512 L 382 762" fill="none" stroke="#FFFFFF" stroke-width="92" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 642 262 L 870 512 L 642 762" fill="none" stroke="#6EE7B7" stroke-width="92" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 512 370 Q 530 490 654 512 Q 530 534 512 654 Q 494 534 370 512 Q 494 490 512 370 Z" fill="#FFFFFF" />
+  </g>
+</svg>

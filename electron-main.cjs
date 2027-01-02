@@ -8,6 +8,24 @@ const headless = require('./electron-headless.cjs')
 
 process.env.SCALVIS_EMBEDDED = '1'
 
+const customUserDataArg = process.argv.find((a) => a.startsWith('--user-data-dir='))
+const CUSTOM_USER_DATA_DIR = String(
+  process.env.SCALVIS_USER_DATA_DIR ||
+  (customUserDataArg ? customUserDataArg.slice('--user-data-dir='.length) : '')
+).trim()
+if (CUSTOM_USER_DATA_DIR) {
+  const resolvedUserData = path.resolve(CUSTOM_USER_DATA_DIR)
+  fs.mkdirSync(resolvedUserData, { recursive: true })
+  app.setPath('userData', resolvedUserData)
+}
+const INSTANCE_NAME = String(process.env.SCALVIS_INSTANCE_NAME || '').trim()
+const IS_ISOLATED_INSTANCE = process.env.SCALVIS_ISOLATED_INSTANCE === '1' || Boolean(CUSTOM_USER_DATA_DIR)
+const IS_DEVHUB_FLAVOR = IS_ISOLATED_INSTANCE || process.env.SCALVIS_WORKSPACE_TYPE === 'self'
+const INSTANCE_TITLE = INSTANCE_NAME ? `SCALVIS · ${INSTANCE_NAME}` : 'SCALVIS'
+if (IS_ISOLATED_INSTANCE && process.platform === 'win32') {
+  try { app.setAppUserModelId(process.env.SCALVIS_APP_ID || 'com.scalably.scalvis.devhub') } catch { }
+}
+
 // Keep the 24/7 host alive on transient async errors instead of silently crashing.
 process.on('uncaughtException', (err) => {
   try { console.error('[SCALVIS uncaughtException]', err?.stack || err) } catch { }
@@ -25,20 +43,18 @@ let shuttingDown = false
 let isQuitting = false
 let shownTrayTip = false
 let psbId = null
-let alwaysOnState = {
-  closeToTray: true,
-  autoStart: true,
-  preventSleep: true,
-  watchdog: true
-}
+let alwaysOnState = IS_ISOLATED_INSTANCE
+  ? { closeToTray: false, autoStart: false, preventSleep: false, watchdog: false }
+  : { closeToTray: true, autoStart: true, preventSleep: true, watchdog: true }
 
 function normalizeAlwaysOn(raw) {
   const o = raw && typeof raw === 'object' ? raw : {}
+  const def = !IS_ISOLATED_INSTANCE
   return {
-    closeToTray: o.closeToTray !== false,
-    autoStart: o.autoStart !== false,
-    preventSleep: o.preventSleep !== false,
-    watchdog: o.watchdog !== false
+    closeToTray: o.closeToTray !== undefined ? Boolean(o.closeToTray) : def,
+    autoStart: o.autoStart !== undefined ? Boolean(o.autoStart) : def,
+    preventSleep: o.preventSleep !== undefined ? Boolean(o.preventSleep) : def,
+    watchdog: o.watchdog !== undefined ? Boolean(o.watchdog) : def
   }
 }
 
@@ -114,7 +130,7 @@ function queryAcTimeoutMinutes(subgroupAlias, settingAlias, cb) {
 }
 
 function syncWindowsSleepSetting(enabled) {
-  if (process.platform !== 'win32') return
+  if (process.platform !== 'win32' || IS_ISOLATED_INSTANCE) return
   const backupFile = powerCfgBackupPath()
   try {
     if (enabled) {
@@ -155,7 +171,7 @@ function syncWindowsSleepSetting(enabled) {
 }
 
 function syncLoginItem(enabled) {
-  if (!app.isPackaged) return
+  if (!app.isPackaged || IS_ISOLATED_INSTANCE) return
   try {
     app.setLoginItemSettings({
       openAtLogin: Boolean(enabled),
@@ -171,7 +187,7 @@ function watchdogVbsPath() {
 }
 
 function syncWatchdogTask(enabled) {
-  if (process.platform !== 'win32' || !app.isPackaged) return
+  if (process.platform !== 'win32' || !app.isPackaged || IS_ISOLATED_INSTANCE) return
   const taskName = 'SCALVIS-24x7-Watchdog'
   const exeName = path.basename(process.execPath)
   try {
@@ -278,12 +294,15 @@ function refreshTrayMenu() {
 
 function createTray() {
   if (tray) return tray
-  const winIco = path.join(__dirname, 'assets', 'scalably-hub.ico')
-  const pngIco = path.join(__dirname, 'public', 'icons', 'icon-32.png')
+  const devWinIco = path.join(__dirname, 'assets', 'devhub.ico')
+  const devPngIco = path.join(__dirname, 'public', 'icons', 'devhub-32.png')
+  const winIco = IS_DEVHUB_FLAVOR && fs.existsSync(devWinIco) ? devWinIco : path.join(__dirname, 'assets', 'scalably-hub.ico')
+  const pngIco = IS_DEVHUB_FLAVOR && fs.existsSync(devPngIco) ? devPngIco : path.join(__dirname, 'public', 'icons', 'icon-32.png')
   let img = nativeImage.createFromPath(process.platform === 'win32' && fs.existsSync(winIco) ? winIco : pngIco)
   if (process.platform === 'darwin' && !img.isEmpty()) img = img.resize({ width: 18, height: 18 })
   tray = new Tray(img)
-  tray.setToolTip('SCALVIS · Đang chạy nền 24/7 (Desktop + Mobile /m)')
+  const portLabel = process.env.HUB_PORT || '4888'
+  tray.setToolTip(`${INSTANCE_TITLE} · Port ${portLabel} (Desktop + Mobile /m)`)
   tray.on('click', () => showMainWindow())
   tray.on('double-click', () => showMainWindow())
   refreshTrayMenu()
@@ -303,7 +322,11 @@ if (!gotLock) {
     isQuitting = true
   })
 
-  const iconPng = () => nativeImage.createFromPath(path.join(__dirname, 'public', 'icons', 'icon-256.png'))
+  const iconPng = () => {
+    const devPng = path.join(__dirname, 'public', 'icons', 'devhub-256.png')
+    const stdPng = path.join(__dirname, 'public', 'icons', 'icon-256.png')
+    return nativeImage.createFromPath(IS_DEVHUB_FLAVOR && fs.existsSync(devPng) ? devPng : stdPng)
+  }
 
   async function createMainWindow(forceShow = false) {
     const startHidden = !forceShow && (process.argv.includes('--hidden') || process.argv.includes('--tray'))
@@ -313,7 +336,7 @@ if (!gotLock) {
       minWidth: 380,
       minHeight: 560,
       show: !startHidden,
-      title: 'SCALVIS',
+      title: INSTANCE_TITLE,
       backgroundColor: '#F2F7FF',
       autoHideMenuBar: true,
       icon: iconPng(),
@@ -507,6 +530,7 @@ if (!gotLock) {
         captureDiscordMessage: headless.captureDiscordMessage,
         readMd: headless.readMd,
         captureFigma: headless.captureFigma,
+        captureFigmaBatch: headless.captureFigmaBatch,
         searchFigma: headless.searchFigma,
         checkLocalhost: headless.checkLocalhost,
         checkAccounts: headless.checkAccounts,
@@ -528,14 +552,16 @@ if (!gotLock) {
       updateApp: installUpdate
     })
 
-    headless.startDiscordKeepAlive(6)
+    if (!IS_ISOLATED_INSTANCE) {
+      headless.startDiscordKeepAlive(6)
+    }
 
     httpServer = started.server
     localBaseUrl = started.url
 
     createTray()
     applyAlwaysOnSettings(alwaysOnState)
-    await createMainWindow()
+    await createMainWindow(IS_ISOLATED_INSTANCE)
   })
 
   app.on('window-all-closed', () => {

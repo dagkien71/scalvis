@@ -114,7 +114,9 @@ export function createCodexTranslator() {
       out.push({ event: 'result', conversation_id: sessionId, result: { status: 'ERROR', response: allText, error: ev.error?.message || 'Codex turn failed' } })
       finished = true
     } else if (ev.type === 'turn.completed') {
-      out.push({ event: 'result', conversation_id: sessionId, result: { status: 'SUCCESS', response: allText, usage: { total_tokens: Number(ev.usage?.input_tokens || 0) + Number(ev.usage?.output_tokens || 0), thinking_tokens: 0 } } })
+      const inTok = Number(ev.usage?.input_tokens || 0)
+      const outTok = Number(ev.usage?.output_tokens || 0)
+      out.push({ event: 'result', conversation_id: sessionId, result: { status: 'SUCCESS', response: allText, usage: { input_tokens: inTok, output_tokens: outTok, total_tokens: inTok + outTok, thinking_tokens: 0 } } })
       finished = true
     }
     return out
@@ -357,6 +359,8 @@ export function createCursorTranslator() {
           error: ev.is_error ? String(ev.result || ev.error || 'Cursor Agent error') : undefined,
           duration_seconds: ev.duration_ms ? ev.duration_ms / 1000 : undefined,
           usage: {
+            input_tokens: (u.inputTokens || 0) + (u.cacheReadTokens || 0) + (u.cacheWriteTokens || 0),
+            output_tokens: u.outputTokens || 0,
             total_tokens: (u.inputTokens || 0) + (u.outputTokens || 0) + (u.cacheReadTokens || 0) + (u.cacheWriteTokens || 0),
             thinking_tokens: u.reasoningTokens || 0
           }
@@ -597,6 +601,8 @@ export function createOpencodeTranslator() {
         error: failed ? (errorText || `OpenCode exited with code ${code}`) : undefined,
         duration_seconds: (Date.now() - startedAt) / 1000,
         usage: {
+          input_tokens: tokens.input + tokens.cacheRead + tokens.cacheWrite,
+          output_tokens: tokens.output,
           total_tokens: total,
           thinking_tokens: tokens.reasoning
         }

@@ -30,7 +30,15 @@ export function isAuthorizedTesterReaction(ev, config) {
   return false
 }
 
-export function checkEnsurePrGate({ branch, featureCode = '', tasks = [], normalizeFeatureCodeFn = (s) => String(s || '').trim().toUpperCase(), force = false } = {}) {
+export function checkEnsurePrGate({
+  branch,
+  featureCode = '',
+  tasks = [],
+  normalizeFeatureCodeFn = (s) => String(s || '').trim().toUpperCase(),
+  force = false,
+  requireTesterApproval = true,
+  requireStagingVerification = true
+} = {}) {
   if (force) return { ok: true, bypassed: true }
   const fc = normalizeFeatureCodeFn(featureCode)
   const br = String(branch || '').trim()
@@ -53,14 +61,40 @@ export function checkEnsurePrGate({ branch, featureCode = '', tasks = [], normal
     }
   }
 
-  const unapproved = matching.filter((t) => !t.testerApproved || t.status !== 'done')
-  if (unapproved.length) {
-    const codes = unapproved.map((t) => t.code || t.id)
-    return {
-      ok: false,
-      reason: 'missing_tester_approval',
-      blockedCodes: codes,
-      error: `Từ chối tạo PR: chỉ giao diện hoặc API không đủ — còn task trên nhánh "${br}" chưa Done & chưa được tester thả ✅ (${codes.join(', ')}).`
+  if (requireTesterApproval) {
+    const unapproved = matching.filter((t) => !t.testerApproved || t.status !== 'done')
+    if (unapproved.length) {
+      const codes = unapproved.map((t) => t.code || t.id)
+      return {
+        ok: false,
+        reason: 'missing_tester_approval',
+        blockedCodes: codes,
+        error: `Từ chối tạo PR: chỉ giao diện hoặc API không đủ — còn task trên nhánh "${br}" chưa Done & chưa được tester thả ✅ (${codes.join(', ')}).`
+      }
+    }
+  } else {
+    const notQaPassed = matching.filter((t) => t.qaVerdict !== 'pass' && t.status !== 'done')
+    if (notQaPassed.length) {
+      const codes = notQaPassed.map((t) => t.code || t.id)
+      return {
+        ok: false,
+        reason: 'missing_qa_pass',
+        blockedCodes: codes,
+        error: `Từ chối tạo PR: còn task trên nhánh "${br}" chưa QA PASS (${codes.join(', ')}).`
+      }
+    }
+  }
+
+  if (requireStagingVerification) {
+    const notStaged = matching.filter((t) => !(t.stagingVerified === true || t.status === 'staging_verified'))
+    if (notStaged.length) {
+      const codes = notStaged.map((t) => t.code || t.id)
+      return {
+        ok: false,
+        reason: 'missing_staging_verification',
+        blockedCodes: codes,
+        error: `Từ chối tạo PR: còn task chưa được deploy & xác minh trên Staging (${codes.join(', ')}). Chỉ tạo PR sau khi lên Staging thành công.`
+      }
     }
   }
 

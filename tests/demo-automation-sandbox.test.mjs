@@ -1248,4 +1248,107 @@ test('One-Shot Auto-Ship Pipeline: ships to develop without opening PR to main u
   }
 })
 
+test('One-Shot Auto-Ship Pipeline: createPr=true only opens PR after staging verified (never on deploy timeout / staging failure)', async () => {
+  const prepareTask = async (sb, code) => {
+    fs.writeFileSync(path.join(sb.repoDir, 'src', `${code}.cjs`), 'module.exports = { ok: true }\n')
+    git(sb.repoDir, ['add', `src/${code}.cjs`])
+    git(sb.repoDir, ['commit', '-m', `feat(${code}): ship me`])
+    return fetch(`${sb.scalvisUrl}/api/tasks`, {
+      method: 'POST',
+      headers: sb.headers,
+      body: JSON.stringify({
+        code,
+        title: `Staging gate ${code}`,
+        featureCode: code,
+        branchName: 'feat/demo-001',
+        status: 'testing',
+        qaVerdict: 'pass',
+        testPath: `/${code.toLowerCase()}`
+      })
+    }).then((r) => r.json())
+  }
+
+  // 1) Staging deploy never flips buildId -> timeout, MUST NOT create PR
+  const sbTimeout = await createIsolatedDemoSandbox({ flipBuildOnWebhook: false })
+  try {
+    const t = await prepareTask(sbTimeout, 'GATE-TIMEOUT')
+    const res = await fetch(`${sbTimeout.scalvisUrl}/api/ops/auto-ship-pipeline`, {
+      method: 'POST',
+      headers: sbTimeout.headers,
+      body: JSON.stringify({
+        branch: 'feat/demo-001',
+        taskIds: [t.task.id],
+        createPr: true,
+        stagingBaseUrl: sbTimeout.mockBaseUrl,
+        pollIntervalMs: 50,
+        maxWaitMs: 3000,
+        forceQuietHours: true
+      })
+    })
+    assert.equal(res.status, 504)
+    const json = await res.json()
+    assert.equal(json.stage, 'deploy-wait')
+    assert.equal(json.prCreated, false)
+    assert.equal(sbTimeout.openPrs.length, 0, 'Must not open PR before staging deploys')
+  } finally {
+    await sbTimeout.cleanup()
+  }
+
+  // 2) New build deploys but staging verification fails -> MUST NOT create PR
+  const sbVerifyFail = await createIsolatedDemoSandbox({
+    onCheckLocalhost: async (url) => ({ ok: false, url, error: 'Staging 500' })
+  })
+  try {
+    const t = await prepareTask(sbVerifyFail, 'GATE-VERIFY')
+    const res = await fetch(`${sbVerifyFail.scalvisUrl}/api/ops/auto-ship-pipeline`, {
+      method: 'POST',
+      headers: sbVerifyFail.headers,
+      body: JSON.stringify({
+        branch: 'feat/demo-001',
+        taskIds: [t.task.id],
+        createPr: true,
+        stagingBaseUrl: sbVerifyFail.mockBaseUrl,
+        pollIntervalMs: 50,
+        maxWaitMs: 4000,
+        forceQuietHours: true
+      })
+    })
+    assert.equal(res.status, 409)
+    const json = await res.json()
+    assert.equal(json.stage, 'staging-verify')
+    assert.equal(json.prCreated, false)
+    assert.equal(sbVerifyFail.openPrs.length, 0, 'Must not open PR when staging verification fails')
+  } finally {
+    await sbVerifyFail.cleanup()
+  }
+
+  // 3) Staging deployed & verified -> PR is created now (not earlier)
+  const sbOk = await createIsolatedDemoSandbox()
+  try {
+    const t = await prepareTask(sbOk, 'GATE-OK')
+    const res = await fetch(`${sbOk.scalvisUrl}/api/ops/auto-ship-pipeline`, {
+      method: 'POST',
+      headers: sbOk.headers,
+      body: JSON.stringify({
+        branch: 'feat/demo-001',
+        taskIds: [t.task.id],
+        createPr: true,
+        stagingBaseUrl: sbOk.mockBaseUrl,
+        pollIntervalMs: 50,
+        maxWaitMs: 4000,
+        forceQuietHours: true
+      })
+    })
+    assert.equal(res.status, 200)
+    const json = await res.json()
+    assert.equal(json.ok, true)
+    assert.equal(json.prCreated, true)
+    assert.equal(sbOk.openPrs.length, 1, 'PR must be created once staging is verified')
+    const task = await fetch(`${sbOk.scalvisUrl}/api/tasks/${t.task.id}`, { headers: sbOk.headers }).then((r) => r.json())
+    assert.equal(task.task.stagingVerified, true)
+  } finally {
+    await sbOk.cleanup()
+  }
+})
+
 

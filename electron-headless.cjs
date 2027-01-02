@@ -237,7 +237,9 @@ function normalizeFigmaComparableUrl(rawUrl) {
   }
 }
 
-async function fetchFigmaWithRetry(fetchImpl, targetUrl, headers, sleepImpl = sleep, maxRetries = 2) {
+let figmaApiBlockedUntil = 0
+
+async function fetchFigmaWithRetry(fetchImpl, targetUrl, headers, sleepImpl = sleep, maxRetries = 2, trackCooldown = false) {
   let lastErr = null
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -245,9 +247,16 @@ async function fetchFigmaWithRetry(fetchImpl, targetUrl, headers, sleepImpl = sl
         ? { headers, signal: AbortSignal.timeout(45000) }
         : { headers }
       const res = await fetchImpl(targetUrl, opts)
+      if (res.status === 429 && trackCooldown) {
+        const ra = Number(res.headers?.get?.('retry-after') || 0)
+        const cooldownMs = ra > 0 ? Math.min(15 * 60 * 1000, Math.max(60 * 1000, ra * 1000)) : 90 * 1000
+        figmaApiBlockedUntil = Math.max(figmaApiBlockedUntil, Date.now() + cooldownMs)
+      }
       const retryable = res.status === 429 || (res.status >= 500 && res.status <= 504)
       if (retryable && attempt < maxRetries) {
         const ra = Number(res.headers?.get?.('retry-after') || 0)
+        // If Figma demands a long cooldown (>15s) or rate-limit tracking already engaged, return 429 immediately
+        if (res.status === 429 && (ra > 15 || trackCooldown)) return res
         const waitMs = ra > 0 ? Math.min(12000, Math.max(800, ra * 1000)) : 1200 * (attempt + 1)
         await sleepImpl(waitMs)
         continue
@@ -264,24 +273,181 @@ async function fetchFigmaWithRetry(fetchImpl, targetUrl, headers, sleepImpl = sl
   throw lastErr || new Error('Figma API request failed')
 }
 
+function extractChildScreenFrames(children, url, parsed, maxItems = 8) {
+  const out = []
+  const seen = new Set()
+  const SCREEN_TYPES = new Set(['FRAME', 'COMPONENT', 'COMPONENT_SET'])
+  const visit = (nodes, depth) => {
+    if (!Array.isArray(nodes) || depth > 2 || out.length >= maxItems) return
+    for (const c of nodes) {
+      if (!c || c.visible === false || out.length >= maxItems) continue
+      const cType = String(c.type || '')
+      const cId = String(c.id || '')
+      const cName = String(c.name || '').trim()
+      const w = Math.round(Number(c.absoluteBoundingBox?.width || 0))
+      const h = Math.round(Number(c.absoluteBoundingBox?.height || 0))
+      if (SCREEN_TYPES.has(cType) && cId && cName && w >= 200 && h >= 180 && w <= 2800 && h <= 2800) {
+        if (!seen.has(cId)) {
+          seen.add(cId)
+          out.push({
+            nodeId: cId,
+            name: cName,
+            width: w,
+            height: h,
+            url: buildFigmaNodeUrl(url, parsed, cId)
+          })
+        }
+      } else if (Array.isArray(c.children) && depth < 2) {
+        visit(c.children, depth + 1)
+      }
+    }
+  }
+  visit(children, 0)
+  return out
+}
+
+function classifyFigmaNode({ nodeType = '', width = 0, height = 0, children = [], url = '', parsed = null, skipOverview = false } = {}) {
+  const type = String(nodeType || '').trim()
+  const w = Math.round(Number(width) || 0)
+  const h = Math.round(Number(height) || 0)
+  const childFrames = extractChildScreenFrames(children, url, parsed)
+  const isCanvasOrDoc = type === 'CANVAS' || type === 'DOCUMENT'
+  const isMegaBounds = w > 3000 || h > 3000 || ((w > 2200 || h > 2200) && childFrames.length >= 2)
+  const isSectionOverview = type === 'SECTION' && (skipOverview || isMegaBounds || childFrames.length >= 2)
+  const isMegaContainer = (type === 'FRAME' || type === 'GROUP') && isMegaBounds
+  const isTooZoomedOut = Boolean(isCanvasOrDoc || isSectionOverview || isMegaContainer)
+  const isOverview = Boolean(skipOverview && isTooZoomedOut)
+  const isSubElement =
+    ['TEXT', 'VECTOR', 'LINE', 'RECTANGLE', 'ELLIPSE', 'POLYGON', 'STAR', 'BOOLEAN_OPERATION'].includes(type) ||
+    (w > 0 && h > 0 && w < 220 && h < 140)
+  return {
+    isOverview,
+    isTooZoomedOut,
+    isSubElement,
+    dimensions: (w > 0 || h > 0) ? { width: w, height: h } : null,
+    childFrames
+  }
+}
+
+function lookupFigmaIndexNode(effectiveKey, nodeId, cacheDir = '') {
+  if (!effectiveKey || !nodeId) return null
+  const index = readCachedFigmaIndex(effectiveKey, FIGMA_INDEX_TTL_MS, cacheDir)
+  if (!index) return null
+  const pageHit = (index.pages || []).find((p) => p.id === nodeId)
+  if (pageHit) {
+    return {
+      frameName: pageHit.name || '',
+      nodeType: 'CANVAS',
+      fileName: index.fileName || '',
+      pageName: pageHit.name || '',
+      sectionName: '',
+      enclosingFrameId: '',
+      enclosingFrameName: '',
+      width: 0,
+      height: 0
+    }
+  }
+  const entry = (index.entries || []).find((e) => e.nodeId === nodeId)
+  if (!entry) return null
+  return {
+    frameName: entry.name || entry.text || entry.frameName || '',
+    nodeType: entry.type || '',
+    fileName: index.fileName || '',
+    pageName: entry.pageName || '',
+    sectionName: entry.sectionName || '',
+    enclosingFrameId: entry.frameId && entry.frameId !== nodeId ? entry.frameId : '',
+    enclosingFrameName: entry.frameId && entry.frameId !== nodeId ? (entry.frameName || '') : '',
+    width: Number(entry.width || 0),
+    height: Number(entry.height || 0)
+  }
+}
+
+function buildNodeMetaPayload({ url, parsed, nodeDoc = null, fileName = '', indexHit = null, skipOverview = false }) {
+  const frameName = String(nodeDoc?.name || indexHit?.frameName || '').trim()
+  const nodeType = String(nodeDoc?.type || indexHit?.nodeType || '').trim()
+  const resolvedFile = String(fileName || indexHit?.fileName || '').trim()
+  const w = Number(nodeDoc?.absoluteBoundingBox?.width || indexHit?.width || 0)
+  const h = Number(nodeDoc?.absoluteBoundingBox?.height || indexHit?.height || 0)
+  const cls = classifyFigmaNode({
+    nodeType,
+    width: w,
+    height: h,
+    children: nodeDoc?.children || [],
+    url,
+    parsed,
+    skipOverview
+  })
+  const enclosingFrameId = indexHit?.enclosingFrameId || ''
+  const enclosingFrameName = indexHit?.enclosingFrameName || ''
+  const suggestedUrl = cls.isSubElement && enclosingFrameId
+    ? buildFigmaNodeUrl(url, parsed, enclosingFrameId)
+    : (cls.childFrames.length === 1 ? cls.childFrames[0].url : '')
+  return {
+    frameName,
+    nodeType,
+    fileName: resolvedFile,
+    ...(indexHit?.pageName ? { pageName: indexHit.pageName } : {}),
+    ...(enclosingFrameId ? { enclosingFrameId } : {}),
+    ...(enclosingFrameName ? { enclosingFrameName } : {}),
+    ...(suggestedUrl ? { suggestedUrl } : {}),
+    ...(cls.dimensions ? { dimensions: cls.dimensions } : {}),
+    ...(cls.childFrames.length ? { childFrames: cls.childFrames } : {}),
+    ...(cls.isSubElement ? { isSubElement: true } : {}),
+    ...(cls.isTooZoomedOut ? { isTooZoomedOut: true } : {}),
+    isOverview: cls.isOverview
+  }
+}
+
 async function captureFigmaViaApi({ url, outPath = '', skipOverview = false }, deps = {}) {
   const fetchImpl = deps.fetch || fetch
+  const trackCooldown = !deps.fetch
   const sleepImpl = deps.sleep || sleep
+  const cacheDir = deps.cacheDir || ''
   const sec = deps.token ? { token: deps.token } : readVaultSecret('figma')
   if (!sec?.token) return null
   const parsed = parseFigmaUrl(url)
   if (!parsed?.effectiveKey || !parsed?.nodeId) return null
+  const indexHit = lookupFigmaIndexNode(parsed.effectiveKey, parsed.nodeId, cacheDir)
+  if (trackCooldown && Date.now() < figmaApiBlockedUntil) {
+    const cachedOnly = indexHit
+      ? buildNodeMetaPayload({ url, parsed, indexHit, skipOverview })
+      : null
+    const { isOverview: cachedOv, ...cleanCached } = cachedOnly || {}
+    if (cachedOv) {
+      return {
+        ok: false,
+        via: 'figma-cache',
+        isOverview: true,
+        needsLogin: false,
+        ...cleanCached,
+        nodeId: parsed.nodeId,
+        fileKey: parsed.fileKey,
+        branchKey: parsed.branchKey,
+        apiStatus: 429,
+        error: `Figma node ${parsed.nodeId} (${cleanCached.frameName || cleanCached.nodeType || 'overview'}) is an overview/oversized container.`
+      }
+    }
+    return {
+      ok: false,
+      apiStatus: 429,
+      error: 'Figma API HTTP 429 (cooldown active)',
+      ...cleanCached,
+      nodeId: parsed.nodeId,
+      fileKey: parsed.fileKey,
+      branchKey: parsed.branchKey
+    }
+  }
   try {
     const keyEnc = encodeURIComponent(parsed.effectiveKey)
     const nodeEnc = encodeURIComponent(parsed.nodeId)
-    const nodesApiUrl = `https://api.figma.com/v1/files/${keyEnc}/nodes?ids=${nodeEnc}&depth=1`
+    const nodesApiUrl = `https://api.figma.com/v1/files/${keyEnc}/nodes?ids=${nodeEnc}&depth=2`
     const headers = { 'X-Figma-Token': sec.token }
 
     // Fetch lightweight node metadata first so overviews skip render & we avoid simultaneous API burst
     let nodeInfo = null
     let nodesStatus = 0
     try {
-      const nodesRes = await fetchFigmaWithRetry(fetchImpl, nodesApiUrl, headers, sleepImpl, 2)
+      const nodesRes = await fetchFigmaWithRetry(fetchImpl, nodesApiUrl, headers, sleepImpl, 2, trackCooldown)
       nodesStatus = nodesRes.status
       if (nodesRes.status === 401 || nodesRes.status === 403 || nodesRes.status === 404) {
         return { ok: false, apiStatus: nodesRes.status, error: `Figma API HTTP ${nodesRes.status}` }
@@ -291,23 +457,40 @@ async function captureFigmaViaApi({ url, outPath = '', skipOverview = false }, d
 
     const nodeEntry = nodeInfo?.nodes?.[parsed.nodeId] || Object.values(nodeInfo?.nodes || {})[0] || null
     const nodeDoc = nodeEntry?.document || null
-    const frameName = String(nodeDoc?.name || '').trim()
-    const nodeType = String(nodeDoc?.type || '').trim()
-    const fileName = String(nodeInfo?.name || '').trim()
+    const metaPayload = buildNodeMetaPayload({
+      url,
+      parsed,
+      nodeDoc,
+      fileName: nodeInfo?.name || '',
+      indexHit,
+      skipOverview
+    })
+    const { isOverview, ...cleanMeta } = metaPayload
 
-    if (skipOverview && (nodeType === 'CANVAS' || nodeType === 'DOCUMENT')) {
+    if (isOverview) {
+      const dimTxt = cleanMeta.dimensions ? `, ${cleanMeta.dimensions.width}×${cleanMeta.dimensions.height}px` : ''
       return {
         ok: false,
         via: 'figma-api',
         isOverview: true,
         needsLogin: false,
-        frameName,
-        fileName,
-        nodeType,
+        ...cleanMeta,
         nodeId: parsed.nodeId,
         fileKey: parsed.fileKey,
         branchKey: parsed.branchKey,
-        error: `Figma node ${parsed.nodeId} (${frameName || nodeType}) is a full ${nodeType} overview rather than a specific screen/frame.`
+        error: `Figma node ${parsed.nodeId} (${cleanMeta.frameName || cleanMeta.nodeType}${dimTxt}) is an overview/oversized container rather than a single screen frame.`
+      }
+    }
+
+    if (trackCooldown && Date.now() < figmaApiBlockedUntil) {
+      return {
+        ok: false,
+        apiStatus: 429,
+        error: 'Figma API HTTP 429 (cooldown active)',
+        ...cleanMeta,
+        nodeId: parsed.nodeId,
+        fileKey: parsed.fileKey,
+        branchKey: parsed.branchKey
       }
     }
 
@@ -322,11 +505,12 @@ async function captureFigmaViaApi({ url, outPath = '', skipOverview = false }, d
       usedScale = scale
       const imgApiUrl = `https://api.figma.com/v1/images/${keyEnc}?ids=${nodeEnc}&format=png&scale=${scale}`
       try {
-        metaRes = await fetchFigmaWithRetry(fetchImpl, imgApiUrl, headers, sleepImpl, 2)
+        metaRes = await fetchFigmaWithRetry(fetchImpl, imgApiUrl, headers, sleepImpl, 2, trackCooldown)
         lastStatus = metaRes.status
         if (!metaRes.ok) {
           lastError = `Figma API HTTP ${metaRes.status} (scale=${scale})`
-          if (metaRes.status === 401 || metaRes.status === 403 || metaRes.status === 404) break
+          // Never hammer scale=1 after auth/not-found or 429 rate-limit!
+          if (metaRes.status === 401 || metaRes.status === 403 || metaRes.status === 404 || metaRes.status === 429) break
           continue
         }
         meta = await metaRes.json().catch(() => null)
@@ -339,11 +523,27 @@ async function captureFigmaViaApi({ url, outPath = '', skipOverview = false }, d
     }
 
     if (!imageUrl) {
-      return { ok: false, apiStatus: lastStatus || undefined, error: lastError || 'Figma API render failed' }
+      return {
+        ok: false,
+        apiStatus: lastStatus || undefined,
+        error: lastError || 'Figma API render failed',
+        ...cleanMeta,
+        nodeId: parsed.nodeId,
+        fileKey: parsed.fileKey,
+        branchKey: parsed.branchKey
+      }
     }
     const imgRes = await fetchFigmaWithRetry(fetchImpl, imageUrl, {}, sleepImpl, 1)
     if (!imgRes.ok) {
-      return { ok: false, apiStatus: imgRes.status, error: `Figma CDN download HTTP ${imgRes.status}` }
+      return {
+        ok: false,
+        apiStatus: imgRes.status,
+        error: `Figma CDN download HTTP ${imgRes.status}`,
+        ...cleanMeta,
+        nodeId: parsed.nodeId,
+        fileKey: parsed.fileKey,
+        branchKey: parsed.branchKey
+      }
     }
     const buf = Buffer.from(await imgRes.arrayBuffer())
     if (outPath) {
@@ -356,22 +556,277 @@ async function captureFigmaViaApi({ url, outPath = '', skipOverview = false }, d
       via: 'figma-api',
       scale: usedScale,
       needsLogin: false,
-      title: frameName ? `${frameName} (${parsed.nodeId})` : `Figma (${parsed.nodeId})`,
-      frameName,
-      fileName,
-      nodeType,
+      title: cleanMeta.frameName ? `${cleanMeta.frameName} (${parsed.nodeId})` : `Figma (${parsed.nodeId})`,
+      ...cleanMeta,
       nodeId: parsed.nodeId,
       fileKey: parsed.fileKey,
       branchKey: parsed.branchKey,
       effectiveKey: parsed.effectiveKey,
       url,
-      anchor: `${frameName || `Figma API ${usedScale}x`} (${parsed.nodeId})`,
+      anchor: `${cleanMeta.frameName || `Figma API ${usedScale}x`} (${parsed.nodeId})`,
       outPath,
       byteLength: buf.length
     }
   } catch (err) {
     return { ok: false, error: String(err?.message || err) }
   }
+}
+
+async function captureFigmaBatch(items = [], deps = {}) {
+  const fetchImpl = deps.fetch || fetch
+  const trackCooldown = !deps.fetch
+  const sleepImpl = deps.sleep || sleep
+  const cacheDir = deps.cacheDir || ''
+  const headlessFallback = deps.captureFigma || captureFigma
+  const sec = deps.token ? { token: deps.token } : readVaultSecret('figma')
+  const list = Array.isArray(items) ? items : []
+  const results = new Array(list.length).fill(null)
+  const byFile = new Map()
+
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i] || {}
+    const parsed = parseFigmaUrl(it.url)
+    if (!parsed?.effectiveKey || !parsed?.nodeId || !sec?.token) continue
+    if (!byFile.has(parsed.effectiveKey)) byFile.set(parsed.effectiveKey, [])
+    byFile.get(parsed.effectiveKey).push({ idx: i, item: it, parsed })
+  }
+
+  for (const [effectiveKey, group] of byFile.entries()) {
+    const keyEnc = encodeURIComponent(effectiveKey)
+    const headers = { 'X-Figma-Token': sec.token }
+    const uniqueNodeIds = [...new Set(group.map((g) => g.parsed.nodeId))]
+    const nodeDocs = new Map()
+    let fileName = ''
+    let nodesStatus = 0
+    let rateLimited = trackCooldown && Date.now() < figmaApiBlockedUntil
+
+    // Batch /nodes?ids=... in chunks of 20 (1 API call per Figma file)
+    if (!rateLimited) {
+      for (let c = 0; c < uniqueNodeIds.length; c += 20) {
+        const chunk = uniqueNodeIds.slice(c, c + 20)
+        const idsEnc = encodeURIComponent(chunk.join(','))
+        const nodesApiUrl = `https://api.figma.com/v1/files/${keyEnc}/nodes?ids=${idsEnc}&depth=2`
+        try {
+          const res = await fetchFigmaWithRetry(fetchImpl, nodesApiUrl, headers, sleepImpl, 1, trackCooldown)
+          nodesStatus = res.status
+          if (res.status === 429) {
+            rateLimited = true
+            break
+          }
+          if (res.ok) {
+            const json = await res.json().catch(() => null)
+            if (json?.name) fileName = String(json.name).trim()
+            for (const [nid, entry] of Object.entries(json?.nodes || {})) {
+              if (entry?.document) nodeDocs.set(nid, entry.document)
+            }
+          }
+        } catch {}
+      }
+    } else {
+      nodesStatus = 429
+    }
+
+    const renderCandidates = []
+    for (const entry of group) {
+      const { idx, item, parsed } = entry
+      const nodeDoc = nodeDocs.get(parsed.nodeId) || null
+      const indexHit = lookupFigmaIndexNode(effectiveKey, parsed.nodeId, cacheDir)
+      const metaPayload = buildNodeMetaPayload({
+        url: item.url,
+        parsed,
+        nodeDoc,
+        fileName,
+        indexHit,
+        skipOverview: Boolean(item.skipOverview)
+      })
+      entry.metaPayload = metaPayload
+      const { isOverview, ...cleanMeta } = metaPayload
+      if (isOverview) {
+        // If autoResolve is on and API returned childFrames matching item's searchQueries, promote that exact child screen frame
+        const queries = Array.isArray(item.searchQueries) ? item.searchQueries.map((q) => String(q || '').trim().toLowerCase()).filter(Boolean) : []
+        const matchedChild = (item.autoResolve && queries.length && Array.isArray(cleanMeta.childFrames))
+          ? cleanMeta.childFrames.find((cf) => {
+            const nm = String(cf.name || '').toLowerCase()
+            return queries.some((q) => nm.includes(q) || q.includes(nm))
+          })
+          : null
+        if (matchedChild) {
+          entry.resolvedChild = matchedChild
+          entry.targetNodeId = matchedChild.nodeId
+          entry.targetUrl = matchedChild.url
+          entry.metaPayload = {
+            ...metaPayload,
+            isOverview: false,
+            frameName: matchedChild.name,
+            nodeType: 'FRAME',
+            dimensions: { width: matchedChild.width, height: matchedChild.height },
+            resolvedFromOverview: true,
+            originalUrl: item.url,
+            resolvedUrl: matchedChild.url,
+            matchedQuery: matchedChild.name
+          }
+          renderCandidates.push(entry)
+          continue
+        }
+        const dimTxt = cleanMeta.dimensions ? `, ${cleanMeta.dimensions.width}×${cleanMeta.dimensions.height}px` : ''
+        results[idx] = {
+          ok: false,
+          via: 'figma-api',
+          isOverview: true,
+          needsLogin: false,
+          ...cleanMeta,
+          nodeId: parsed.nodeId,
+          fileKey: parsed.fileKey,
+          branchKey: parsed.branchKey,
+          error: `Figma node ${parsed.nodeId} (${cleanMeta.frameName || cleanMeta.nodeType}${dimTxt}) is an overview/oversized container rather than a single screen frame.`
+        }
+      } else {
+        entry.targetNodeId = parsed.nodeId
+        entry.targetUrl = item.url
+        renderCandidates.push(entry)
+      }
+    }
+
+    const renderNodeIds = [...new Set(renderCandidates.map((e) => e.targetNodeId || e.parsed.nodeId))]
+    const imageUrls = new Map()
+    const usedScaleById = new Map()
+    let lastError = rateLimited ? `Figma API HTTP ${nodesStatus || 429}` : ''
+    let lastStatus = nodesStatus
+
+    if (renderNodeIds.length > 0 && !rateLimited) {
+      let pendingIds = [...renderNodeIds]
+      for (const scale of [2, 1]) {
+        if (!pendingIds.length) break
+        const nextPending = []
+        for (let c = 0; c < pendingIds.length; c += 20) {
+          const chunk = pendingIds.slice(c, c + 20)
+          const idsEnc = encodeURIComponent(chunk.join(','))
+          const imgApiUrl = `https://api.figma.com/v1/images/${keyEnc}?ids=${idsEnc}&format=png&scale=${scale}`
+          try {
+            const metaRes = await fetchFigmaWithRetry(fetchImpl, imgApiUrl, headers, sleepImpl, 1, trackCooldown)
+            lastStatus = metaRes.status
+            if (!metaRes.ok) {
+              lastError = `Figma API HTTP ${metaRes.status} (scale=${scale})`
+              if (metaRes.status === 401 || metaRes.status === 403 || metaRes.status === 404 || metaRes.status === 429) {
+                rateLimited = metaRes.status === 429
+                nextPending.length = 0
+                break
+              }
+              nextPending.push(...chunk)
+              continue
+            }
+            const metaJson = await metaRes.json().catch(() => null)
+            for (const nid of chunk) {
+              const u = metaJson?.images?.[nid]
+              if (u) {
+                imageUrls.set(nid, u)
+                usedScaleById.set(nid, scale)
+              } else {
+                nextPending.push(nid)
+              }
+            }
+            if (metaJson?.err && !lastError) lastError = String(metaJson.err)
+          } catch (err) {
+            lastError = String(err?.message || err)
+            nextPending.push(...chunk)
+          }
+        }
+        pendingIds = nextPending
+        if (rateLimited) break
+      }
+    }
+
+    // Download CDN PNGs (does not count against Figma API rate limits)
+    const bufCache = new Map()
+    const uniqueCdnEntries = [...imageUrls.entries()]
+    for (let c = 0; c < uniqueCdnEntries.length; c += 3) {
+      const slice = uniqueCdnEntries.slice(c, c + 3)
+      await Promise.all(slice.map(async ([nid, cdnUrl]) => {
+        try {
+          const imgRes = await fetchFigmaWithRetry(fetchImpl, cdnUrl, {}, sleepImpl, 1)
+          if (imgRes.ok) {
+            const buf = Buffer.from(await imgRes.arrayBuffer())
+            if (buf.length > 0) bufCache.set(nid, buf)
+          }
+        } catch {}
+      }))
+    }
+
+    for (const entry of renderCandidates) {
+      const { idx, item, parsed, metaPayload } = entry
+      const effNodeId = entry.targetNodeId || parsed.nodeId
+      const effUrl = entry.targetUrl || item.url
+      const { isOverview: _ov, ...cleanMeta } = metaPayload || {}
+      const buf = bufCache.get(effNodeId)
+      if (buf) {
+        if (item.outPath) {
+          fs.mkdirSync(path.dirname(item.outPath), { recursive: true })
+          fs.writeFileSync(item.outPath, buf)
+        }
+        if (!deps.skipAuthFlag) setAuthFlag('figma', true)
+        const usedScale = usedScaleById.get(effNodeId) || 2
+        results[idx] = {
+          ok: true,
+          via: 'figma-api',
+          scale: usedScale,
+          needsLogin: false,
+          title: cleanMeta.frameName ? `${cleanMeta.frameName} (${effNodeId})` : `Figma (${effNodeId})`,
+          ...cleanMeta,
+          nodeId: effNodeId,
+          fileKey: parsed.fileKey,
+          branchKey: parsed.branchKey,
+          effectiveKey,
+          url: effUrl,
+          anchor: `${cleanMeta.frameName || `Figma API ${usedScale}x`} (${effNodeId})`,
+          outPath: item.outPath || '',
+          byteLength: buf.length
+        }
+      } else {
+        entry.apiMetaFallback = {
+          ...cleanMeta,
+          ...(lastError ? { apiError: lastError, apiStatus: lastStatus || undefined } : {})
+        }
+      }
+    }
+  }
+
+  // Group headless fallbacks by effectiveKey so we load each Figma file once instead of ping-ponging across files!
+  const byItemIdx = new Map()
+  for (const group of byFile.values()) {
+    for (const e of group) byItemIdx.set(e.idx, e)
+  }
+  const pendingIndices = []
+  for (let i = 0; i < list.length; i++) {
+    if (!results[i]) pendingIndices.push(i)
+  }
+  pendingIndices.sort((a, b) => {
+    const ka = parseFigmaUrl(list[a]?.url)?.effectiveKey || ''
+    const kb = parseFigmaUrl(list[b]?.url)?.effectiveKey || ''
+    return ka.localeCompare(kb)
+  })
+  const knownOverviewKeys = new Set()
+  for (const i of pendingIndices) {
+    const it = list[i] || {}
+    const entry = byItemIdx.get(i)
+    const preMeta = entry?.apiMetaFallback || null
+    const skipApi = Boolean(sec?.token && entry)
+    results[i] = await headlessFallback({
+      url: entry?.targetUrl || it.url,
+      outPath: it.outPath || '',
+      zoom: it.zoom !== false,
+      skipOverview: Boolean(it.skipOverview),
+      autoResolve: Boolean(it.autoResolve),
+      searchQueries: Array.isArray(it.searchQueries) ? it.searchQueries : [],
+      _skipApi: skipApi,
+      _preMeta: preMeta,
+      _knownOverviewKeys: knownOverviewKeys
+    }).catch((err) => ({
+      ok: false,
+      ...(preMeta || {}),
+      error: String(err?.message || err)
+    }))
+  }
+  return results
 }
 
 const FIGMA_INDEX_TTL_MS = 6 * 60 * 60 * 1000
@@ -421,11 +876,32 @@ function indexFigmaDocument(fileJson) {
       const id = String(node.id || '')
       const type = String(node.type || '')
       const name = String(node.name || '').trim()
+      const w = Math.round(Number(node.absoluteBoundingBox?.width || 0))
+      const h = Math.round(Number(node.absoluteBoundingBox?.height || 0))
+      const isFrameContainer = CONTAINER_TYPES.has(type) && type !== 'SECTION'
+      const isOversizedFrame = isFrameContainer && (w > 2800 || h > 2800)
+      const isTinyFrame = isFrameContainer && w > 0 && h > 0 && (w < 200 || h < 180)
+      let nextFrameId = ctx.frameId
+      let nextFrameName = ctx.frameName
+      let nextFrameOversized = Boolean(ctx.frameOversized)
+      if (isFrameContainer) {
+        if (!ctx.frameId) {
+          nextFrameId = id
+          nextFrameName = name
+          nextFrameOversized = isOversizedFrame
+        } else if (ctx.frameOversized && !isOversizedFrame && !isTinyFrame) {
+          // Prefer a screen-sized inner frame over an oversized column/board wrapper
+          nextFrameId = id
+          nextFrameName = name
+          nextFrameOversized = false
+        }
+      }
       const nextCtx = {
         sectionId: type === 'SECTION' ? id : ctx.sectionId,
         sectionName: type === 'SECTION' ? name : ctx.sectionName,
-        frameId: ctx.frameId || (CONTAINER_TYPES.has(type) && type !== 'SECTION' ? id : ''),
-        frameName: ctx.frameName || (CONTAINER_TYPES.has(type) && type !== 'SECTION' ? name : '')
+        frameId: nextFrameId,
+        frameName: nextFrameName,
+        frameOversized: nextFrameOversized
       }
 
       if (type === 'TEXT') {
@@ -436,6 +912,8 @@ function indexFigmaDocument(fileJson) {
             type,
             name,
             text,
+            width: w,
+            height: h,
             pageId,
             pageName,
             sectionId: nextCtx.sectionId,
@@ -450,6 +928,8 @@ function indexFigmaDocument(fileJson) {
           type,
           name,
           text: '',
+          width: w,
+          height: h,
           pageId,
           pageName,
           sectionId: nextCtx.sectionId,
@@ -1142,7 +1622,9 @@ function readDiscord(input, limitArg = 25) {
 
 function readMd(input) {
   const url = typeof input === 'object' && input ? String(input.url || '') : String(input || '')
-  const wantsSpecificFile = /\/file\//i.test(url)
+  const isMdTools = /md\.is\.community/i.test(url)
+  const wantsSpecificFile = isMdTools && /\/file\//i.test(url)
+  const minTextLen = isMdTools ? 120 : 30
   return enqueueJob(async () => {
     const win = getWorkerWindow()
     await navigateWorker(win, url)
@@ -1153,14 +1635,15 @@ function readMd(input) {
         const txt = (document.body?.innerText || '').trim();
         const hasLogin = !!document.querySelector('input[type="password"]') || (/sign in|log in/i.test(txt) && txt.length < 600);
         if (href.includes('/login') || hasLogin) return { needsLogin: true, url: href };
-        if (txt.length < 120 || /^loading/i.test(txt)) return { ready: false };
-        const isEmptyShell =
+        if (txt.length < ${minTextLen} || /^loading/i.test(txt)) return { ready: false };
+        const isEmptyShell = ${isMdTools ? 'true' : 'false'} && (
           txt.includes('Chào mừng đến với MD Tools') ||
           txt.includes('Chọn một Workspace từ thanh bên trái') ||
-          txt.includes('Chưa có tệp tin hoặc thư mục nào');
+          txt.includes('Chưa có tệp tin hoặc thư mục nào')
+        );
         if (${wantsSpecificFile ? 'true' : 'false'} && isEmptyShell) return { ready: false };
-        const heading = document.querySelector('main h1, .workspace-main h1, h1, h2')?.innerText?.trim() || document.title || '';
-        const mainEl = document.querySelector('main, article, .markdown-body, [class*="editor"], [class*="content"]') || document.body;
+        const heading = document.querySelector('main h1, .workspace-main h1, .notion-page-content h1, h1, h2')?.innerText?.trim() || document.title || '';
+        const mainEl = document.querySelector('.notion-page-content, [data-block-id], main, article, .markdown-body, [class*="editor"], [class*="content"]') || document.body;
         const mainText = (mainEl?.innerText || txt).trim();
         if (${wantsSpecificFile ? 'true' : 'false'} && mainText.length < 250) return { ready: false };
         const figmaUrls = [...new Set([
@@ -1182,7 +1665,7 @@ function readMd(input) {
 
     let result = await evalMd()
     let autoLoggedIn = false
-    if (result?.needsLogin) {
+    if (result?.needsLogin && isMdTools) {
       const loginAttempt = await tryAutoLoginInWindow(win, 'md', url)
       if (loginAttempt.ok) {
         autoLoggedIn = true
@@ -1199,15 +1682,20 @@ function readMd(input) {
     }
 
     if (!result || result.needsLogin || !result.ready) {
-      if (result?.needsLogin) setAuthFlag('md', false)
-      return { ok: false, needsLogin: Boolean(result?.needsLogin), site: 'md', error: result?.needsLogin ? 'MD Tools sign-in required in Accounts' : 'Timed out loading MD doc' }
+      if (result?.needsLogin && isMdTools) setAuthFlag('md', false)
+      return {
+        ok: false,
+        needsLogin: Boolean(result?.needsLogin),
+        site: isMdTools ? 'md' : 'spec',
+        error: result?.needsLogin ? 'Spec page sign-in required' : 'Timed out loading Spec doc'
+      }
     }
-    setAuthFlag('md', true)
+    if (isMdTools) setAuthFlag('md', true)
     return {
       ok: true,
       needsLogin: false,
       autoLoggedIn,
-      title: result.title || 'MD Spec',
+      title: result.title || 'Spec Doc',
       url: result.url || url,
       anchor: `${result.title} (${(result.text || '').length} chars)`,
       text: result.text || '',
@@ -1216,18 +1704,235 @@ function readMd(input) {
   })
 }
 
-function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) {
+async function readFigmaZoomPct(win) {
+  return Promise.race([
+    win.webContents.executeJavaScript(`(() => {
+      const hit = [...document.querySelectorAll('button, [role="button"], span')]
+        .map(e => (e.innerText || '').trim())
+        .find(t => /^\\d{1,4}%$/.test(t));
+      return hit ? Number(hit.replace('%', '')) : 0;
+    })()`, true),
+    sleep(1200).then(() => 0)
+  ]).catch(() => 0)
+}
+
+async function readFigmaUiMeta(win, fallbackTitle = '') {
+  const raw = await Promise.race([
+    win.webContents.executeJavaScript(`(() => {
+      const title = document.title || '';
+      const sel = document.querySelector(
+        '[data-testid="layer-row"][data-selected="true"], ' +
+        '[role="treeitem"][aria-selected="true"], ' +
+        '[class*="object_row"][class*="selected" i], ' +
+        '[class*="layer_row"][class*="selected" i], ' +
+        '[class*="selection_name" i]'
+      );
+      const selectedName = (sel?.innerText || '').trim().split('\\n')[0].trim();
+      return {
+        title,
+        selectedName: selectedName && selectedName.length <= 120 ? selectedName : ''
+      };
+    })()`, true),
+    sleep(1200).then(() => ({ title: fallbackTitle, selectedName: '' }))
+  ]).catch(() => ({ title: fallbackTitle, selectedName: '' }))
+  const cleanTitle = String(raw?.title || fallbackTitle || '').replace(/\s*[–—-]\s*Figma\s*$/i, '').trim()
+  const parts = cleanTitle.split(/\s+[–—]\s+/).map((p) => p.trim()).filter(Boolean)
+  const fileName = parts.length > 1 ? parts[parts.length - 1] : (parts[0] || '')
+  const pageName = parts.length > 1 ? parts.slice(0, -1).join(' – ') : ''
+  return {
+    title: raw?.title || fallbackTitle || 'Figma',
+    fileName,
+    pageName,
+    selectedName: raw?.selectedName || ''
+  }
+}
+
+async function minimizeFigmaUiAndComments(win) {
+  const minRect = await Promise.race([
+    win.webContents.executeJavaScript(`document.querySelector('button[aria-label="Minimize UI"]')?.getBoundingClientRect().toJSON() || null`, true),
+    sleep(1800).then(() => null)
+  ]).catch(() => null)
+  if (minRect && minRect.width > 0) {
+    const cx = Math.round(minRect.x + minRect.width / 2)
+    const cy = Math.round(minRect.y + minRect.height / 2)
+    win.webContents.sendInputEvent({ type: 'mouseDown', x: cx, y: cy, button: 'left', clickCount: 1 })
+    win.webContents.sendInputEvent({ type: 'mouseUp', x: cx, y: cy, button: 'left', clickCount: 1 })
+    await sleep(350)
+  }
+  const hadComments = await Promise.race([
+    win.webContents.executeJavaScript(`document.body?.innerText?.includes('Comments') || false`, true),
+    sleep(1200).then(() => false)
+  ]).catch(() => false)
+  if (hadComments) {
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'c', modifiers: ['shift'] })
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'c', modifiers: ['shift'] })
+    await sleep(300)
+  }
+}
+
+async function findAndCaptureInOpenFigma(win, { url, parsed, queries = [], overviewNodeId = '', outPath = '' }) {
+  const qList = Array.isArray(queries) ? queries.map((q) => String(q || '').trim()).filter(Boolean) : []
+  if (!qList.length) return null
+
+  win.webContents.focus()
+  await win.webContents.executeJavaScript(`(() => {
+    const showBtn = document.querySelector('button[aria-label="Show UI"]');
+    if (showBtn) showBtn.click();
+  })()`, true).catch(() => {})
+  await sleep(300)
+
+  for (const q of qList.slice(0, 3)) {
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'f', modifiers: ['control'] })
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'f', modifiers: ['control'] })
+    await sleep(400)
+
+    const filled = await win.webContents.executeJavaScript(`((queryText) => {
+      const inp = document.querySelector('input[placeholder*="Find" i], input[aria-label*="Find" i], input[data-testid*="find" i], input[type="search"]');
+      if (!inp) return false;
+      inp.focus();
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      if (setter) setter.call(inp, queryText);
+      else inp.value = queryText;
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })(${JSON.stringify(q)})`, true).catch(() => false)
+    if (!filled) continue
+    await sleep(850)
+
+    const hasMatches = await win.webContents.executeJavaScript(`(() => {
+      const txt = document.body?.innerText || '';
+      const m = txt.match(/(\\d+)\\s*(?:of|\\/)\\s*(\\d+)/i);
+      if (m) return Number(m[2]) > 0;
+      return !/no results|0 results/i.test(txt);
+    })()`, true).catch(() => false)
+    if (!hasMatches) continue
+
+    for (let step = 0; step < 3; step++) {
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+      await sleep(650)
+
+      const curHref = await win.webContents.executeJavaScript('location.href', true).catch(() => '')
+      const hitParsed = parseFigmaUrl(curHref)
+      const hitNodeId = hitParsed?.nodeId || ''
+      let zoomPct = await readFigmaZoomPct(win)
+      if (zoomPct > 0 && zoomPct <= 18) continue
+      if (overviewNodeId && hitNodeId && hitNodeId === overviewNodeId && zoomPct <= 18) continue
+
+      // Zoom out slightly if Ctrl+F zoomed tight onto a small text label (>110%) so the enclosing screen is visible
+      for (let z = 0; z < 5 && zoomPct > 105; z++) {
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '-' })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '-' })
+        await sleep(220)
+        zoomPct = await readFigmaZoomPct(win)
+      }
+
+      const uiMeta = await readFigmaUiMeta(win)
+      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+      await sleep(200)
+      await minimizeFigmaUiAndComments(win)
+
+      let pngBuf = null
+      if (outPath) {
+        pngBuf = await capturePngBuffer(win)
+        if (!pngBuf || pngBuf.length < 1000) continue
+        fs.mkdirSync(path.dirname(outPath), { recursive: true })
+        fs.writeFileSync(outPath, pngBuf)
+      }
+
+      const resolvedUrl = hitNodeId ? buildFigmaNodeUrl(url, parsed, hitNodeId) : (curHref || url)
+      const frameLabel = uiMeta.selectedName || q
+      return {
+        ok: true,
+        via: 'headless-find',
+        resolvedFromOverview: true,
+        matchedQuery: q,
+        originalUrl: url,
+        resolvedUrl,
+        needsLogin: false,
+        title: uiMeta.title,
+        fileName: uiMeta.fileName,
+        ...(uiMeta.pageName ? { pageName: uiMeta.pageName } : {}),
+        frameName: frameLabel,
+        nodeId: hitNodeId,
+        fileKey: parsed?.fileKey || '',
+        branchKey: parsed?.branchKey || '',
+        ...(zoomPct > 0 ? { zoomPct } : {}),
+        url: resolvedUrl,
+        anchor: `${frameLabel} (${hitNodeId || 'find'})`,
+        outPath,
+        byteLength: pngBuf ? pngBuf.length : 0
+      }
+    }
+  }
+
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' })
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' })
+  return null
+}
+
+function captureFigma({ url, outPath = '', zoom = true, skipOverview = false, autoResolve = false, searchQueries = [], _skipApi = false, _preMeta = null, _knownOverviewKeys = null }) {
   return enqueueJob(async () => {
     // Fast path: if Figma Personal Access Token is stored in safeStorage vault, fetch PNG + node metadata via Figma REST API
-    const apiResult = await captureFigmaViaApi({ url, outPath, skipOverview })
-    if (apiResult?.ok || apiResult?.isOverview) return apiResult
-    const apiError = apiResult?.error || ''
-    const apiStatus = apiResult?.apiStatus || 0
+    const apiResult = _skipApi ? null : await captureFigmaViaApi({ url, outPath, skipOverview })
+    if (apiResult?.ok) return apiResult
+    const parsedTarget = parseFigmaUrl(url)
+    const cachedHit = parsedTarget?.effectiveKey && parsedTarget?.nodeId
+      ? lookupFigmaIndexNode(parsedTarget.effectiveKey, parsedTarget.nodeId)
+      : null
+    const cachedMeta = cachedHit
+      ? buildNodeMetaPayload({ url, parsed: parsedTarget, indexHit: cachedHit, skipOverview })
+      : null
+    const fallbackMeta = {
+      ...(cachedMeta || {}),
+      ...(_preMeta || {}),
+      ...(apiResult?.frameName ? { frameName: apiResult.frameName } : {}),
+      ...(apiResult?.nodeType ? { nodeType: apiResult.nodeType } : {}),
+      ...(apiResult?.fileName ? { fileName: apiResult.fileName } : {}),
+      ...(apiResult?.dimensions ? { dimensions: apiResult.dimensions } : {}),
+      ...(apiResult?.childFrames ? { childFrames: apiResult.childFrames } : {}),
+      ...(apiResult?.enclosingFrameId ? { enclosingFrameId: apiResult.enclosingFrameId } : {}),
+      ...(apiResult?.enclosingFrameName ? { enclosingFrameName: apiResult.enclosingFrameName } : {}),
+      ...(apiResult?.suggestedUrl ? { suggestedUrl: apiResult.suggestedUrl } : {}),
+      ...(apiResult?.isSubElement ? { isSubElement: true } : {}),
+      ...(apiResult?.isTooZoomedOut ? { isTooZoomedOut: true } : {})
+    }
+    delete fallbackMeta.isOverview
+    const apiError = apiResult?.error || _preMeta?.apiError || ''
+    const apiStatus = apiResult?.apiStatus || _preMeta?.apiStatus || 0
+    const knownOvKey = parsedTarget?.effectiveKey && parsedTarget?.nodeId ? `${parsedTarget.effectiveKey}:${parsedTarget.nodeId}` : ''
+    const isApiOrCacheOverview = Boolean(skipOverview && (apiResult?.isOverview || cachedMeta?.isOverview))
+    if (isApiOrCacheOverview && (!autoResolve || !Array.isArray(searchQueries) || !searchQueries.length)) {
+      return {
+        ok: false,
+        via: apiResult?.via || 'figma-cache',
+        isOverview: true,
+        needsLogin: false,
+        ...fallbackMeta,
+        nodeId: parsedTarget?.nodeId || '',
+        fileKey: parsedTarget?.fileKey || '',
+        branchKey: parsedTarget?.branchKey || '',
+        ...(apiError ? { apiError, apiStatus } : {}),
+        error: `Figma node ${parsedTarget?.nodeId || ''} (${fallbackMeta.frameName || fallbackMeta.nodeType || 'overview'}) is an overview/oversized container rather than a single screen frame.`
+      }
+    }
 
     const win = getWorkerWindow()
     const current = win.webContents.getURL()
-    const parsedTarget = parseFigmaUrl(url)
-    if (normalizeFigmaComparableUrl(current) !== normalizeFigmaComparableUrl(url)) {
+    const curParsed = parseFigmaUrl(current)
+    const sameOpenFile = Boolean(curParsed?.effectiveKey && parsedTarget?.effectiveKey && curParsed.effectiveKey === parsedTarget.effectiveKey)
+    const skipLoadForKnownOverview = Boolean(
+      sameOpenFile &&
+      knownOvKey &&
+      _knownOverviewKeys?.has(knownOvKey) &&
+      autoResolve &&
+      Array.isArray(searchQueries) &&
+      searchQueries.length
+    )
+
+    if (!skipLoadForKnownOverview && normalizeFigmaComparableUrl(current) !== normalizeFigmaComparableUrl(url)) {
       latestPaintImg = null
       win.loadURL(url).catch(() => {})
       await sleep(1000)
@@ -1265,35 +1970,51 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
         ok: false,
         needsLogin: Boolean(state?.needsLogin),
         site: 'figma',
+        ...fallbackMeta,
         ...(apiError ? { apiError, apiStatus } : {}),
         error: state?.needsLogin ? 'Figma sign-in required in Accounts' : `Timed out loading Figma canvas${apiError ? ` (API: ${apiError})` : ''}`
       }
     }
     setAuthFlag('figma', true)
 
-    await sleep(1600)
+    if (skipLoadForKnownOverview || isApiOrCacheOverview) {
+      if (knownOvKey && _knownOverviewKeys) _knownOverviewKeys.add(knownOvKey)
+      const resolved = await findAndCaptureInOpenFigma(win, {
+        url,
+        parsed: parsedTarget,
+        queries: searchQueries,
+        overviewNodeId: parsedTarget?.nodeId || '',
+        outPath
+      })
+      if (resolved?.ok) {
+        return {
+          ...resolved,
+          ...(apiError ? { apiError, apiStatus } : {})
+        }
+      }
+      return {
+        ok: false,
+        isOverview: true,
+        isTooZoomedOut: true,
+        needsLogin: false,
+        ...fallbackMeta,
+        nodeId: parsedTarget?.nodeId || '',
+        fileKey: parsedTarget?.fileKey || '',
+        branchKey: parsedTarget?.branchKey || '',
+        ...(apiError ? { apiError, apiStatus } : {}),
+        error: `Figma node ${parsedTarget?.nodeId || ''} is an overview/oversized container and no matching screen frame was found via search.`
+      }
+    }
+
+    await sleep(sameOpenFile ? 500 : 1600)
     win.webContents.focus()
-    // Collapse Figma side panels via Minimize UI button + hide comment bubbles (Shift+C)
-    const minRect = await Promise.race([
-      win.webContents.executeJavaScript(`document.querySelector('button[aria-label="Minimize UI"]')?.getBoundingClientRect().toJSON() || null`, true),
-      sleep(1800).then(() => null)
-    ]).catch(() => null)
-    if (minRect && minRect.width > 0) {
-      const cx = Math.round(minRect.x + minRect.width / 2)
-      const cy = Math.round(minRect.y + minRect.height / 2)
-      win.webContents.sendInputEvent({ type: 'mouseDown', x: cx, y: cy, button: 'left', clickCount: 1 })
-      win.webContents.sendInputEvent({ type: 'mouseUp', x: cx, y: cy, button: 'left', clickCount: 1 })
-      await sleep(350)
-    }
-    const hadComments = await Promise.race([
-      win.webContents.executeJavaScript(`document.body?.innerText?.includes('Comments') || false`, true),
-      sleep(1200).then(() => false)
-    ]).catch(() => false)
-    if (hadComments) {
-      win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'c', modifiers: ['shift'] })
-      win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'c', modifiers: ['shift'] })
-      await sleep(300)
-    }
+
+    const uiMeta = await readFigmaUiMeta(win, state.title || 'Figma')
+    if (!fallbackMeta.fileName && uiMeta.fileName) fallbackMeta.fileName = uiMeta.fileName
+    if (!fallbackMeta.pageName && uiMeta.pageName) fallbackMeta.pageName = uiMeta.pageName
+    if (!fallbackMeta.frameName && uiMeta.selectedName) fallbackMeta.frameName = uiMeta.selectedName
+
+    await minimizeFigmaUiAndComments(win)
     if (zoom && String(url).includes('node-id=')) {
       win.webContents.sendInputEvent({ type: 'keyDown', keyCode: '2', modifiers: ['shift'] })
       win.webContents.sendInputEvent({ type: 'keyUp', keyCode: '2', modifiers: ['shift'] })
@@ -1302,17 +2023,7 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
       await sleep(1000)
     }
 
-    const readZoomPct = () => Promise.race([
-      win.webContents.executeJavaScript(`(() => {
-        const hit = [...document.querySelectorAll('button, [role="button"], span')]
-          .map(e => (e.innerText || '').trim())
-          .find(t => /^\\d{1,4}%$/.test(t));
-        return hit ? Number(hit.replace('%', '')) : 0;
-      })()`, true),
-      sleep(1200).then(() => 0)
-    ]).catch(() => 0)
-
-    let zoomPct = await readZoomPct()
+    let zoomPct = await readFigmaZoomPct(win)
 
     if (zoomPct > 160) {
       for (let z = 0; z < 4; z++) {
@@ -1321,17 +2032,38 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
         await sleep(220)
       }
       await sleep(500)
-      zoomPct = await readZoomPct()
+      zoomPct = await readFigmaZoomPct(win)
     }
 
-    if (skipOverview && zoomPct > 0 && zoomPct <= 5) {
+    if (skipOverview && zoomPct > 0 && zoomPct <= 18) {
+      if (knownOvKey && _knownOverviewKeys) _knownOverviewKeys.add(knownOvKey)
+      if (autoResolve && Array.isArray(searchQueries) && searchQueries.length) {
+        const resolved = await findAndCaptureInOpenFigma(win, {
+          url,
+          parsed: parsedTarget,
+          queries: searchQueries,
+          overviewNodeId: parsedTarget?.nodeId || '',
+          outPath
+        })
+        if (resolved?.ok) {
+          return {
+            ...resolved,
+            ...(apiError ? { apiError, apiStatus } : {})
+          }
+        }
+      }
       return {
         ok: false,
         isOverview: true,
+        isTooZoomedOut: true,
         zoomPct,
         needsLogin: false,
+        ...fallbackMeta,
+        nodeId: parsedTarget?.nodeId || '',
+        fileKey: parsedTarget?.fileKey || '',
+        branchKey: parsedTarget?.branchKey || '',
         ...(apiError ? { apiError, apiStatus } : {}),
-        error: `Figma URL points to board overview (${zoomPct}% zoom); skipped blurry overview screenshot.`
+        error: `Figma URL points to board overview or oversized column (${zoomPct}% zoom); skipped blurry screenshot.`
       }
     }
 
@@ -1339,28 +2071,29 @@ function captureFigma({ url, outPath = '', zoom = true, skipOverview = false }) 
     if (outPath) {
       pngBuf = await capturePngBuffer(win)
       if (!pngBuf || pngBuf.length < 1000) {
-        return { ok: false, needsLogin: false, ...(apiError ? { apiError, apiStatus } : {}), error: 'Captured Figma image buffer was empty' }
+        return { ok: false, needsLogin: false, ...fallbackMeta, ...(apiError ? { apiError, apiStatus } : {}), error: 'Captured Figma image buffer was empty' }
       }
       fs.mkdirSync(path.dirname(outPath), { recursive: true })
       fs.writeFileSync(outPath, pngBuf)
     }
 
-    const title = await Promise.race([
-      win.webContents.executeJavaScript('document.title', true),
-      sleep(1500).then(() => state.title || 'Figma')
-    ]).catch(() => state.title || 'Figma')
+    const title = uiMeta.title || state.title || 'Figma'
+    const resolvedFrameName = fallbackMeta.frameName || uiMeta.pageName || ''
     return {
       ok: true,
       via: 'headless',
       needsLogin: false,
       title,
-      frameName: '',
+      ...(zoomPct > 0 ? { zoomPct } : {}),
+      ...(zoomPct > 0 && zoomPct <= 18 ? { isTooZoomedOut: true } : {}),
+      ...fallbackMeta,
+      frameName: resolvedFrameName,
       nodeId: parsedTarget?.nodeId || '',
       fileKey: parsedTarget?.fileKey || '',
       branchKey: parsedTarget?.branchKey || '',
       ...(apiError ? { apiError, apiStatus } : {}),
       url: state.url || url,
-      anchor: `${title} (${url.match(/node-id=[^&]+/)?.[0] || 'page'})`,
+      anchor: `${resolvedFrameName || title} (${url.match(/node-id=[^&]+/)?.[0] || 'page'})`,
       outPath,
       byteLength: pngBuf ? pngBuf.length : 0
     }
@@ -2205,6 +2938,193 @@ async function reactDiscordMessage({ url, emoji = '😇' }) {
   })
 }
 
+const DISCORD_COMPOSER_FN = `function findDiscordComposer() {
+  const sels = [
+    '[class*="channelTextArea"] [role="textbox"][contenteditable="true"]',
+    '[class*="channelTextArea"] [data-slate-editor="true"][contenteditable="true"]',
+    '[data-slate-editor="true"][role="textbox"][contenteditable="true"]',
+    'div[contenteditable="true"][role="textbox"][aria-label*="Message" i]',
+    'div[contenteditable="true"][role="textbox"][aria-label*="tin nhắn" i]',
+    '[contenteditable="true"][data-slate-editor="true"]',
+    '[class*="slateTextArea"] [contenteditable="true"]'
+  ];
+  for (const s of sels) {
+    const el = document.querySelector(s);
+    if (el) return el;
+  }
+  const all = [...document.querySelectorAll('[contenteditable="true"]')];
+  return all.find((el) => el.getAttribute('role') === 'textbox') || null;
+}`
+
+// Sends a message to a Discord channel/DM using the logged-in Discord Web worker session.
+async function sendDiscordMessage({ url = '', target = '', handle = '', message = '' } = {}) {
+  const text = String(message || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
+  if (!text) return { ok: false, error: 'Tin nhắn trống' }
+  if (text.length > 1900) return { ok: false, error: 'Tin nhắn quá dài (tối đa 1900 ký tự)' }
+  const rawUrl = String(url || '').trim()
+  const tgt = String(target || '').trim()
+  const hdl = String(handle || '').trim()
+  const channelMatch = rawUrl.match(/^https?:\/\/(?:www\.)?discord(?:app)?\.com\/channels\/([^/?#]+)\/(\d+)(?:\/\d+)?/i)
+  const channelUrl = channelMatch ? `https://discord.com/channels/${channelMatch[1]}/${channelMatch[2]}` : ''
+  const isGenericHome = !channelUrl && (/^https?:\/\/(?:www\.)?discord(?:app)?\.com\/channels\/@me\/?$/i.test(rawUrl) || (!rawUrl && Boolean(tgt || hdl)))
+  if (!channelUrl && !isGenericHome) return { ok: false, error: 'Cần link kênh/DM Discord hợp lệ' }
+  if (isGenericHome && !tgt && !hdl) return { ok: false, error: 'Cần link kênh/DM Discord hợp lệ' }
+
+  return enqueueJob(async () => {
+    try {
+      const win = getWorkerWindow()
+      await navigateWorker(win, isGenericHome ? 'https://discord.com/channels/@me' : channelUrl, 18000)
+      if (isGenericHome) {
+        const opened = await openDiscordTarget(win, { target: tgt, handle: hdl })
+        if (!opened.ok) return { ...opened, site: 'discord' }
+        await sleep(800)
+      }
+      const composerCheckScript = `(() => {
+        const href = location.href;
+        const hasLogin = href.includes('/login') || Boolean(document.querySelector('input[name="email"], input[name="password"]'));
+        ${DISCORD_COMPOSER_FN}
+        const el = findDiscordComposer();
+        if (hasLogin && !el) return { needsLogin: true, url: href };
+        if (!el) return { ready: false, url: href };
+        return { ready: true, url: href };
+      })()`
+      const composerReady = await waitForEval(win, composerCheckScript, 16000, 400, 2000)
+      if (composerReady?.needsLogin) {
+        setAuthFlag('discord', false)
+        return { ok: false, needsLogin: true, site: 'discord', error: 'Discord Web chưa đăng nhập trong Accounts' }
+      }
+      if (!composerReady?.ready) {
+        return { ok: false, site: 'discord', error: 'Không tìm thấy ô nhập tin nhắn Discord (kênh/DM có thể chưa mở)' }
+      }
+
+      const before = await win.webContents.executeJavaScript(
+        `[...document.querySelectorAll('li[id^="chat-messages-"]')].map((n) => n.id)`,
+        true
+      ).catch(() => [])
+      const beforeIds = Array.isArray(before) ? before : []
+
+      await win.webContents.executeJavaScript(`(() => {
+        ${DISCORD_COMPOSER_FN}
+        const el = findDiscordComposer();
+        if (!el) return false;
+        el.scrollIntoView({ block: 'nearest' });
+        const r = el.getBoundingClientRect();
+        const cx = Math.round(r.left + Math.min(40, Math.max(8, r.width / 2)));
+        const cy = Math.round(r.top + Math.min(20, Math.max(8, r.height / 2)));
+        for (const type of ['mousedown', 'mouseup']) {
+          el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: cx, clientY: cy }));
+        }
+        el.click();
+        el.focus();
+        return true;
+      })()`, true).catch(() => false)
+      win.webContents.focus()
+      await sleep(250)
+
+      const lines = text.split('\n')
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i]) await win.webContents.insertText(lines[i]).catch(() => {})
+        if (i < lines.length - 1) {
+          win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return', modifiers: ['shift'] })
+          win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return', modifiers: ['shift'] })
+          await sleep(90)
+        }
+      }
+      await sleep(350)
+
+      const readComposer = async () => await win.webContents.executeJavaScript(`(() => {
+        ${DISCORD_COMPOSER_FN}
+        const el = findDiscordComposer();
+        return el ? String(el.innerText || el.textContent || '').trim() : '';
+      })()`, true).catch(() => '')
+      let composed = await readComposer()
+      if (!composed) {
+        await win.webContents.executeJavaScript(`(() => {
+          ${DISCORD_COMPOSER_FN}
+          const el = findDiscordComposer();
+          if (!el) return false;
+          el.focus();
+          document.execCommand('insertText', false, ${JSON.stringify(text)});
+          el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: ${JSON.stringify(text)} }));
+          return true;
+        })()`, true).catch(() => false)
+        await sleep(500)
+        composed = await readComposer()
+      }
+      if (!composed) {
+        return { ok: false, site: 'discord', error: 'Không nhập được nội dung vào ô tin nhắn Discord' }
+      }
+
+      const pressEnter = () => {
+        win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
+        win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
+      }
+      pressEnter()
+
+      const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim()
+      const probe = norm(text).slice(0, 48)
+      const shortProbe = probe.slice(0, Math.min(18, probe.length))
+      let verified = null
+      for (let attempt = 0; attempt < 18; attempt++) {
+        await sleep(attempt === 0 ? 700 : 450)
+        const state = await win.webContents.executeJavaScript(`(() => {
+          const beforeIds = new Set(${JSON.stringify(beforeIds)});
+          const nodes = [...document.querySelectorAll('li[id^="chat-messages-"]')];
+          const fresh = nodes.filter((n) => !beforeIds.has(n.id));
+          const readText = (li) => {
+            const own = [...li.querySelectorAll('[id^="message-content-"], div[class*="messageContent"]')]
+              .find((el) => !el.closest('[id^="message-reply-context-"]') && !el.closest('[id^="message-accessories-"]'));
+            return String(own?.innerText || own?.textContent || li.innerText || '');
+          };
+          ${DISCORD_COMPOSER_FN}
+          const el = findDiscordComposer();
+          const composerText = el ? String(el.innerText || el.textContent || '').trim() : '';
+          return {
+            composerText,
+            fresh: fresh.map((n) => ({ id: n.id, text: readText(n) })),
+            href: location.href
+          };
+        })()`, true).catch(() => null)
+        if (!state) continue
+        const fresh = Array.isArray(state.fresh) ? state.fresh : []
+        const matching = fresh.find((m) => {
+          const t = norm(m.text)
+          return (probe && t.includes(probe)) || (shortProbe.length >= 6 && t.includes(shortProbe))
+        })
+        if (matching) { verified = { ...matching, href: state.href }; break }
+        if (!state.composerText && fresh.length) { verified = { ...fresh[fresh.length - 1], href: state.href }; break }
+        if (attempt === 3 && state.composerText) {
+          const clicked = await win.webContents.executeJavaScript(`(() => {
+            const btns = [...document.querySelectorAll('[class*="channelTextArea"] button, [aria-label*="Send" i], [aria-label*="Gửi" i]')];
+            const btn = btns.find((b) => b.tagName === 'BUTTON' && !b.disabled && /send|gửi/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')));
+            if (btn) { btn.click(); return true; }
+            return false;
+          })()`, true).catch(() => false)
+          if (!clicked) pressEnter()
+        }
+      }
+      if (!verified) {
+        return { ok: false, site: 'discord', error: 'Đã bấm gửi nhưng chưa xác minh được tin nhắn xuất hiện trên Discord. Kiểm tra lại kênh Discord trước khi gửi lại.' }
+      }
+      setAuthFlag('discord', true)
+      const msgIdMatch = String(verified.id || '').match(/(\d{15,22})$/)
+      const currentUrl = String(verified.href || '')
+      const finalChannelMatch = currentUrl.match(/^https?:\/\/(?:www\.)?discord(?:app)?\.com\/channels\/([^/?#]+)\/(\d+)/i)
+      const finalChannelUrl = finalChannelMatch ? `https://discord.com/channels/${finalChannelMatch[1]}/${finalChannelMatch[2]}` : (channelUrl || '')
+      return {
+        ok: true,
+        sent: true,
+        verified: true,
+        channelUrl: finalChannelUrl,
+        url: currentUrl || finalChannelUrl,
+        ...(msgIdMatch ? { messageId: msgIdMatch[1] } : {})
+      }
+    } catch (err) {
+      return { ok: false, site: 'discord', error: String(err?.message || err) }
+    }
+  })
+}
+
 async function captureDiscordMessage({ url, outPath = '', maxHeight = 1400 } = {}) {
   return enqueueJob(async () => {
     const targetUrl = String(url || '').trim()
@@ -2544,9 +3464,11 @@ module.exports = {
   readDiscord,
   readMd,
   captureFigma,
+  captureFigmaBatch,
   searchFigma,
   checkLocalhost,
   reactDiscordMessage,
+  sendDiscordMessage,
   captureDiscordMessage,
   checkAccounts,
   verifyAccountsHeadless,
@@ -2565,6 +3487,8 @@ module.exports = {
   _parseFigmaUrl: parseFigmaUrl,
   _normalizeFigmaComparableUrl: normalizeFigmaComparableUrl,
   _captureFigmaViaApi: captureFigmaViaApi,
+  _captureFigmaBatch: captureFigmaBatch,
+  _lookupFigmaIndexNode: lookupFigmaIndexNode,
   _indexFigmaDocument: indexFigmaDocument,
   _searchFigmaViaApi: searchFigmaViaApi,
   _captureUrlPng: (url, outPath) => enqueueJob(async () => {

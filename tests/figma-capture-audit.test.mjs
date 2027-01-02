@@ -423,3 +423,288 @@ test('POST /api/headless/figma/search validates input and forwards to headlessHo
   assert.deepEqual(capturedArgs.queries, ['Find my order'])
   assert.equal(capturedArgs.page, 'Mobile')
 })
+
+test('captureFigmaViaApi stops on 429 without hammering scale=1 and preserves cached index metadata', async () => {
+  const headless = loadHeadlessWithStubElectron()
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-fg-429-'))
+  active.push({ server: null, dir: cacheDir })
+
+  // Seed index cache by running one search
+  const seedFetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      name: 'Scalably-OS',
+      lastModified: '2026-12-31T00:00:00Z',
+      document: {
+        id: '0:0',
+        type: 'DOCUMENT',
+        children: [
+          {
+            id: '1:1',
+            type: 'CANVAS',
+            name: 'To Be',
+            children: [
+              {
+                id: '24:240',
+                type: 'FRAME',
+                name: 'To Be | 塊 1',
+                absoluteBoundingBox: { x: 0, y: 0, width: 1972, height: 5197 },
+                children: [
+                  {
+                    id: '24:300',
+                    type: 'FRAME',
+                    name: 'Pass Page',
+                    absoluteBoundingBox: { x: 20, y: 20, width: 1440, height: 900 },
+                    children: [
+                      { id: '37:171', type: 'TEXT', name: 'Alert', characters: 'LINE not configured yet' }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+  const searchRes = await headless._searchFigmaViaApi(
+    { url: 'https://www.figma.com/design/OSKEY123/Scalably-OS', query: 'LINE not configured' },
+    { fetch: seedFetch, sleep: async () => {}, token: 'figd_test', cacheDir, skipAuthFlag: true }
+  )
+  assert.equal(searchRes.ok, true)
+  // indexFigmaDocument must pick inner screen-sized frame (24:300 Pass Page), NOT oversized 1972x5197 column (24:240)
+  assert.equal(searchRes.results[0].frameId, '24:300')
+  assert.equal(searchRes.results[0].frameName, 'Pass Page')
+
+  // Now simulate 429 on both /nodes and /images — scale=1 must NOT be called after scale=2 gets 429
+  const apiUrls = []
+  const rateLimitedFetch = async (u) => {
+    apiUrls.push(String(u))
+    return { ok: false, status: 429, headers: { get: () => '60' }, json: async () => ({}) }
+  }
+  const capRes = await headless._captureFigmaViaApi(
+    { url: 'https://www.figma.com/design/OSKEY123/Scalably-OS?node-id=37-171', skipOverview: true },
+    { fetch: rateLimitedFetch, sleep: async () => {}, token: 'figd_test', cacheDir, skipAuthFlag: true }
+  )
+  assert.equal(capRes.ok, false)
+  assert.equal(capRes.apiStatus, 429)
+  assert.ok(!apiUrls.some((u) => u.includes('scale=1')), 'must NOT hammer scale=1 after 429 on scale=2')
+  // Metadata preserved from cached index even when /nodes returned 429
+  assert.equal(capRes.nodeType, 'TEXT')
+  assert.equal(capRes.isSubElement, true)
+  assert.equal(capRes.enclosingFrameName, 'Pass Page')
+  assert.ok(capRes.suggestedUrl.includes('node-id=24-300'))
+})
+
+test('captureFigmaBatch batches /nodes + /images into 1 call per file, skips mega-columns with childFrames, and wires through capture-figma-snapshots', async () => {
+  const headless = loadHeadlessWithStubElectron()
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-fg-batch-'))
+  active.push({ server: null, dir })
+
+  const apiCalls = []
+  const mockFetch = async (url) => {
+    const u = String(url)
+    apiCalls.push(u)
+    if (u.includes('/v1/files/FILEAAA/nodes')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          name: 'Membership App',
+          nodes: {
+            '10:1': {
+              document: {
+                id: '10:1',
+                name: 'Pass Detail',
+                type: 'FRAME',
+                absoluteBoundingBox: { x: 0, y: 0, width: 1440, height: 900 },
+                children: []
+              }
+            },
+            '24:240': {
+              document: {
+                id: '24:240',
+                name: 'To Be | 塊 1',
+                type: 'FRAME',
+                absoluteBoundingBox: { x: 0, y: 0, width: 1972, height: 5197 },
+                children: [
+                  { id: '24:300', name: 'Pass Page', type: 'FRAME', absoluteBoundingBox: { x: 0, y: 0, width: 1440, height: 900 } },
+                  { id: '24:400', name: 'Tracking Links', type: 'FRAME', absoluteBoundingBox: { x: 0, y: 1000, width: 1440, height: 900 } }
+                ]
+              }
+            }
+          }
+        })
+      }
+    }
+    if (u.includes('/v1/images/FILEAAA')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ images: { '10:1': 'https://cdn.example/10-1.png' } })
+      }
+    }
+    if (u === 'https://cdn.example/10-1.png') {
+      return { ok: true, status: 200, arrayBuffer: async () => TINY_PNG }
+    }
+    return { ok: false, status: 404, json: async () => ({}) }
+  }
+
+  const out1 = path.join(dir, 'shot1.png')
+  const out2 = path.join(dir, 'shot2.png')
+  const batchRes = await headless._captureFigmaBatch(
+    [
+      { url: 'https://www.figma.com/design/FILEAAA/App?node-id=10-1', outPath: out1, skipOverview: true },
+      { url: 'https://www.figma.com/design/FILEAAA/App?node-id=24-240', outPath: out2, skipOverview: true }
+    ],
+    { fetch: mockFetch, sleep: async () => {}, token: 'figd_test', cacheDir: dir, skipAuthFlag: true }
+  )
+
+  assert.equal(batchRes.length, 2)
+  assert.equal(batchRes[0].ok, true)
+  assert.equal(batchRes[0].frameName, 'Pass Detail')
+  assert.deepEqual(batchRes[0].dimensions, { width: 1440, height: 900 })
+  assert.equal(fs.existsSync(out1), true)
+
+  assert.equal(batchRes[1].ok, false)
+  assert.equal(batchRes[1].isOverview, true)
+  assert.equal(batchRes[1].frameName, 'To Be | 塊 1')
+  assert.equal(batchRes[1].childFrames.length, 2)
+  assert.ok(batchRes[1].childFrames[0].url.includes('node-id=24-300'))
+
+  const nodesCalls = apiCalls.filter((u) => u.includes('/nodes'))
+  const imgCalls = apiCalls.filter((u) => u.includes('/images'))
+  assert.equal(nodesCalls.length, 1, 'should batch all nodes in 1 /nodes call')
+  assert.equal(imgCalls.length, 1, 'should only request /images once for non-overview nodes')
+  assert.ok(!imgCalls[0].includes('24%3A240') && !imgCalls[0].includes('24:240'), 'must skip rendering mega-column overview')
+
+  // Verify server endpoint integrates captureFigmaBatch cleanly
+  const srv = await startServer({
+    port: 0,
+    host: '127.0.0.1',
+    userDataDir: dir,
+    headless: {
+      captureFigma: async () => ({ ok: false, error: 'should use captureFigmaBatch' }),
+      captureFigmaBatch: async (items) => headless._captureFigmaBatch(items, {
+        fetch: mockFetch, sleep: async () => {}, token: 'figd_test', cacheDir: dir, skipAuthFlag: true
+      })
+    }
+  })
+  active.push({ server: srv.server, dir })
+  const root = await reqHttp({ port: srv.port, path: '/', headers: { Host: `localhost:${srv.port}` } })
+  const token = root.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)[1]
+  const auth = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': token }
+
+  await reqHttp({
+    port: srv.port, path: '/api/tasks', method: 'POST', headers: auth,
+    body: {
+      sourceTitle: 'Batch Test',
+      tasks: [
+        { id: 'bt1', code: 'TASK-01', featureCode: 'FEAT-01', title: 'Pass Detail', figmaUrl: 'https://www.figma.com/design/FILEAAA/App?node-id=10-1' },
+        { id: 'bt2', code: 'TASK-02', featureCode: 'FEAT-02', title: 'Mega Column', figmaUrl: 'https://www.figma.com/design/FILEAAA/App?node-id=24-240' }
+      ]
+    }
+  })
+  const snapRes = await reqHttp({
+    port: srv.port, path: '/api/tasks/capture-figma-snapshots', method: 'POST', headers: auth,
+    body: { limit: 6, save: false, skipOverview: true }
+  })
+  assert.equal(snapRes.status, 200)
+  assert.equal(snapRes.json.capturedCount, 1)
+  assert.equal(snapRes.json.skippedCount, 1)
+  assert.equal(snapRes.json.skipped[0].childFrames.length, 2)
+})
+
+test('captureFigmaBatch groups headless fallbacks by fileKey and capture-figma-snapshots auto-resolves shared overview URLs per task title', async () => {
+  const headless = loadHeadlessWithStubElectron()
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scalvis-fg-autoresolve-'))
+  active.push({ server: null, dir })
+
+  const seenOrder = []
+  const batchRes = await headless._captureFigmaBatch(
+    [
+      { url: 'https://www.figma.com/design/OS111/OS?node-id=24-240', outPath: path.join(dir, 'a.png'), skipOverview: true, autoResolve: true, searchQueries: ['Pass Page'] },
+      { url: 'https://www.figma.com/design/DEV222/Dev?node-id=2340-18519', outPath: path.join(dir, 'b.png'), skipOverview: true, autoResolve: true, searchQueries: ['Delete Pass'] },
+      { url: 'https://www.figma.com/design/OS111/OS?node-id=37-171', outPath: path.join(dir, 'c.png'), skipOverview: true, autoResolve: true, searchQueries: ['Guest Checkout'] },
+      { url: 'https://www.figma.com/design/DEV222/Dev?node-id=2340-18519', outPath: path.join(dir, 'd.png'), skipOverview: true, autoResolve: true, searchQueries: ['Pass Detail'] }
+    ],
+    {
+      fetch: async () => ({ ok: false, status: 429, headers: { get: () => '60' }, json: async () => ({}) }),
+      sleep: async () => {},
+      token: 'figd_test',
+      cacheDir: dir,
+      skipAuthFlag: true,
+      captureFigma: async ({ url, outPath, searchQueries }) => {
+        const key = headless._parseFigmaUrl(url).effectiveKey
+        seenOrder.push(`${key}:${searchQueries[0]}`)
+        fs.writeFileSync(outPath, TINY_PNG)
+        return {
+          ok: true,
+          via: 'headless-find',
+          resolvedFromOverview: true,
+          matchedQuery: searchQueries[0],
+          originalUrl: url,
+          resolvedUrl: `${url.split('?')[0]}?node-id=99-1`,
+          frameName: searchQueries[0],
+          nodeId: '99:1',
+          outPath
+        }
+      }
+    }
+  )
+
+  assert.equal(batchRes.length, 4)
+  assert.deepEqual(seenOrder, ['DEV222:Delete Pass', 'DEV222:Pass Detail', 'OS111:Pass Page', 'OS111:Guest Checkout'], 'headless fallbacks must be grouped by fileKey to avoid reloading Figma per task')
+
+  // Server integration: two tasks sharing 2340-18519 get distinct searchQueries and resolve independently
+  const seenServerCalls = []
+  const srv = await startServer({
+    port: 0,
+    host: '127.0.0.1',
+    userDataDir: dir,
+    headless: {
+      captureFigma: async () => ({ ok: false, error: 'unused' }),
+      captureFigmaBatch: async (items) => items.map((it) => {
+        seenServerCalls.push({ url: it.url, autoResolve: it.autoResolve, searchQueries: it.searchQueries })
+        fs.writeFileSync(it.outPath, TINY_PNG)
+        const q = it.searchQueries?.[0] || 'Screen'
+        return {
+          ok: true,
+          via: 'headless-find',
+          resolvedFromOverview: true,
+          matchedQuery: q,
+          originalUrl: it.url,
+          resolvedUrl: `https://www.figma.com/design/DEV222/Dev?node-id=50-${seenServerCalls.length}`,
+          frameName: q,
+          nodeId: `50:${seenServerCalls.length}`,
+          outPath: it.outPath
+        }
+      })
+    }
+  })
+  active.push({ server: srv.server, dir })
+  const root = await reqHttp({ port: srv.port, path: '/', headers: { Host: `localhost:${srv.port}` } })
+  const token = root.text.match(/<meta\s+name="scalvis-token"\s+content="([^"]+)"/)[1]
+  const auth = { Host: `localhost:${srv.port}`, 'X-Scalvis-Token': token }
+
+  await reqHttp({
+    port: srv.port, path: '/api/tasks', method: 'POST', headers: auth,
+    body: {
+      sourceTitle: 'Shared Overview AutoResolve',
+      tasks: [
+        { id: 't_del', code: 'TASK-03', featureCode: 'FEAT-003', title: 'Pass Settings: Section Delete Pass', figmaUrl: 'https://www.figma.com/design/DEV222/Dev?node-id=2340-18519' },
+        { id: 't_det', code: 'TASK-23', featureCode: 'FEAT-004', title: 'Pass Detail: Thanh tabs', figmaUrl: 'https://www.figma.com/design/DEV222/Dev?node-id=2340-18519' }
+      ]
+    }
+  })
+  const res = await reqHttp({
+    port: srv.port, path: '/api/tasks/capture-figma-snapshots', method: 'POST', headers: auth,
+    body: { limit: 6, save: false, skipOverview: true }
+  })
+  assert.equal(res.status, 200)
+  assert.equal(res.json.capturedCount, 2)
+  assert.equal(res.json.skippedCount, 0)
+  assert.equal(seenServerCalls.length, 2, 'tasks sharing an overview URL with distinct titles must resolve independently')
+  assert.ok(res.json.captured.every((c) => c.resolvedFromOverview === true && c.resolvedUrl.includes('node-id=50-')))
+})

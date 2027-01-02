@@ -273,7 +273,8 @@ test('Issue #7 & #8: Tester allowlist + server PR gate + auto-ship fast-fails wi
   // PR Gate checks
   assert.equal(checkEnsurePrGate({ branch: 'feat/demo-gate', tasks: [{ branchName: 'feat/demo-gate', code: 'T1', status: 'done', testerApproved: false }] }).ok, false)
   assert.equal(checkEnsurePrGate({ branch: 'feat/demo-gate', tasks: [{ branchName: 'feat/demo-gate', code: 'T1', status: 'done', testerApproved: true, testerStatus: 'rework' }] }).ok, false)
-  assert.equal(checkEnsurePrGate({ branch: 'feat/demo-gate', tasks: [{ branchName: 'feat/demo-gate', code: 'T1', status: 'done', testerApproved: true }] }).ok, true)
+  assert.equal(checkEnsurePrGate({ branch: 'feat/demo-gate', tasks: [{ branchName: 'feat/demo-gate', code: 'T1', status: 'done', testerApproved: true }] }).reason, 'missing_staging_verification')
+  assert.equal(checkEnsurePrGate({ branch: 'feat/demo-gate', tasks: [{ branchName: 'feat/demo-gate', code: 'T1', status: 'done', testerApproved: true, stagingVerified: true }] }).ok, true)
 
   // Mock staging returning HTML with NO buildId + failing webhook
   const mockHttp = http.createServer((req, res) => {

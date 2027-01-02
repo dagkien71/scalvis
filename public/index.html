@@ -1482,6 +1482,90 @@
       box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28) !important;
     }
 
+    .prs-pane {
+      flex: 1;
+      min-height: 0;
+      display: none;
+      flex-direction: column;
+      background: linear-gradient(180deg, #EEF2FF 0%, #F8FAFC 24%, #F1F5F9 100%);
+    }
+
+    .prs-pane.active { display: flex; }
+
+    .prs-toolbar {
+      background: linear-gradient(90deg, #E0E7FF 0%, #EEF2FF 55%, #F0FDFA 100%);
+      border-bottom: 1.5px solid rgba(79, 70, 229, 0.22);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .prs-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .prs-card {
+      background: #FFFFFF;
+      border: 1px solid rgba(79, 70, 229, 0.22);
+      border-left: 4px solid #4F46E5;
+      border-radius: 13px;
+      padding: 14px 16px;
+      box-shadow: 0 3px 12px rgba(79, 70, 229, 0.05);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .prs-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .prs-task-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+    }
+
+    .prs-task-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #3730A3;
+      background: #E0E7FF;
+      border-radius: 6px;
+      padding: 2px 6px;
+      white-space: nowrap;
+    }
+
+    .prs-empty {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      background: #FFFFFF;
+      border: 1px dashed #CBD5E1;
+      border-radius: 13px;
+    }
+
     .esc-pane {
       flex: 1;
       min-height: 0;
@@ -7525,10 +7609,41 @@
       font-weight: 500 !important;
       transition: all 0.14s ease !important;
     }
-    .esc-opt-btn:hover {
+    .esc-opt-btn:hover,
+    .esc-opt-btn.is-selected {
       border-color: var(--brand) !important;
       background: #EEF2FF !important;
       color: var(--brand) !important;
+    }
+    .esc-sendto {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+    }
+    .esc-sendto.is-missing {
+      background: #FFFBEB;
+      border-color: #FDE68A;
+    }
+    .esc-sendto-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+      white-space: nowrap;
+    }
+    .esc-sendto-sel {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      border: 1px solid #CBD5E1;
+      border-radius: 7px;
+      background: #FFFFFF;
+      color: #0F172A;
+      font-size: 13px;
+      padding: 0 8px;
     }
     .esc-draft {
       background: #F8FAFC !important;
@@ -9919,6 +10034,51 @@
         opacity: 1 !important;
       }
     }
+
+    /* ---- DevHub AI Team Distinct Emerald-Teal Palette ---- */
+    body.flavor-devhub {
+      --brand: #059669;
+      --brand-hover: #047857;
+      --brand-mid: #10B981;
+      --bg-sidebar: #F2FAF6;
+      --bg-hover: #E6F7F0;
+      --bg-active: #D1FAE5;
+      --line: #D7EDE3;
+      --line-strong: #A7F3D0;
+      --shadow-composer: 0 6px 24px rgba(5, 150, 105, 0.10);
+    }
+    body.flavor-devhub .titlebar {
+      border-bottom-color: #C6EBDC;
+      box-shadow: inset 0 2.5px 0 #059669;
+    }
+    body.flavor-devhub #instanceBadge {
+      background: #ECFDF5 !important;
+      color: #047857 !important;
+      border: 1px solid #A7F3D0 !important;
+    }
+    body.flavor-devhub .view-tab.active {
+      color: #047857 !important;
+      border-bottom-color: #059669 !important;
+    }
+    body.flavor-devhub .btn-primary,
+    body.flavor-devhub .btn-ai-send {
+      background: #059669 !important;
+      border-color: #047857 !important;
+    }
+    body.flavor-devhub .btn-primary:hover,
+    body.flavor-devhub .btn-ai-send:hover {
+      background: #047857 !important;
+    }
+    body.flavor-devhub .pill-blue,
+    body.flavor-devhub .pill-branch-hero {
+      background: #ECFDF5 !important;
+      color: #047857 !important;
+      border-color: #A7F3D0 !important;
+    }
+    body.flavor-devhub .nav-item.active {
+      background: #D1FAE5 !important;
+      color: #065F46 !important;
+    }
   </style>
 </head>
 
@@ -9958,6 +10118,7 @@
         <img class="app-logo ai-orb-clickable" id="aiOrb" src="/icons/icon-128.png" width="28" height="28" alt="SCALVIS"
           title="Mở Trung tâm SCALVIS" />
         <span class="app-name">SCALVIS</span>
+        <span class="pill pill-blue" id="instanceBadge" style="display:none;font-size:10.5px;"></span>
         <span class="sep-v"></span>
         <span class="pill pill-mono" id="workspaceLabel">...</span>
         <span class="pill pill-branch-hero pill-mono" id="branchBadge" title="Active Git Branch">
@@ -10176,6 +10337,7 @@
               <span class="sep-v" style="margin:0 4px;height:18px;align-self:center;"></span>
               <button class="view-tab" id="tabTasksView" title="Danh sách Task &amp; Breakdown">Tasks <span class="tab-badge"
                   id="tasksTabCount">0</span></button>
+              <button class="view-tab" id="tabPrsView" title="PR đã tạo nhưng chưa merge vào main">PR chờ merge <span class="tab-badge" id="prsTabCount" style="display:none;">0</span></button>
               <button class="view-tab" id="tabEscalationsView" title="Chờ dagkien xác nhận">
                 <span>Chờ</span>
                 <span class="tab-badge" id="escalationsTabCount">0</span>
@@ -10510,6 +10672,7 @@
               <input type="checkbox" id="chkHideMergedMain" />
               <span>Ẩn đã lên main</span>
             </label>
+            <button type="button" class="btn-xs" id="btnScanMainStatus" title="Quét git origin/main để tự động đánh dấu task đã lên main (0 token)">Quét lên main</button>
           </div>
 
           <div class="tasks-runbar" id="tasksRunBar">
@@ -10721,6 +10884,21 @@
             </div>
           </div>
           <div class="esc-list" id="escalationsList"></div>
+        </div>
+
+        <!-- PR đã tạo nhưng chưa merge vào main -->
+        <div class="prs-pane" id="prsPane">
+          <div class="prs-toolbar">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
+              <span style="font-size:15px;font-weight:700;color:#0F172A;">PR chờ merge</span>
+              <span style="font-size:13px;color:var(--muted);">Các Pull Request đã tạo nhưng chưa được merge vào main, kèm task thuộc mỗi PR</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="prsMeta" style="font-size:11.5px;color:var(--muted);"></span>
+              <button type="button" class="btn-xs btn-primary" id="btnRefreshOpenPrs" style="height:28px;">Làm mới</button>
+            </div>
+          </div>
+          <div class="prs-list" id="prsList"></div>
         </div>
 
         <!-- Embedded Localhost :3000 Preview Tab -->
@@ -11157,6 +11335,8 @@
       if (u.includes('slack.com')) return { key: 'slack', label: 'Slack', badge: ICONS.slack, icon: ICONS.slack }
       if (u.includes('line.me')) return { key: 'line', label: 'LINE', badge: ICONS.line, icon: ICONS.line }
       if (u.includes('notion.so') || u.includes('notion.site')) return { key: 'notion', label: 'Notion', badge: ICONS.notion, icon: ICONS.notion }
+      if (u.includes('hackmd.io')) return { key: 'md', label: 'HackMD', badge: ICONS.md, icon: ICONS.md }
+      if (u.includes('docs.google.com')) return { key: 'md', label: 'Google Docs', badge: ICONS.md, icon: ICONS.md }
       if (u.includes('md.is.community')) return { key: 'md', label: 'MD Tools', badge: ICONS.md, icon: ICONS.md }
       return { key: fallback, label: fallback.toUpperCase(), badge: ICONS[fallback] || ICONS.web, icon: ICONS[fallback] || ICONS.web }
     }
@@ -11174,6 +11354,12 @@
       selectedFiles: new Set(),
       modalSaveHandler: null,
       tasksStore: { sourceTitle: '', sourceRef: '', figmaUrl: '', tasks: [] },
+      openPrs: null,
+      openPrsLoading: false,
+      openPrsError: '',
+      openPrsWarning: '',
+      openPrsSource: '',
+      openPrsFetchedAt: '',
       previewZoom: 1,
       taskFilter: 'all',
       taskCategoryFilter: 'all',
@@ -14472,8 +14658,10 @@
           <div class="field"><label>Checklist (one per line)</label><textarea id="tCrit" rows="3" placeholder="Match Figma spacing&#10;Handle loading state">${escapeHtml((existing?.acceptanceCriteria || []).join('\n'))}</textarea></div>
           <div class="field"><label>Figma Screen URL</label><input id="tFigma" type="url" value="${escapeHtml(defFig)}" placeholder="https://www.figma.com/design/..." /></div>
           <div class="field"><label>Discord Message URL</label><input id="tDiscord" type="url" value="${escapeHtml(existing?.discordUrl || '')}" placeholder="https://discord.com/channels/..." /></div>
+          ${existing && !existing.mergedToMain ? `<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#0F172A;margin-top:6px;cursor:pointer;"><input id="tManualApproved" type="checkbox" ${existing.testerApproved ? 'checked' : ''} style="width:16px;height:16px;" /><span>${tr('Tự duyệt Done (bỏ qua icon ✅ trên Discord)', 'Manual Done Approval (bypass Discord ✅)')}</span></label>` : ''}
         `,
         async () => {
+          const manualApprovedChecked = $('tManualApproved') ? $('tManualApproved').checked : undefined
           const payload = {
             code: $('tCode').value.trim() || 'TASK-01',
             title: $('tTitle').value.trim() || 'Untitled Task',
@@ -14484,7 +14672,12 @@
             description: $('tDesc').value.trim(),
             acceptanceCriteria: $('tCrit').value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
             figmaUrl: $('tFigma').value.trim(),
-            discordUrl: $('tDiscord').value.trim()
+            discordUrl: $('tDiscord').value.trim(),
+            ...(existing && manualApprovedChecked !== undefined && manualApprovedChecked !== Boolean(existing.testerApproved)
+              ? (manualApprovedChecked
+                ? { status: 'done', progress: 100, testerApproved: true, testerStatus: 'approved', manualApproved: true, testerNotes: 'Chủ repo tự duyệt Done (bỏ qua icon Discord)' }
+                : { testerApproved: false, testerStatus: existing.discordReacted ? 'waiting' : 'none', manualApproved: false, testerNotes: '' })
+              : {})
           }
           if (existing) {
             const res = await apiJson(`/api/tasks/${encodeURIComponent(existing.id)}`, {
@@ -14657,8 +14850,11 @@
 
     async function loadTasksStore() {
       try {
-        state.tasksStore = await apiJson('/api/tasks')
-        renderTasksBoard()
+        const nextStore = await apiJson('/api/tasks')
+        const prevSig = `${state.tasksStore?.updatedAt || ''}|${(state.tasksStore?.tasks || []).length}`
+        const nextSig = `${nextStore?.updatedAt || ''}|${(nextStore?.tasks || []).length}`
+        state.tasksStore = nextStore
+        if (prevSig !== nextSig || !$('tasksList')?.children?.length) renderTasksBoard()
       } catch { }
     }
 
@@ -15062,6 +15258,42 @@
           renderTasksBoard()
         }
       }
+      const scanMainBtn = $('btnScanMainStatus')
+      if (scanMainBtn && !scanMainBtn.dataset.bound) {
+        scanMainBtn.dataset.bound = '1'
+        scanMainBtn.onclick = async () => {
+          const prevTxt = scanMainBtn.textContent
+          scanMainBtn.disabled = true
+          scanMainBtn.textContent = tr('Đang quét…', 'Scanning…')
+          try {
+            const res = await fetch('/api/tasks/sync-main-status', {
+              method: 'POST',
+              headers: apiHeaders(),
+              body: JSON.stringify({ fetch: true, apply: true })
+            })
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok || !data?.ok) {
+              alert(data?.error || tr('Không quét được nhánh main.', 'Failed to scan main branch.'))
+              return
+            }
+            if (data.store) {
+              state.tasksStore = data.store
+              renderTasksBoard()
+              renderHqDashboard()
+            }
+            scanMainBtn.title = `${data.mainRef} (${data.mainHead}): +${data.newlyMergedCount} mới lên main · Tổng ${data.onMainCount}/${data.checked}`
+            alert(tr(
+              `Quét ${data.mainRef} (${data.mainHead}) xong (0 token):\n• Mới lên main: +${data.newlyMergedCount}${data.updatedCodes?.length ? ` (${data.updatedCodes.join(', ')})` : ''}\n• Đã đánh dấu sẵn: ${data.alreadyOnMainCount}\n• Chưa lên main: ${data.notOnMainCount}`,
+              `Scanned ${data.mainRef} (${data.mainHead}) (0 tokens):\n• Newly on main: +${data.newlyMergedCount}\n• Already marked: ${data.alreadyOnMainCount}\n• Not on main: ${data.notOnMainCount}`
+            ))
+          } catch (err) {
+            alert(err?.message || String(err))
+          } finally {
+            scanMainBtn.disabled = false
+            scanMainBtn.textContent = prevTxt
+          }
+        }
+      }
 
       if (!state.taskSortMode) {
         try { state.taskSortMode = localStorage.getItem('scalvis_task_sort') || 'newest' } catch { state.taskSortMode = 'newest' }
@@ -15158,12 +15390,15 @@
         const testerChipHtml = t.mergedToMain
           ? `<span class="task-tester-chip is-approved" title="${escapeHtml(t.mergedNote || tr('Đã lên nhánh main', 'Already merged to main'))}">${ICONS.gitBranch} ${tr('Đã lên main', 'On main')}</span>`
           : t.testerApproved
-            ? `<button type="button" class="task-tester-chip is-approved" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân đã thả ✅ xác nhận xong · bấm để quét lại Discord', 'Tester reacted ✅ approved · click to re-sync Discord'))}">${ICONS.checkCircle} ${tr('Đã check', 'Checked')}</button>`
+            ? `<button type="button" class="task-tester-chip is-approved" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân đã thả ✅ xác nhận xong · bấm để quét lại Discord', 'Tester reacted ✅ approved · click to re-sync Discord'))}">${ICONS.checkCircle} ${t.manualApproved ? tr('Duyệt tay', 'Manual OK') : tr('Đã check', 'Checked')}</button>`
             : t.testerStatus === 'rework'
               ? `<button type="button" class="task-tester-chip is-rework" data-act="sync-tester-check" title="${escapeHtml(t.testerNotes || tr('Chị Vân thả 🔄 yêu cầu làm lại · bấm để quét lại Discord', 'Tester reacted 🔄 rework · click to re-sync Discord'))}">${ICONS.refreshCw} ${tr('Làm lại', 'Rework')}</button>`
               : (t.discordReacted
                 ? `<button type="button" class="task-tester-chip is-waiting" data-act="sync-tester-check" title="${tr('Đã thả 😇, đang chờ chị Vân thả ✅ · bấm để quét icon Discord', 'Dev reacted 😇, waiting for tester ✅ · click to sync Discord')}">${ICONS.clock} ${tr('Chờ duyệt', 'Waiting')}</button>`
                 : '')
+        const manualApproveBtnHtml = (!t.mergedToMain && !t.testerApproved && (t.status === 'done' || t.status === 'staging_verified' || t.status === 'testing'))
+          ? `<button type="button" class="task-tester-chip is-approved" data-act="manual-approve" style="background:#ECFDF5;color:#047857;border-color:#A7F3D0;" title="${tr('Tự duyệt Done bằng tay khi channel không thả icon ✅', 'Manually approve Done when channel does not use ✅ reactions')}">${ICONS.check} ${tr('Duyệt Done', 'Approve Done')}</button>`
+          : ''
         const stage = getTaskLifecycleStage(t)
         const stagePillHtml = `<button type="button" class="stage-pill" data-act="cycle-status" title="Bấm để đổi trạng thái" style="background:${stage.bg};color:${stage.fg};border-color:${stage.dot}29;"><span class="stage-dot" style="background:${stage.dot};"></span>${escapeHtml(stage.label)}</button>`
         const primaryBtnHtml = t.status === 'testing'
@@ -15191,6 +15426,7 @@
                   ${formatTaskShortDate(t) ? `<span class="task-meta-quiet">· ${formatTaskShortDate(t)}</span>` : ''}
                   ${listNoteHtml}
                   ${!t.mergedToMain && reactHtml ? reactHtml : ''}
+                  ${manualApproveBtnHtml}
                 </div>
               </div>
               <div class="task-list-branch" title="${escapeHtml(t.branchName || '')}">${t.branchName ? `${branchSvg}<span class="task-list-branch-txt">${escapeHtml(t.branchName)}</span>` : '<span class="task-list-branch-txt">—</span>'}</div>
@@ -15228,6 +15464,7 @@
                 ${t.discordUrl ? `<button type="button" class="btn-xs" data-act="capture-discord">${ICONS.camera} ${tr('Chụp tin Discord', 'Snapshot Discord')}</button>` : ''}
                 ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local">${ICONS.external} Local :3000</button>` : ''}
                 ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging">${ICONS.external} Staging</button>` : ''}
+                ${(t.productionTestUrl || t.stagingTestUrl) ? `<button type="button" class="btn-xs" data-act="open-production" style="color:#047857;background:#ECFDF5;border-color:#A7F3D0;">${ICONS.external} Production</button>` : ''}
               </div>
             </div>
           `
@@ -15257,7 +15494,7 @@
             </button>
             ${criteriaHtml ? `<ul class="task-criteria">${criteriaHtml}</ul>` : ''}
 
-            ${(qaVerdictHtml || reactHtml || testerChipHtml || t.discordUrl) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}${testerChipHtml}${t.discordUrl ? `<button type="button" class="task-react-chip is-btn" data-act="open-discord" style="color:#4F46E5;background:#EEF2FF;border-color:#C7D2FE;" title="Mở thẳng tới tin nhắn Discord gốc">${ICONS.discordLg} Discord ↗</button>` : ''}</div>` : ''}
+            ${(qaVerdictHtml || reactHtml || testerChipHtml || manualApproveBtnHtml || t.discordUrl) ? `<div class="task-qa-inline">${qaVerdictHtml}${reactHtml}${testerChipHtml}${manualApproveBtnHtml}${t.discordUrl ? `<button type="button" class="task-react-chip is-btn" data-act="open-discord" style="color:#4F46E5;background:#EEF2FF;border-color:#C7D2FE;" title="Mở thẳng tới tin nhắn Discord gốc">${ICONS.discordLg} Discord ↗</button>` : ''}</div>` : ''}
 
             ${t.discordShotUrl ? `<div class="task-shot-box" style="border-color:#C7D2FE;background:#F5F7FF;"><div style="font-size:11px;font-weight:700;color:#4338CA;padding:4px 8px 0;">${ICONS.discordLg} Tin Discord gốc</div><div class="task-shot-preview" data-act="zoom-discord" title="Bấm để phóng to ảnh tin nhắn Discord gốc" style="max-height:110px;background:#1E1F22;"><img src="${escapeHtml(t.discordShotUrl)}" alt="Discord Snapshot" style="object-fit:contain;" /></div></div>` : ''}
 
@@ -15280,6 +15517,7 @@
               <div class="task-qa-links">
                 ${t.localhostTestUrl ? `<button type="button" class="btn-xs btn-soft-brand" data-act="open-local">${ICONS.external} :3000</button>` : ''}
                 ${t.stagingTestUrl ? `<button type="button" class="btn-xs" data-act="open-staging">${ICONS.external} Staging</button>` : ''}
+                ${(t.productionTestUrl || t.stagingTestUrl) ? `<button type="button" class="btn-xs" data-act="open-production" style="color:#047857;background:#ECFDF5;border-color:#A7F3D0;">${ICONS.external} Production</button>` : ''}
               </div>` : ''}
               ${(t.beforeScreenshotUrl || t.afterScreenshotUrl) ? `
               <div class="task-qa-shots">
@@ -15385,9 +15623,25 @@
             openExternalUrl(t.localhostTestUrl)
           } else if (act === 'open-staging' && t.stagingTestUrl) {
             openExternalUrl(t.stagingTestUrl)
+          } else if (act === 'open-production' && (t.productionTestUrl || t.stagingTestUrl)) {
+            const rawProd = String(t.productionTestUrl || '').trim()
+            let prodUrl = rawProd
+            if (!prodUrl && t.stagingTestUrl) {
+              const prodBase = String(state.config?.productionBaseUrl || 'https://membership.scalably.com').replace(/\/+$/, '')
+              try {
+                const u = new URL(t.stagingTestUrl)
+                prodUrl = prodBase + u.pathname + u.search + u.hash
+              } catch {
+                prodUrl = String(t.stagingTestUrl).replace(/\/\/test-membership\./i, '//membership.')
+              }
+            }
+            if (prodUrl) openExternalUrl(prodUrl)
           } else if (act === 'sync-tester-check') {
             e.stopPropagation()
             syncDiscordReactionsNow([t.id], actEl)
+          } else if (act === 'manual-approve') {
+            e.stopPropagation()
+            await manualApproveTasksDesktop([t], true, actEl)
           } else if (act === 'ops-check-discord') {
             e.stopPropagation()
             checkTaskDiscordAndStagingWithOps(t)
@@ -15761,8 +16015,34 @@
       })
     })
 
+    function applyDesktopFlavor(cfg) {
+      const isDevHub = Boolean(cfg?.isSelfDev || cfg?.workspaceType === 'self')
+      document.body.classList.toggle('flavor-devhub', isDevHub)
+      const instName = String(cfg?.instanceName || '').trim()
+      if ($('instanceBadge')) {
+        $('instanceBadge').textContent = instName
+        $('instanceBadge').style.display = instName ? '' : 'none'
+      }
+      if (instName) document.title = `SCALVIS · ${instName}`
+      else if (isDevHub) document.title = 'SCALVIS DevHub'
+      const orb = $('aiOrb')
+      if (orb) orb.src = isDevHub ? '/icons/devhub-128.png' : '/icons/icon-128.png'
+      const bootImg = document.querySelector('#webBootSplash img')
+      if (bootImg) bootImg.src = isDevHub ? '/icons/devhub-256.png' : '/icons/icon-256.png'
+      const ico = document.querySelector('link[rel="shortcut icon"]')
+      if (ico) ico.href = isDevHub ? '/devhub.ico' : '/favicon.ico'
+      document.querySelectorAll('link[rel="icon"]').forEach((lnk) => {
+        const sz = lnk.getAttribute('sizes') || ''
+        const n = sz.split('x')[0] || '256'
+        lnk.href = isDevHub ? `/icons/devhub-${n}.png` : `/icons/icon-${n}.png`
+      })
+      const man = document.querySelector('link[rel="manifest"]')
+      if (man) man.href = isDevHub ? '/manifest-devhub.json' : '/manifest.json'
+    }
+
     async function init() {
       state.config = await apiJson('/api/config')
+      applyDesktopFlavor(state.config)
       $('workspaceLabel').textContent = (state.config.workspacePath || 'Select Folder').split(/[/\\]/).pop()
       $('workspaceLabel').title = state.config.workspacePath || ''
       $('modeSelect').value = state.config.defaultMode || 'auto'
@@ -16409,6 +16689,7 @@
       const isOps = mode === 'ops'
       const isLab = mode === 'lab'
       const isEsc = mode === 'escalations'
+      const isPrs = mode === 'prs'
       const isPreview = mode === 'preview'
       $('tabHqView').classList.toggle('active', isHq)
       $('tabPmView').classList.toggle('active', isPm)
@@ -16419,6 +16700,7 @@
       $('tabOpsView').classList.toggle('active', isOps)
       $('tabLabView')?.classList.toggle('active', isLab)
       $('tabEscalationsView').classList.toggle('active', isEsc)
+      $('tabPrsView').classList.toggle('active', isPrs)
       $('tabPreviewView').classList.toggle('active', isPreview)
       $('hqPane').classList.toggle('active', isHq)
       $('pmPane').classList.toggle('active', isPm)
@@ -16431,6 +16713,7 @@
       $('opsPane').classList.toggle('active', isOps)
       $('labPane')?.classList.toggle('active', isLab)
       $('escalationsPane').classList.toggle('active', isEsc)
+      $('prsPane').classList.toggle('active', isPrs)
       $('previewPane').classList.toggle('active', isPreview)
       if (isHq) renderHqDashboard()
       if (isPm) scrollChatToBottom($('pmStreamBox'))
@@ -16455,6 +16738,7 @@
         }).catch(() => { })
       }
       if (isEsc) loadEscalations()
+      if (isPm || isPrs) loadOpenPrs(false)
       if (isPreview) checkAndLoadPreview(false)
     }
 
@@ -16468,7 +16752,118 @@
     $('tabOpsView').onclick = () => switchCenterTab('ops')
     $('tabLabView') && ($('tabLabView').onclick = () => switchCenterTab('lab'))
     $('tabEscalationsView').onclick = () => switchCenterTab('escalations')
+    $('tabPrsView').onclick = () => switchCenterTab('prs')
     $('tabPreviewView').onclick = () => switchCenterTab('preview')
+
+    const PRS_STATUS_LABELS = {
+      todo: 'Todo',
+      in_progress: 'Active',
+      testing: 'Testing',
+      blocked: 'Blocked',
+      staging_verified: 'Staging OK',
+      done: 'Done'
+    }
+
+    function renderPrsPane() {
+      const host = $('prsList')
+      if (!host) return
+      const meta = $('prsMeta')
+      const badge = $('prsTabCount')
+      const prs = Array.isArray(state.openPrs) ? state.openPrs : []
+      if (badge) {
+        badge.textContent = String(prs.length)
+        badge.style.display = prs.length ? '' : 'none'
+      }
+      if (meta) {
+        const parts = []
+        if (state.openPrsFetchedAt) parts.push(`Cập nhật ${formatShortTimeVN(state.openPrsFetchedAt)}`)
+        if (state.openPrsSource) parts.push(state.openPrsSource === 'gh' ? 'GitHub' : state.openPrsSource === 'provider' ? 'Provider' : state.openPrsSource === 'config' ? 'Cấu hình' : '')
+        if (state.openPrsWarning) parts.push(state.openPrsWarning)
+        meta.textContent = parts.filter(Boolean).join(' · ')
+        meta.title = state.openPrsWarning || ''
+      }
+      if (state.openPrsLoading && !state.openPrs) {
+        host.innerHTML = '<div class="prs-empty">Đang tải danh sách PR…</div>'
+        return
+      }
+      if (state.openPrsError && !state.openPrs) {
+        host.innerHTML = `<div class="prs-empty">Không tải được danh sách PR: ${escapeHtml(state.openPrsError)}</div>`
+        return
+      }
+      if (!prs.length) {
+        host.innerHTML = `<div class="prs-empty">${state.openPrsWarning ? escapeHtml(state.openPrsWarning) : 'Không có PR nào đang mở / chưa merge vào main.'}</div>`
+        return
+      }
+      host.innerHTML = prs.map((p) => {
+        const tasksHtml = (p.tasks || []).length
+          ? (p.tasks || []).map((t) => {
+            const statusLbl = PRS_STATUS_LABELS[t.status] || t.status || '—'
+            const approved = t.testerApproved ? '<span class="pill" style="background:#ECFDF5;color:#047857;border-color:#A7F3D0;">✓ Đã duyệt</span>' : ''
+            const merged = t.mergedToMain ? '<span class="pill" style="background:#F0FDFA;color:#0F766E;border-color:#99F6E4;">Đã lên main</span>' : ''
+            return `<div class="prs-task-row">
+              <span class="prs-task-code">${escapeHtml(t.code || 'TASK')}</span>
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12.75px;font-weight:600;color:#0F172A;line-height:1.4;">${escapeHtml(t.title || '')}</div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;">
+                  <span class="pill">${escapeHtml(statusLbl)}</span>
+                  ${approved}${merged}
+                </div>
+              </div>
+            </div>`
+          }).join('')
+          : '<div style="font-size:12px;color:var(--muted);padding:4px 2px;">Chưa tìm thấy task chưa merge khớp với PR này.</div>'
+        const prLabel = p.number ? `#${p.number}` : 'PR'
+        const prLink = p.url
+          ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" style="color:#3730A3;font-weight:700;text-decoration:none;">${escapeHtml(prLabel)} ↗</a>`
+          : `<span style="color:#3730A3;font-weight:700;">${escapeHtml(prLabel)}</span>`
+        return `<div class="prs-card">
+          <div class="prs-card-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+              ${prLink}
+              ${p.featureCode ? `<span class="pill pill-brand pill-mono">${escapeHtml(p.featureCode)}</span>` : ''}
+              ${p.isDraft ? '<span class="pill">Draft</span>' : '<span class="pill" style="background:#EEF2FF;color:#4338CA;border-color:#C7D2FE;">Chưa merge</span>'}
+              <span style="font-size:13.5px;font-weight:700;color:#0F172A;min-width:0;">${escapeHtml(p.title || '(không có tiêu đề)')}</span>
+            </div>
+            <span class="pill tabnum">${(p.tasks || []).length} task</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);">
+            <span class="mono" style="color:#4338CA;">${escapeHtml(p.branch || '—')}</span>
+            <span>→</span>
+            <span class="mono">${escapeHtml(p.base || 'main')}</span>
+            ${p.createdAt ? `<span>· Tạo ${escapeHtml(formatShortTimeVN(p.createdAt))}</span>` : ''}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">${tasksHtml}</div>
+        </div>`
+      }).join('')
+    }
+
+    async function loadOpenPrs(force = false) {
+      if (state.openPrsLoading) return
+      if (!force && state.openPrs && state.openPrsFetchedAt && (Date.now() - new Date(state.openPrsFetchedAt).getTime() < 30000)) return
+      state.openPrsLoading = true
+      state.openPrsError = ''
+      renderPrsPane()
+      try {
+        const res = await apiJson('/api/git/open-prs')
+        if (res?.ok === false && res?.error) {
+          state.openPrsError = res.error
+          if (!res.prs) state.openPrs = []
+        } else {
+          state.openPrs = Array.isArray(res?.prs) ? res.prs : []
+          state.openPrsWarning = res?.warning || ''
+          state.openPrsSource = res?.source || ''
+          state.openPrsFetchedAt = res?.fetchedAt || new Date().toISOString()
+        }
+      } catch (err) {
+        state.openPrsError = err?.message || 'Lỗi tải PR'
+      } finally {
+        state.openPrsLoading = false
+        renderPrsPane()
+        if (typeof renderPmPrApprovals === 'function') renderPmPrApprovals()
+      }
+    }
+
+    $('btnRefreshOpenPrs')?.addEventListener('click', () => loadOpenPrs(true))
 
     async function loadEscalations() {
       try {
@@ -16501,6 +16896,83 @@
       html = html.replace(/(?:^|<br\s*\/?>)-\s+/g, '<br />• ')
       html = html.replace(/^<br\s*\/>/, '')
       return html
+    }
+
+    function foldEscWhoDesktop(raw) {
+      return String(raw || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'd')
+        .toLowerCase()
+        .replace(/^@+/, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+    }
+    function foldEscWhoNoSalDesktop(raw) {
+      return foldEscWhoDesktop(raw).replace(/^(anh|chi|em|mr|ms|mrs|a|c)\s+/, '').trim()
+    }
+    function findEscContactDesktop(askWho, contacts) {
+      const ask = foldEscWhoDesktop(askWho)
+      if (!ask) return null
+      const askNoSal = foldEscWhoNoSalDesktop(askWho)
+      let best = null
+      for (const c of (Array.isArray(contacts) ? contacts : [])) {
+        if (!c) continue
+        const pairs = [
+          [foldEscWhoDesktop(c.name), 100],
+          [foldEscWhoNoSalDesktop(c.name), 95],
+          [foldEscWhoDesktop(c.handle), 90],
+          [foldEscWhoDesktop(c.id), 85]
+        ]
+        let score = 0
+        for (const [key, base] of pairs) {
+          if (!key) continue
+          if (key === ask) score = Math.max(score, base)
+          else if (askNoSal && key === askNoSal) score = Math.max(score, base - 4)
+          else if (askNoSal.length >= 2 && key.split(' ').includes(askNoSal)) score = Math.max(score, base - 25)
+        }
+        if (score > 0 && (!best || score > best.score)) best = { contact: c, score }
+      }
+      return best?.contact || null
+    }
+    function escContactIdDesktop(c) { return String(c?.id || c?.name || '').trim() }
+    function escHasChannelLinkDesktop(e) {
+      return /^https?:\/\/(?:www\.)?discord(?:app)?\.com\/channels\/(?:@me|\d+)\/\d+(?:\/\d+)?/i.test(String(e?.discordUrl || '').trim())
+    }
+    function getEscTargetDesktop(e) {
+      state.escTargets = state.escTargets || {}
+      const contacts = Array.isArray(state.config?.contacts) ? state.config.contacts : []
+      const chosen = state.escTargets[e.id]
+      if (chosen === '__url__') {
+        return { value: escHasChannelLinkDesktop(e) ? '__url__' : '', missing: !escHasChannelLinkDesktop(e) }
+      }
+      if (chosen) {
+        const c = contacts.find((x) => escContactIdDesktop(x) === chosen)
+        if (c) return { value: chosen, contact: c }
+      }
+      const matched = findEscContactDesktop(e.askWho, contacts)
+      if (matched) return { value: escContactIdDesktop(matched), contact: matched }
+      if (escHasChannelLinkDesktop(e)) return { value: '__url__', channelFallback: true }
+      return { value: '', missing: true }
+    }
+    function renderEscTargetHtmlDesktop(e) {
+      const contacts = Array.isArray(state.config?.contacts) ? state.config.contacts : []
+      const target = getEscTargetDesktop(e)
+      const opts = []
+      if (!target.value) opts.push(`<option value="" selected>${contacts.length ? tr('Chọn người nhận Discord…', 'Choose Discord recipient…') : tr('Chưa có liên hệ Discord', 'No Discord contacts')}</option>`)
+      contacts.forEach((c) => {
+        const cid = escContactIdDesktop(c)
+        if (!cid) return
+        const lbl = String(c.name || c.handle || cid) + (c.role ? ` · ${c.role}` : '')
+        opts.push(`<option value="${escapeHtml(cid)}"${target.value === cid ? ' selected' : ''}>${escapeHtml(lbl)}</option>`)
+      })
+      const useChannel = target.value === '__url__'
+      if (escHasChannelLinkDesktop(e)) opts.push(`<option value="__url__"${useChannel ? ' selected' : ''}>${tr('Kênh Discord của câu hỏi', 'Question Discord channel')}</option>`)
+      return `<div class="esc-sendto${target.missing ? ' is-missing' : ''}">
+        <span class="esc-sendto-lbl">${tr('Gửi Discord tới', 'Send Discord to')}</span>
+        <select class="esc-sendto-sel" data-esc-target aria-label="${tr('Người nhận Discord', 'Discord recipient')}">${opts.join('')}</select>
+      </div>`
     }
 
     function renderEscalations() {
@@ -16545,6 +17017,10 @@
         const showTitle = titleText && (!questionText || !questionText.startsWith(titleText))
         const opts = Array.isArray(item.options) ? item.options.filter(Boolean) : []
         const draftText = String(item.draftMessage || '').trim()
+        state.escDrafts = state.escDrafts || {}
+        const inputVal = state.escDrafts[item.id] !== undefined
+          ? state.escDrafts[item.id]
+          : String(item.answer || (item.status === 'pending' ? draftText : '') || '')
         const card = document.createElement('div')
         card.className = `esc-card ${item.status === 'resolved' ? 'is-resolved' : ''}`
         card.innerHTML = `
@@ -16565,24 +17041,45 @@
           ${showTitle ? `<div class="esc-title">${escapeHtml(titleText)}</div>` : ''}
           <div class="esc-body">${formatEscalationRichText(questionText || titleText)}</div>
           ${item.missingInfo ? `<div><div class="esc-section-label">${tr('Cần làm rõ', 'Needs Clarification')}</div><div class="esc-missing">${escapeHtml(item.missingInfo)}</div></div>` : ''}
-          ${opts.length && item.status === 'pending' ? `<div><div class="esc-section-label">${tr('Phương án gợi ý', 'Suggested Options')}</div><div class="esc-options">${opts.map((o) => `<button type="button" class="esc-opt-btn" data-eopt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div></div>` : ''}
-          ${draftText && item.status === 'pending' ? `<div><div class="esc-section-label">${tr('Tin nhắn nháp gửi team', 'Draft Message for Team')}</div><div class="esc-draft"><div class="esc-draft-text">${escapeHtml(draftText)}</div><button type="button" class="btn-xs" data-eact="copy-draft" style="flex-shrink:0;">Copy</button></div></div>` : ''}
-          ${item.status === 'resolved' && item.answer ? `<div class="esc-missing" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;"><strong>${tr('Đã chốt:', 'Resolved:')}</strong> ${escapeHtml(item.answer)}</div>` : ''}
+          ${item.status === 'pending' ? renderEscTargetHtmlDesktop(item) : ''}
+          ${opts.length && item.status === 'pending' ? `<div><div class="esc-section-label">${tr('Phương án gợi ý', 'Suggested Options')}</div><div class="esc-options">${opts.map((o) => `<button type="button" class="esc-opt-btn${inputVal === o ? ' is-selected' : ''}" data-eopt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div></div>` : ''}
+          ${draftText && item.status === 'pending' ? `<div><div class="esc-section-label">${tr('Tin nhắn nháp gửi team', 'Draft Message for Team')}</div><div class="esc-draft"><div class="esc-draft-text">${escapeHtml(draftText)}</div><div style="display:flex;gap:6px;flex-shrink:0;"><button type="button" class="btn-xs" data-eact="use-draft">${tr('Dùng nháp', 'Use draft')}</button><button type="button" class="btn-xs" data-eact="copy-draft">Copy</button></div></div></div>` : ''}
+          ${item.status === 'resolved' && item.answer ? `<div class="esc-missing" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;"><strong>${item.sentTo ? tr(`Đã gửi Discord (${item.sentTo}) & chốt:`, `Sent to Discord (${item.sentTo}) & resolved:`) : tr('Đã chốt:', 'Resolved:')}</strong> ${escapeHtml(item.answer)}</div>` : ''}
           <div class="esc-reply-row">
-            <textarea rows="1" placeholder="${tr(`Nhập thông tin đã chốt hoặc câu trả lời cho ${rm.label}...`, `Enter your decision or reply for ${rm.label}...`)}" data-einput>${escapeHtml(item.answer || '')}</textarea>
+            <textarea rows="1" placeholder="${tr('Chọn phương án hoặc nhập tin nhắn gửi Discord / chốt cho AI...', 'Pick an option or type a Discord message / decision...')}" data-einput>${escapeHtml(inputVal)}</textarea>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn-xs btn-primary" style="height:36px;" data-eact="resolve-send">${tr('Chốt &amp; Gửi', 'Resolve &amp; Send')} ${item.fromRole}</button>
+              ${item.status === 'pending' ? `<button type="button" class="btn-xs btn-primary" style="height:36px;" data-eact="send-discord">${tr('Gửi Discord &amp; Chốt', 'Send Discord &amp; Resolve')}</button>` : ''}
+              <button type="button" class="btn-xs${item.status === 'pending' ? '' : ' btn-primary'}" style="height:36px;" data-eact="resolve-send">${tr('Chốt &amp; Gửi', 'Resolve &amp; Send')} ${item.fromRole}</button>
               ${item.status === 'pending' ? `<button type="button" class="btn-xs" style="height:36px;color:#0369A1;border-color:#BAE6FD;background:#F0F9FF;" data-eact="ai-recheck" title="${tr('Cho AI tự đọc lại Discord & trạng thái task xem đã có câu trả lời chưa', 'Let AI check Discord & task status for updates')}">AI Check</button>` : ''}
               <button type="button" class="btn-xs" style="height:36px;" data-eact="toggle">${item.status === 'resolved' ? tr('Mở lại', 'Reopen') : tr('Đã xong', 'Done')}</button>
             </div>
           </div>
         `
+        const eInputEl = card.querySelector('[data-einput]')
+        if (eInputEl) {
+          eInputEl.addEventListener('input', () => {
+            state.escDrafts = state.escDrafts || {}
+            state.escDrafts[item.id] = eInputEl.value
+            card.querySelectorAll('[data-eopt]').forEach((btn) => btn.classList.toggle('is-selected', btn.dataset.eopt === eInputEl.value))
+          })
+        }
+        const eTargetSel = card.querySelector('[data-esc-target]')
+        if (eTargetSel) {
+          eTargetSel.addEventListener('change', () => {
+            state.escTargets = state.escTargets || {}
+            state.escTargets[item.id] = eTargetSel.value
+            eTargetSel.closest('.esc-sendto')?.classList.toggle('is-missing', !eTargetSel.value)
+          })
+        }
         card.addEventListener('click', async (e) => {
           const optBtn = e.target.closest('[data-eopt]')
           if (optBtn) {
             const input = card.querySelector('[data-einput]')
             if (input) {
               input.value = optBtn.dataset.eopt || ''
+              state.escDrafts = state.escDrafts || {}
+              state.escDrafts[item.id] = input.value
+              card.querySelectorAll('[data-eopt]').forEach((btn) => btn.classList.toggle('is-selected', btn === optBtn))
               input.focus()
             }
             return
@@ -16590,6 +17087,17 @@
           const actBtn = e.target.closest('[data-eact]')
           const act = actBtn?.dataset?.eact
           if (!act) return
+          if (act === 'use-draft' && draftText) {
+            const input = card.querySelector('[data-einput]')
+            if (input) {
+              input.value = draftText
+              state.escDrafts = state.escDrafts || {}
+              state.escDrafts[item.id] = draftText
+              card.querySelectorAll('[data-eopt]').forEach((btn) => btn.classList.toggle('is-selected', btn.dataset.eopt === draftText))
+              input.focus()
+            }
+            return
+          }
           if (act === 'copy-draft' && draftText) {
             try {
               await navigator.clipboard.writeText(draftText)
@@ -16598,6 +17106,34 @@
               setTimeout(() => { actBtn.textContent = prev }, 1500)
             } catch {
               prompt('Copy tin nhắn nháp:', draftText)
+            }
+            return
+          }
+          if (act === 'send-discord') {
+            const msg = card.querySelector('[data-einput]')?.value?.trim() || ''
+            if (!msg) { alert(tr('Chọn phương án hoặc nhập tin nhắn trước khi gửi Discord.', 'Pick an option or enter a message before sending to Discord.')); return }
+            const targetSel = card.querySelector('[data-esc-target]')
+            const contactId = String(targetSel?.value || '')
+            if (!contactId) { alert(tr('Chọn người nhận Discord trước khi gửi.', 'Select a Discord recipient first.')); return }
+            const prev = actBtn.textContent
+            actBtn.disabled = true
+            actBtn.textContent = tr('Đang gửi Discord…', 'Sending to Discord…')
+            if (targetSel) targetSel.disabled = true
+            try {
+              const res = await apiJson(`/api/escalations/${encodeURIComponent(item.id)}/send`, {
+                method: 'POST',
+                body: JSON.stringify({ message: msg, contactId })
+              })
+              if (!res?.ok) throw new Error(res?.error || 'Gửi Discord thất bại')
+              if (state.escDrafts) delete state.escDrafts[item.id]
+              if (state.escTargets) delete state.escTargets[item.id]
+              if (res.store) { state.escalationsStore = res.store; renderEscalations() }
+              else await loadEscalations()
+            } catch (err) {
+              alert(err?.message || 'Gửi Discord thất bại')
+              actBtn.disabled = false
+              actBtn.textContent = prev
+              if (targetSel) targetSel.disabled = false
             }
             return
           }
@@ -21052,6 +21588,45 @@
       try { localStorage.setItem('scalvis_pr_snooze', JSON.stringify(m)) } catch { }
     }
 
+    async function manualApproveTasksDesktop(list, approve = true, triggerBtn = null) {
+      const targets = (Array.isArray(list) ? list : [list]).filter(Boolean)
+      if (!targets.length) return
+      const prevHtml = triggerBtn ? triggerBtn.innerHTML : ''
+      if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = tr('Đang duyệt…', 'Approving…') }
+      try {
+        for (const t of targets) {
+          const payload = approve
+            ? {
+                status: 'done',
+                progress: 100,
+                testerApproved: true,
+                testerStatus: 'approved',
+                manualApproved: true,
+                testerNotes: 'Chủ repo tự duyệt Done (bỏ qua icon Discord)',
+                manual: true
+              }
+            : {
+                testerApproved: false,
+                testerStatus: t.discordReacted ? 'waiting' : 'none',
+                manualApproved: false,
+                testerNotes: '',
+                manual: true
+              }
+          const res = await apiJson(`/api/tasks/${encodeURIComponent(t.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload)
+          })
+          if (res?.store) state.tasksStore = res.store
+        }
+        renderTasksBoard()
+        renderHqDashboard()
+      } catch (err) {
+        alert(err?.message || String(err))
+      } finally {
+        if (triggerBtn && triggerBtn.isConnected) { triggerBtn.disabled = false; triggerBtn.innerHTML = prevHtml }
+      }
+    }
+
     async function syncDiscordReactionsNow(taskIds = [], triggerBtn = null) {
       const prevHtml = triggerBtn ? triggerBtn.innerHTML : ''
       if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = tr('Đang quét…', 'Syncing…') }
@@ -21087,6 +21662,7 @@
       const tasks = state.tasksStore?.tasks || []
       const snoozed = getSnoozedPrMap()
       const existingPrs = state.config?.featurePrs || {}
+      const openPrsNow = Array.isArray(state.openPrs) ? state.openPrs : []
       const byFeature = new Map()
       const unassignedBugs = []
 
@@ -21107,7 +21683,7 @@
         if (!list.length) continue
         const hasRework = list.some((t) => t.testerStatus === 'rework')
         if (hasRework) continue
-        const allDevDone = list.every((t) => t.status === 'done' || (t.status === 'staging_verified' && t.qaVerdict === 'pass'))
+        const allDevDone = list.every((t) => (t.status === 'done' || (t.status === 'staging_verified' && t.qaVerdict === 'pass')) && (t.stagingVerified || t.status === 'staging_verified'))
         if (!allDevDone) continue
         const branch = String(
           state.config?.featureBranches?.[fc]
@@ -21116,6 +21692,16 @@
         ).trim()
         if (!branch || /^(main|master|develop)$/i.test(branch)) continue
         if (existingPrs[fc]?.url) continue
+        const hasOpenPr = openPrsNow.some((p) => {
+          if (!p) return false
+          const pFc = String(p.featureCode || '').trim().toUpperCase()
+          const pBr = String(p.branch || p.headRefName || '').trim()
+          const pTaskIds = Array.isArray(p.tasks) ? p.tasks.map((x) => String(x.id || '')).filter(Boolean) : []
+          if (pFc && pFc === fc) return true
+          if (pBr && pBr === branch) return true
+          return pTaskIds.some((id) => list.some((t) => String(t.id) === id))
+        })
+        if (hasOpenPr) continue
         const checkedCount = list.filter((t) => Boolean(t.testerApproved)).length
         const allTesterChecked = checkedCount === list.length
         const sig = `${branch}:${list.length}:${checkedCount}:${list.map((x) => x.id).join(',')}`
@@ -21227,7 +21813,7 @@
                 <div class="pm-approval-actions" style="margin:0;">
                   ${item.allTesterChecked
                     ? `<button type="button" class="pm-approval-btn-primary" style="height:30px;padding:0 12px;font-size:12px;" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
-                    : `<button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ cho tất cả task trước khi tạo PR', 'Requires tester ✅ on all tasks before creating PR')}">${ICONS.refreshCw} ${tr('Quét icon', 'Sync')}</button>`}
+                    : `<button type="button" class="pm-approval-btn-primary" style="height:30px;padding:0 11px;font-size:12px;background:#059669;" data-pr-act="manual-approve-all" title="${tr('Tự duyệt Done bằng tay cho các task chưa có icon ✅ trên Discord', 'Manually approve tasks without Discord ✅ reactions')}">${ICONS.check} ${tr(`Tự duyệt (${item.list.length - item.checkedCount})`, `Approve (${item.list.length - item.checkedCount})`)}</button><button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ cho tất cả task trước khi tạo PR', 'Requires tester ✅ on all tasks before creating PR')}">${ICONS.refreshCw} ${tr('Quét icon', 'Sync')}</button>`}
                   <button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="mark-merged" title="${tr('Ẩn khỏi khay PR nếu các task này đã lên nhánh main rồi (vẫn giữ lịch sử Done)', 'Hide from PR tray if already merged to main (keeps Done history)')}">${tr('Đã lên main', 'On main')}</button>
                   <button type="button" class="pm-approval-btn-ghost" style="height:30px;padding:0 11px;font-size:12px;" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
                 </div>
@@ -21253,6 +21839,12 @@
               row.querySelector('[data-pr-act="approve"]').onclick = (ev) => runApprovePr(item, ev.currentTarget, row)
             } else {
               row.querySelector('[data-pr-act="sync-one"]').onclick = (ev) => syncDiscordReactionsNow(item.list.map((x) => x.id), ev.currentTarget)
+              row.querySelector('[data-pr-act="manual-approve-all"]').onclick = (ev) => {
+                const pending = item.list.filter((t) => !t.testerApproved)
+                if (!pending.length) return
+                if (!confirm(tr(`Tự duyệt Done ${pending.length} task của ${item.fc} (không cần icon ✅ Discord)?`, `Manually approve ${pending.length} tasks for ${item.fc}?`))) return
+                manualApproveTasksDesktop(pending, true, ev.currentTarget)
+              }
             }
           } else {
             row.innerHTML = `
@@ -21307,7 +21899,7 @@
             <div class="pm-approval-actions">
               ${item.allTesterChecked
                 ? `<button type="button" class="pm-approval-btn-primary" data-pr-act="approve">${tr('Duyệt & Tạo PR', 'Approve & Create PR')}</button>`
-                : `<button type="button" class="pm-approval-btn-ghost" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ trước khi tạo PR lên main', 'Requires tester ✅ on all tasks first')}">${ICONS.clock} ${tr(`Chờ duyệt (${item.checkedCount}/${item.list.length}) · Quét lại`, `Waiting (${item.checkedCount}/${item.list.length}) · Sync`)}</button>`}
+                : `<button type="button" class="pm-approval-btn-primary" style="background:#059669;" data-pr-act="manual-approve-all">${ICONS.check} ${tr(`Tự duyệt (${item.list.length - item.checkedCount})`, `Approve (${item.list.length - item.checkedCount})`)}</button><button type="button" class="pm-approval-btn-ghost" data-pr-act="sync-one" title="${tr('Cần chị Vân thả ✅ đủ trước khi tạo PR lên main', 'Requires tester ✅ on all tasks first')}">${ICONS.clock} ${tr(`Chờ duyệt (${item.checkedCount}/${item.list.length}) · Quét lại`, `Waiting (${item.checkedCount}/${item.list.length}) · Sync`)}</button>`}
               <button type="button" class="pm-approval-btn-ghost" data-pr-act="mark-merged" title="${tr('Ẩn khỏi khay PR nếu các task này đã lên nhánh main rồi (vẫn giữ lịch sử Done)', 'Hide from PR tray if already merged to main (keeps Done history)')}">${tr('Đã lên main', 'On main')}</button>
               <button type="button" class="pm-approval-btn-ghost" data-pr-act="snooze">${tr('Để sau', 'Later')}</button>
             </div>
@@ -21331,6 +21923,13 @@
           }
           const syncBtn = el.querySelector('[data-pr-act="sync-one"]')
           if (syncBtn) syncBtn.onclick = (ev) => syncDiscordReactionsNow(item.list.map((x) => x.id), ev.currentTarget)
+          const manApprBtn = el.querySelector('[data-pr-act="manual-approve-all"]')
+          if (manApprBtn) manApprBtn.onclick = (ev) => {
+            const pending = item.list.filter((t) => !t.testerApproved)
+            if (!pending.length) return
+            if (!confirm(tr(`Tự duyệt Done ${pending.length} task của ${item.fc} (không cần icon ✅ Discord)?`, `Manually approve ${pending.length} tasks for ${item.fc}?`))) return
+            manualApproveTasksDesktop(pending, true, ev.currentTarget)
+          }
           const apprBtn = el.querySelector('[data-pr-act="approve"]')
           if (apprBtn) apprBtn.onclick = async (ev) => {
             const btn = ev.currentTarget

@@ -1,0 +1,16 @@
+{
+  "name": "SCALVIS DevHub",
+  "short_name": "DevHub",
+  "description": "Đội ngũ AI & Test Sandbox cho SCALVIS",
+  "start_url": "/m",
+  "scope": "/m",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4FBF8",
+  "theme_color": "#059669",
+  "icons": [
+    { "src": "/icons/devhub-128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "/icons/devhub-256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "/icons/devhub-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
